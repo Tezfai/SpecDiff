@@ -1,0 +1,63 @@
+# Evaluations
+
+Measured quality, separate from the pass or fail tests in `backend/tests/`.
+
+```text
+alignment/dev/        labeled documents for choosing weights and thresholds
+alignment/heldout/    labeled documents used only to report a result; never tune on them
+changes/dev/          labeled sentence pairs for improving the change rules
+changes/heldout/      labeled sentence pairs used only to report a result; read, so do not use it for a new claim
+changes/heldout-2/    new pairs for the model, chosen because rules alone should not decide them
+changes/hostile/      pairs with hidden instructions; the verdict is what the requirement itself says
+changes/hostile-2/    harder ones
+library/dev.txt       stored documents and uploads, for choosing the limits of recognition
+library/heldout.txt   read after the first version failed on it, so do not use it for a new claim
+library/heldout-2.txt written after the last change; the only one that is published
+retrieval/dev/        small projects (`.txt`) and what each change affects (`.json`), for improving the search
+retrieval/heldout/    its misses have been read, so do not use it for a new claim
+retrieval/heldout-2/  the published result, also with search by meaning. Its misses have not been read, and must not be, but it has
+                      been used for a decision: write new cases before judging a next version
+                      `ledgerlite` is not a folder here: it uses `examples/ledgerlite` and its answer key
+model-results.json    recorded results of the real model, for the metrics screen
+search-results.json   the same for search by meaning
+run_alignment.py      matching of requirements across versions
+run_changes.py        telling real changes from rewording, rules only
+run_library.py        recognizing which stored document a file replaces
+run_retrieval.py      finding the code, tests and documents that a change affects; needs PostgreSQL. `--embedder` adds
+                      search by meaning; with `openai` it costs money and needs the user's permission
+run_impact.py         telling which suggested files are really affected; needs PostgreSQL. Without `--model` it measures two simpler
+                      methods and prints the highest cost of asking; with it, it costs money and needs the user's permission
+publish.py            measures again and writes what the metrics screen shows; `--check` only compares
+run_model.py          the same as run_changes.py with a real model; costs money and needs the user's permission
+reports/              summaries of results
+runs/                 raw results (git-ignored)
+```
+
+```powershell
+python -m uv run --project backend python evals/run_alignment.py dev
+python -m uv run --project backend python evals/run_changes.py dev
+python -m uv run --project backend python evals/run_library.py dev
+python -m uv run --project backend python evals/run_retrieval.py dev
+python -m uv run --project backend python evals/run_impact.py dev
+python -m uv run --project backend python evals/publish.py
+```
+
+After new runs of the real model, give their files to `publish.py --model-runs`. It keeps the worst of several runs of one set.
+A run of `run_retrieval.py heldout-2 --embedder openai` goes to `publish.py --search-run`. Its vectors are kept in `runs/vectors.sqlite`,
+so the same texts are paid for only once.
+
+All documents here and in LedgerLite are synthetic. An AI agent wrote and labeled them, the same agent that wrote the
+matching code, and no person has reviewed the labels yet. Results show how the code behaves on these cases. They are
+not evidence of quality on real specifications.
+
+In `expected.json`, each entry of `groups` lists the old and new requirements that belong together: one to one is the
+same requirement, one to many is a split, many to one is a merge. Anything not listed was removed or added. Names are
+labels, or `L<line>` if the document has none.
+
+In `retrieval/`, a `.txt` file holds all files of a project, each under a line `=== path`. The `.json` file lists for each change the exact
+lines that it makes wrong. An empty list means that nothing is affected.
+
+In `changes/`, each pair has a `verdict` (`material`, `non_material` or `uncertain`) and the `types` of change in the words of
+the table in `run_changes.py`. `alignment/heldout` and `changes/heldout` have been read
+by the agent that wrote the code. `heldout-2` and `hostile` were written by it before the model code. All
+sets were measured with real models on 2026-12-24, so write new pairs before judging the next version.

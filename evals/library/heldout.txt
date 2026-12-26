@@ -1,0 +1,199 @@
+Synthetic documents, written and labeled by an AI agent on 2026-12-24, before the matcher existed.
+Used only to report a result. Do not tune on them. The format is the same as in dev.txt.
+
+=== stored code-of-conduct.md
+# Code of conduct
+
+We treat each other with respect.
+Harassment and discrimination have no place here.
+Gifts worth more than 50 dollars must be declared.
+Nobody may trade shares using information that is not public.
+
+## Speaking up
+
+Anyone can report a concern to the ethics line without giving a name.
+We protect people who report in good faith.
+=== stored data-retention-schedule.md
+# Data retention schedule
+
+| Record | Kept for | Owner |
+|---|---|---|
+| Invoices | 10 years | Finance |
+| Job applications | 6 months | HR |
+| Web server logs | 90 days | IT |
+| Customer emails | 3 years | Support |
+
+Records are destroyed within 30 days after their period ends.
+=== stored lease-apartment-12.md
+# Lease for apartment 12
+
+The rent is 950 dollars per month, due on the first day.
+The deposit is two months' rent.
+The tenant may keep one cat or one small dog.
+The landlord gives 24 hours' notice before a visit.
+The tenant repaints the walls white before moving out.
+=== stored lease-apartment-7.md
+# Lease for apartment 7
+
+The rent is 1,200 dollars per month, due on the first day.
+The deposit is two months' rent.
+The tenant may not keep pets.
+The landlord gives 24 hours' notice before a visit.
+The tenant repaints the walls white before moving out.
+=== stored lab-safety.md
+# Laboratory safety rules
+
+Everyone in the laboratory must wear eye protection.
+Food and drink are not allowed.
+Chemicals must be stored in the yellow cabinets.
+Spills must be reported to the safety officer at once.
+No one may work alone after 20:00.
+=== stored grading-policy.md
+# Grading policy
+
+The final exam counts for 50 percent of the grade.
+Homework counts for 30 percent and participation for 20 percent.
+Homework handed in late loses 10 percent per day.
+A student who misses the exam with a doctor's note can take it again within three weeks.
+=== stored water-service-spec.md
+# Water meter service
+
+- WM-1: The meter shall send a reading every hour.
+- WM-2: The service shall raise a leak alarm when water flows for 24 hours without a pause.
+- WM-3: The service shall store readings for 5 years.
+- WM-4: Customers shall be able to see yesterday's use before 08:00.
+- WM-5: The meter battery should last at least 10 years.
+=== stored volunteer-handbook.md
+# Volunteer handbook
+
+Volunteers sign in at the front desk.
+Shifts last four hours, with a break of 20 minutes.
+Wear the green vest so that visitors can find you.
+Call the coordinator if you cannot come.
+Volunteers get free entry for themselves and one guest.
+=== upload conduct-v2.md replaces code-of-conduct.md
+# Code of conduct
+
+We treat each other, our customers and our suppliers with respect.
+Harassment and discrimination have no place here.
+Gifts worth more than 25 dollars must be declared and handed over.
+Nobody may trade shares using information that is not public.
+
+## Speaking up
+
+Anyone can report a concern to the ethics line without giving a name.
+We protect people who report in good faith. Retaliation leads to dismissal.
+=== upload final_FINAL.md replaces code-of-conduct.md
+# How we behave
+
+Respect is how we deal with one another. We do not accept discrimination or harassment.
+Declare any gift above 50 dollars.
+Do not buy or sell shares when you know something the public does not.
+You can raise a concern through the ethics line, also without a name.
+People who report honestly are protected.
+=== upload retention.md replaces data-retention-schedule.md
+# Data retention schedule
+
+| Record | Kept for | Owner |
+|---|---|---|
+| Invoices | 7 years | Finance |
+| Job applications | 12 months | HR |
+| Web server logs | 30 days | IT |
+| Customer emails | 2 years | Support |
+| Security camera video | 14 days | Facilities |
+
+Records are destroyed within 60 days after their period ends.
+=== upload lease-7-renewal.md replaces lease-apartment-7.md
+# Lease for apartment 7
+
+The rent is 1,275 dollars per month, due on the first day.
+The deposit is two months' rent.
+The tenant may keep one cat.
+The landlord gives 48 hours' notice before a visit.
+The tenant repaints the walls white before moving out.
+=== upload lease.md replaces lease-apartment-12.md
+# Lease for apartment 12
+
+The rent is 990 dollars per month, due on the third day.
+The deposit is two months' rent.
+The tenant may keep two cats or one small dog.
+The landlord gives 24 hours' notice before a visit.
+=== upload lease-apartment-15.md replaces nothing
+# Lease for apartment 15
+
+The rent is 1,050 dollars per month, due on the first day.
+The deposit is two months' rent.
+The tenant may not keep pets.
+The landlord gives 24 hours' notice before a visit.
+The tenant repaints the walls white before moving out.
+=== upload rules.txt replaces lab-safety.md
+Laboratory safety rules
+
+Everyone in the laboratory must wear eye protection and closed shoes.
+Food, drink and phones are not allowed.
+Chemicals must be stored in the yellow cabinets.
+Acids must be stored apart from bases.
+Spills must be reported to the safety officer within 10 minutes.
+No one may work alone after 18:00.
+Gas bottles must be chained to the wall.
+New students must finish a safety course before their first day.
+The emergency shower must be tested every month.
+=== upload grading-policy.md replaces nothing
+# Library fines
+
+A book that comes back late costs 25 cents per day.
+The highest fine for one book is 10 dollars.
+Lost books are charged at the price of a new copy.
+=== upload assessment-rules-2027.md replaces grading-policy.md
+# Assessment rules
+
+The final exam counts for 40 percent of the grade.
+Homework counts for 40 percent and participation for 20 percent.
+Homework handed in late is not accepted.
+A student who misses the exam with a doctor's note can take it again within two weeks.
+=== upload water-meter-service-r2.md replaces water-service-spec.md
+# Water meter service
+
+Release 2
+
+- WM-10: The meter shall send a reading every 15 minutes.
+- WM-20: If water flows for 12 hours without a pause, the service shall raise a leak alarm.
+- WM-30: The service shall store readings for 2 years.
+- WM-40: The service shall let customers see yesterday's use before 06:00.
+- WM-50: The meter battery should last at least 12 years.
+- WM-60: The service shall encrypt every reading.
+=== upload gas-meter-service.md replaces nothing
+# Gas meter service
+
+- GM-1: The meter shall send a reading every day.
+- GM-2: The service shall close the valve when it detects a gas leak.
+- GM-3: The service shall store readings for 5 years.
+- GM-4: Technicians shall be able to test the valve from the app.
+- GM-5: The meter shall show the last reading on its display.
+=== upload welcome.md replaces volunteer-handbook.md
+# Welcome, volunteers
+
+Please sign in at the front desk when you arrive.
+A shift lasts four hours and has a break of 30 minutes.
+Wear your green vest, so that visitors can find you.
+If you cannot come, call the coordinator before 08:00.
+You get free entry, and you can bring two guests.
+=== upload staff-handbook.md replaces nothing
+# Staff handbook
+
+Salaries are paid on the 25th.
+New staff have a trial period of three months.
+Holidays are planned with the team lead before March.
+Call your team lead if you are ill.
+=== upload meeting-notes.md replaces nothing
+Meeting on 4 March
+
+Attending: Lena, Omar, Priya
+Omar will ask three printers for a price.
+Next meeting in two weeks.
+=== upload chemistry-exam.md replaces nothing
+# Chemistry exam
+
+Which chemicals must be stored apart from each other?
+Name three kinds of eye protection.
+Explain what to do after a spill.

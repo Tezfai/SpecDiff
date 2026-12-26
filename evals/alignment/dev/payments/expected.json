@@ -1,0 +1,18 @@
+{
+  "synthetic": true,
+  "labeled_by": "AI agent, not reviewed by a person",
+  "notes": "Every number is reused for another requirement. PAY-5 to PAY-9 is a paraphrase with almost no words in common.",
+  "groups": [
+    [["PAY-1"], ["PAY-4"]],
+    [["PAY-2"], ["PAY-5"]],
+    [["PAY-3"], ["PAY-6", "PAY-7"]],
+    [["PAY-4"], ["PAY-8"]],
+    [["PAY-5"], ["PAY-9"]],
+    [["PAY-6"], ["PAY-10"]],
+    [["PAY-7"], ["PAY-11"]],
+    [["PAY-8"], ["PAY-12"]],
+    [["PAY-9"], ["PAY-1"]],
+    [["PAY-10"], ["PAY-2"]],
+    [["PAY-11"], ["PAY-3"]]
+  ]
+}

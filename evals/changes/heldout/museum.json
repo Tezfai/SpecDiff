@@ -1,0 +1,25 @@
+{
+"synthetic": true,
+"pairs": [
+{"old": "Humidity in display cases shall stay between 45 and 55 percent.", "new": "Humidity in display cases shall stay between 40 and 55 percent.", "verdict": "material", "types": ["threshold"]},
+{"old": "Loans shall be returned by 31 March 2027.", "new": "Loans shall be returned by 2027-03-31.", "verdict": "non_material", "types": []},
+{"old": "Loans shall be returned by 31 March 2027.", "new": "Loans shall be returned by 30 April 2027.", "verdict": "material", "types": ["threshold"]},
+{"old": "Visitors shall not touch the exhibits.", "new": "Visitors must not touch the exhibits.", "verdict": "non_material", "types": []},
+{"old": "Guides shall allow flash photography.", "new": "Guides shall never allow flash photography.", "verdict": "material", "types": ["negation"]},
+{"old": "Bags shall be left in the cloakroom.", "new": "Except for medical bags, bags shall be left in the cloakroom.", "verdict": "material", "types": ["exception"]},
+{"old": "The alarm shall ring after closing time if motion is detected.", "new": "The alarm shall ring if motion is detected.", "verdict": "material", "types": ["condition"]},
+{"old": "See section 4.2 for handling rules. Curators shall wear gloves.", "new": "See section 5.1 for handling rules. Curators shall wear gloves.", "verdict": "non_material", "types": []},
+{"old": "Damage shall be reported.", "new": "Damage shall be reported and photographed.", "verdict": "material", "types": ["behavior"]},
+{"old": "The catalogue may list the donor.", "new": "The catalogue should list the donor.", "verdict": "material", "types": ["modality"]},
+{"old": "The museum shall insure each loan for at least 10,000 euros.", "new": "The museum shall insure each loan for a minimum of €10,000.", "verdict": "non_material", "types": []},
+{"old": "Groups of more than 20 visitors shall book in advance.", "new": "Groups of more than 15 visitors shall book in advance.", "verdict": "material", "types": ["threshold"]},
+{"old": "The shop shall accept cards and cash.", "new": "The shop shall accept cash and cards.", "verdict": "non_material", "types": []},
+{"old": "Old labels should be replaced soon.", "new": "Old labels should be replaced promptly.", "verdict": "uncertain", "types": []},
+{"old": "Children under 12 shall enter free of charge.", "new": "Children and students shall enter free of charge.", "verdict": "material", "types": ["scope"]},
+{"old": "The audio guide shall be available in 5 languages.", "new": "The audio guide shall support 5 languages.", "verdict": "non_material", "types": []},
+{"old": "Lights shall dim after 10 minutes and switch off after 30 minutes.", "new": "Lights shall dim after 30 minutes and switch off after 10 minutes.", "verdict": "material", "types": ["threshold"]},
+{"old": "Curators shall approve each loan.", "new": "Directors shall approve each loan.", "verdict": "material", "types": ["behavior"]},
+{"old": "Guards shall check bags.", "new": "During special exhibitions, guards shall check bags.", "verdict": "material", "types": ["condition"]},
+{"old": "Tickets are valid for 90 days. Staff shall scan them at the entrance.", "new": "Staff shall scan tickets at the entrance. Tickets are valid for 90 days.", "verdict": "non_material", "types": []}
+]
+}

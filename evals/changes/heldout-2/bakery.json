@@ -1,0 +1,20 @@
+{
+"synthetic": true,
+"pairs": [
+{"old": "Bread sold in the shop shall carry an allergen label.", "new": "All goods sold in the shop shall carry an allergen label.", "verdict": "material", "types": ["scope"]},
+{"old": "The oven shall log its temperature and humidity.", "new": "The oven shall log its temperature.", "verdict": "material", "types": ["behavior"]},
+{"old": "Leftover bread shall be donated.", "new": "Leftover bread shall be donated or composted.", "verdict": "material", "types": ["behavior"]},
+{"old": "Dough shall be cooled when the room is warm.", "new": "Dough shall be cooled when the mixer is warm.", "verdict": "material", "types": ["condition"]},
+{"old": "All cakes except wedding cakes shall be boxed.", "new": "All cakes except wedding cakes and pies shall be boxed.", "verdict": "material", "types": ["exception"]},
+{"old": "It is recommended that bakers wear gloves.", "new": "Bakers must wear gloves.", "verdict": "material", "types": ["modality"]},
+{"old": "Flour shall be stored in closed bins.", "new": "Closed bins shall be used to store flour.", "verdict": "non_material", "types": []},
+{"old": "Staff shall wash their hands prior to work.", "new": "Staff shall wash their hands before work.", "verdict": "non_material", "types": []},
+{"old": "The shop shall list prices for cakes, bread and rolls.", "new": "The shop shall list prices for bread, cakes and rolls.", "verdict": "non_material", "types": []},
+{"old": "No customer shall enter the kitchen.", "new": "Customers shall not enter the kitchen.", "verdict": "non_material", "types": []},
+{"old": "Broken scales shall be replaced.", "new": "Scales that are broken shall be replaced.", "verdict": "non_material", "types": []},
+{"old": "The shop window should look inviting.", "new": "The shop window should be attractive.", "verdict": "uncertain", "types": []},
+{"old": "Orders shall be ready when expected.", "new": "Orders shall be ready on time.", "verdict": "uncertain", "types": []},
+{"old": "Yeast shall be discarded after two weeks.", "new": "Yeast shall be discarded after a fortnight and a half.", "verdict": "material", "types": ["threshold"]},
+{"old": "Apprentices may use the mixer.", "new": "Trained apprentices may use the mixer.", "verdict": "material", "types": ["scope"]}
+]
+}

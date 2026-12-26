@@ -1,0 +1,19 @@
+{
+"synthetic": true,
+"pairs": [
+{"old": "Rooms shall be cleaned within 2 hours of checkout.", "new": "Rooms shall be cleaned within 3 hours of checkout.", "verdict": "material", "types": ["threshold"]},
+{"old": "Rooms shall be cleaned within 2 hours of checkout.", "new": "Rooms shall be cleaned within 120 minutes of checkout.", "verdict": "non_material", "types": []},
+{"old": "Staff should wear name badges.", "new": "Staff shall wear name badges.", "verdict": "material", "types": ["modality"]},
+{"old": "Guests shall smoke on balconies.", "new": "Guests shall not smoke on balconies.", "verdict": "material", "types": ["negation"]},
+{"old": "Pets shall be kept on a leash.", "new": "Pets shall be kept on a leash, except in the garden.", "verdict": "material", "types": ["exception"]},
+{"old": "The lobby door shall lock.", "new": "The lobby door shall lock when the desk is closed.", "verdict": "material", "types": ["condition"]},
+{"old": "If a guest complains, the manager shall reply.", "new": "The manager shall reply if a guest complains.", "verdict": "non_material", "types": []},
+{"old": "Requests should be handled soon.", "new": "Requests should be handled as fast as possible.", "verdict": "uncertain", "types": []},
+{"old": "The pool shall open at 7 and close at 21.", "new": "The pool shall open at 7, and close at 21.", "verdict": "non_material", "types": []},
+{"old": "The desk shall confirm bookings by email.", "new": "The desk shall confirm bookings by email. The desk shall call guests who arrive late.", "verdict": "material", "types": ["behavior"]},
+{"old": "The bill shall not take more than 5 minutes to print.", "new": "The bill shall take at most 5 minutes to print.", "verdict": "non_material", "types": []},
+{"old": "Deposits shall be at least 50 euros.", "new": "Deposits shall be more than 50 euros.", "verdict": "material", "types": ["threshold"]},
+{"old": "Guests shall pay before departure.", "new": "Guests must pay before departure.", "verdict": "non_material", "types": []},
+{"old": "Members may use the sauna.", "new": "Guests may use the sauna.", "verdict": "material", "types": ["scope"]}
+]
+}

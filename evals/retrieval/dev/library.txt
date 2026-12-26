@@ -1,0 +1,273 @@
+=== README.md
+# Shelfmark
+
+Runs the public library of a small town: loans, reservations, reading rooms and fines.
+=== internal/loans/loan.go
+package loans
+
+import (
+	"errors"
+	"time"
+)
+
+// Loans of books, films and games.
+
+const loanPeriod = 21 * 24 * time.Hour
+const filmLoanPeriod = 7 * 24 * time.Hour
+
+var ErrTooManyLoans = errors.New("too many loans")
+
+const maxLoans = 12
+
+type Loan struct {
+	ID       string
+	Item     Item
+	ReaderID string
+	Due      time.Time
+	Renewals int
+}
+
+func (s *Service) Lend(reader Reader, item Item, now time.Time) (*Loan, error) {
+	open, err := s.store.OpenLoans(reader.ID)
+	if err != nil {
+		return nil, err
+	}
+	if len(open) >= maxLoans {
+		return nil, ErrTooManyLoans
+	}
+	period := loanPeriod
+	if item.Kind == Film {
+		period = filmLoanPeriod
+	}
+	loan := &Loan{Item: item, ReaderID: reader.ID, Due: now.Add(period)}
+	return loan, s.store.Save(loan)
+}
+
+func (s *Service) Return(loanID string, now time.Time) error {
+	loan, err := s.store.Loan(loanID)
+	if err != nil {
+		return err
+	}
+	if now.After(loan.Due) {
+		s.fines.Charge(loan, now)
+	}
+	return s.store.Close(loan, now)
+}
+=== internal/loans/renew.go
+package loans
+
+const maxRenewals = 2
+
+func (s *Service) Renew(loan *Loan) error {
+	if loan.Renewals >= maxRenewals {
+		return ErrNoMoreRenewals
+	}
+	if s.reservations.Waiting(loan.Item) {
+		return ErrReservedByOther
+	}
+	loan.Renewals++
+	loan.Due = loan.Due.Add(loanPeriod)
+	return s.store.Save(loan)
+}
+=== internal/fines/fines.go
+package fines
+
+import "time"
+
+const centsPerDay = 20
+const highestFine = 1000
+
+func Amount(due, returned time.Time) int {
+	days := int(returned.Sub(due).Hours() / 24)
+	return min(days*centsPerDay, highestFine)
+}
+
+func Blocked(openCents int) bool {
+	return openCents > 1500
+}
+=== internal/reservations/pickup.go
+package reservations
+
+import "time"
+
+// A reserved item stays on the shelf near the entrance.
+const pickupWindow = 5 * 24 * time.Hour
+
+func (s *Service) Expire(now time.Time) error {
+	for _, r := range s.store.Ready() {
+		if now.Sub(r.ReadyAt) > pickupWindow {
+			s.store.GiveToNext(r)
+		}
+	}
+	return nil
+}
+=== internal/rooms/rooms.go
+package rooms
+
+import "time"
+
+const longestSlot = 3 * time.Hour
+const seats = 8
+
+func (s *Service) Book(room Room, reader Reader, from, until time.Time) error {
+	if until.Sub(from) > longestSlot {
+		return ErrTooLong
+	}
+	return s.store.Reserve(room, reader, from, until)
+}
+=== internal/readers/children.go
+package readers
+
+// Films have an age rating. Children cannot borrow films above their age.
+func MayBorrow(reader Reader, item Item) bool {
+	return item.Rating <= reader.Age()
+}
+
+func NeedsParent(reader Reader) bool {
+	return reader.Age() < 12
+}
+=== internal/readers/history.go
+package readers
+
+// SaveHistory remembers what a reader borrowed, to suggest other books.
+func (s *Service) SaveHistory(reader Reader, item Item) error {
+	return s.store.AppendHistory(reader.ID, item.ID)
+}
+=== internal/readers/card.go
+package readers
+
+import "time"
+
+// Cards are valid for one year.
+func NewCard(reader Reader, now time.Time) Card {
+	return Card{ReaderID: reader.ID, ValidUntil: now.AddDate(1, 0, 0)}
+}
+=== internal/computers/sessions.go
+package computers
+
+import "time"
+
+// Public computers log out by themselves.
+var sessionLength = 45 * time.Minute
+
+func Remaining(started, now time.Time) time.Duration {
+	return sessionLength - now.Sub(started)
+}
+=== internal/http/middleware.go
+package http
+
+import "time"
+
+const requestTimeout = 45 * time.Second
+
+func Timeout(next Handler) Handler {
+	return http.TimeoutHandler(next, requestTimeout, "The server is busy.")
+}
+=== internal/http/search.go
+package http
+
+const pageSize = 20
+
+func (h *Search) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	items := h.catalog.Find(r.FormValue("q"), pageSize)
+	render(w, "results.html", items)
+}
+=== internal/mail/due.go
+package mail
+
+import "time"
+
+// Readers get a mail before their loan is due.
+const remindBefore = 3 * 24 * time.Hour
+
+func DueSoon(loans []Loan, now time.Time) []Loan {
+	var soon []Loan
+	for _, loan := range loans {
+		if loan.Due.Sub(now) < remindBefore {
+			soon = append(soon, loan)
+		}
+	}
+	return soon
+}
+=== templates/loan.html
+<h2>Your loans</h2>
+{{range .Loans}}
+<p>{{.Item.Title}}, bring back by {{.Due.Format "2 January"}}</p>
+<button {{if ge .Renewals 2}}disabled{{end}}>Keep it longer</button>
+{{end}}
+=== templates/history.html
+<h2>Borrowed before</h2>
+{{range .History}}<p>{{.Title}}</p>{{end}}
+=== templates/room.html
+<form method="post">
+  <input name="from" type="time" step="1800">
+  <select name="hours"><option>1</option><option>2</option><option>3</option></select>
+</form>
+=== config/library.toml
+[opening]
+monday = "10:00-18:00"
+saturday = "10:00-14:00"
+
+[computers]
+session = "45m"
+
+[mail]
+sender = "hello@shelfmark.example"
+=== docs/borrowing.md
+# Borrowing
+
+You may keep a book for three weeks and a film for one week. You can have 12 items at home.
+
+You can extend a loan twice, unless somebody else is waiting for it.
+
+Late? You pay 20 cents a day, up to 10 euros for each item.
+
+Reserved something? We keep it at the entrance for five days.
+=== docs/visiting.md
+# Visiting
+
+Study rooms are free for up to three hours. The computers stop after 45 minutes.
+
+Children under 12 come with a parent.
+=== docs/privacy.md
+# Your data
+
+We remember which books you borrowed so that we can suggest others.
+=== internal/loans/renew_test.go
+package loans
+
+import "testing"
+
+func TestThirdRenewalFails(t *testing.T) {
+	loan := &Loan{Renewals: 2}
+	if err := service.Renew(loan); err != ErrNoMoreRenewals {
+		t.Fatal(err)
+	}
+}
+=== internal/fines/fines_test.go
+package fines
+
+import "testing"
+
+func TestTenDaysLate(t *testing.T) {
+	if got := Amount(day(1), day(11)); got != 200 {
+		t.Fatalf("got %d", got)
+	}
+}
+
+func TestFineHasALimit(t *testing.T) {
+	if got := Amount(day(1), day(300)); got != 1000 {
+		t.Fatalf("got %d", got)
+	}
+}
+=== internal/readers/history_test.go
+package readers
+
+import "testing"
+
+func TestHistoryIsSaved(t *testing.T) {
+	service.SaveHistory(reader, book)
+	if len(service.History(reader)) != 1 {
+		t.Fatal("not saved")
+	}
+}

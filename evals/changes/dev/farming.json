@@ -1,0 +1,19 @@
+{
+"synthetic": true,
+"pairs": [
+{"old": "Milk shall be cooled to below 6 degrees.", "new": "Milk shall be cooled to below 4 degrees.", "verdict": "material", "types": ["threshold"]},
+{"old": "Tanks shall be emptied every 14 days.", "new": "Tanks shall be emptied every 2 weeks.", "verdict": "non_material", "types": []},
+{"old": "Tanks shall be emptied every 30 days.", "new": "Tanks shall be emptied every month.", "verdict": "uncertain", "types": []},
+{"old": "Fences should be checked every 7 days.", "new": "Fences shall be checked every 5 days.", "verdict": "material", "types": ["modality", "threshold"]},
+{"old": "The feeder shall stop when the trough is full.", "new": "When the trough is full, the feeder shall stop.", "verdict": "non_material", "types": []},
+{"old": "The fan shall run.", "new": "The fan shall run while the barn is above 25 degrees.", "verdict": "material", "types": ["condition"]},
+{"old": "The tractor shall log its position.", "new": "The tractor shall log its position. Drivers shall confirm each route.", "verdict": "material", "types": ["behavior"]},
+{"old": "Workers shall wash hands before milking.", "new": "Before milking, workers shall wash hands.", "verdict": "non_material", "types": []},
+{"old": "Soil should be tested regularly.", "new": "Soil should be tested from time to time.", "verdict": "uncertain", "types": []},
+{"old": "Drones may fly over the barn.", "new": "Drones shall not fly over the barn.", "verdict": "material", "types": ["negation"]},
+{"old": "Seeds shall be stored in a dry place.", "new": "Seeds shall be kept in a dry place.", "verdict": "non_material", "types": []},
+{"old": "Calves shall be weighed weekly.", "new": "Calves and lambs shall be weighed weekly.", "verdict": "material", "types": ["scope"]},
+{"old": "Alerts shall be sent within 90 seconds.", "new": "Alerts shall be sent within 1.5 minutes.", "verdict": "non_material", "types": []},
+{"old": "Pumps shall start after 10 minutes and stop after 20 minutes.", "new": "Pumps shall start after 20 minutes and stop after 10 minutes.", "verdict": "material", "types": ["threshold"]}
+]
+}

@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "synthetic": true,
+  "specs": {"v1": "specs/security-v1.md", "v2": "specs/security-v2.md"},
+  "requirements": {
+    "v1": {
+      "SEC-009": {"section": "1 Access control", "line_start": 9, "line_end": 9, "text": "LedgerLite shall require authentication for every page that shows ledger data."},
+      "SEC-012": {"section": "1 Access control", "line_start": 13, "line_end": 13, "text": "Users shall change their password every 90 days."},
+      "SEC-017": {"section": "1 Access control", "line_start": 17, "line_end": 18, "text": "Authenticated web sessions should expire after\n60 minutes of inactivity."},
+      "SEC-018": {"section": "1 Access control", "line_start": 22, "line_end": 22, "text": "Authenticated web sessions shall end 12 hours after sign-in, regardless of activity."},
+      "SEC-021": {"section": "1 Access control", "line_start": 26, "line_end": 26, "text": "The system shall lock an account after 5 consecutive failed sign-in attempts."},
+      "SEC-024": {"section": "1 Access control", "line_start": 30, "line_end": 30, "text": "Sessions on shared devices should end within a reasonable time."},
+      "SEC-030": {"section": "2 Data protection", "line_start": 36, "line_end": 36, "text": "LedgerLite shall encrypt customer records at rest and in transit."},
+      "SEC-022": {"section": "3 Audit", "line_start": 42, "line_end": 42, "text": "Audit exports shall finish within 1 hour."},
+      "SEC-025": {"section": "3 Audit", "line_start": 46, "line_end": 46, "text": "Failed sign-in attempts shall be logged."},
+      "SEC-026": {"section": "3 Audit", "line_start": 50, "line_end": 50, "text": "Password changes shall be logged."}
+    },
+    "v2": {
+      "SEC-009": {"section": "1 Access control", "line_start": 9, "line_end": 9, "text": "LedgerLite shall require authentication for every page that shows ledger data."},
+      "SEC-012": {"section": "1 Access control", "line_start": 13, "line_end": 13, "text": "Administrators shall use multi-factor authentication to sign in."},
+      "SEC-021": {"section": "1 Access control", "line_start": 17, "line_end": 17, "text": "After 5 consecutive failed sign-in attempts, the system shall lock the account."},
+      "SEC-040": {"section": "2 Data protection", "line_start": 23, "line_end": 23, "text": "LedgerLite shall encrypt customer records at rest."},
+      "SEC-041": {"section": "2 Data protection", "line_start": 27, "line_end": 27, "text": "LedgerLite shall encrypt customer records in transit."},
+      "SEC-022": {"section": "3 Audit", "line_start": 33, "line_end": 33, "text": "Audit exports shall finish within 60 minutes."},
+      "SEC-045": {"section": "3 Audit", "line_start": 37, "line_end": 37, "text": "Failed sign-in attempts and password changes shall be logged."},
+      "SEC-018": {"section": "4 Session management", "line_start": 43, "line_end": 43, "text": "Authenticated web sessions shall end 12 hours after sign-in, regardless of activity."},
+      "SEC-024": {"section": "4 Session management", "line_start": 47, "line_end": 47, "text": "Sessions on shared devices should end promptly."},
+      "SEC-031": {"section": "4 Session management", "line_start": 51, "line_end": 53, "text": "Authenticated web sessions shall expire after\n15 minutes of inactivity. Refresh tokens shall\nnot extend the inactivity window."}
+    }
+  },
+  "cases": [
+    {
+      "id": "idle-timeout",
+      "v1": ["SEC-017"],
+      "v2": ["SEC-031"],
+      "relationship": "same",
+      "renumbered": true,
+      "moved": true,
+      "materiality": "material",
+      "change_types": ["threshold_tightened", "modality_strengthened", "behavior_added"],
+      "facts": {
+        "duration": {"old_seconds": 3600, "new_seconds": 900},
+        "modality": {"old": "recommended", "new": "mandatory"}
+      },
+      "reason": "Canonical case. The limit drops from 60 to 15 minutes, should becomes shall, and refresh tokens may no longer extend the window.",
+      "impacts": [
+        {"path": "app/auth/session.py", "line_start": 6, "line_end": 6, "relationship": "implements", "text": "IDLE_TIMEOUT_SECONDS = 3600", "reason": "Still 60 minutes."},
+        {"path": "app/auth/session.py", "line_start": 20, "line_end": 21, "relationship": "implements", "text": "def refresh_access_token(session: Session, now: float) -> str:\n    session.last_activity_at = now", "reason": "A token refresh still resets the inactivity window."},
+        {"path": "tests/test_session_expiry.py", "line_start": 13, "line_end": 13, "relationship": "tests", "text": "    assert idle_timeout == 3600", "reason": "Asserts the old value."},
+        {"path": "tests/test_session_expiry.py", "line_start": 22, "line_end": 25, "relationship": "tests", "text": "def test_refresh_keeps_session_active() -> None:\n    session = Session(created_at=0, last_activity_at=0)\n    refresh_access_token(session, now=IDLE_TIMEOUT_SECONDS - 1)\n    assert not is_expired(session, now=IDLE_TIMEOUT_SECONDS)", "reason": "Asserts behavior the new requirement forbids, without containing any number that changed."},
+        {"path": "docs/security-controls.md", "line_start": 5, "line_end": 5, "relationship": "documents", "text": "Users are signed out after 60 minutes without activity.", "reason": "States the old value."},
+        {"path": "docs/security-controls.md", "line_start": 6, "line_end": 6, "relationship": "documents", "text": "Refreshing an access token counts as activity.", "reason": "Describes the behavior the new requirement forbids."},
+        {"path": "config/security.yaml", "line_start": 3, "line_end": 3, "relationship": "implements", "text": "  idle_timeout: 60m", "reason": "The proxy setting still uses the old value, in a different unit."}
+      ],
+      "not_impacted": [
+        {"path": "app/auth/session.py", "line_start": 7, "line_end": 7, "text": "ABSOLUTE_LIFETIME_SECONDS = 43200", "reason": "Belongs to SEC-018, which did not change."},
+        {"path": "app/auth/session_report.py", "line_start": 6, "line_end": 6, "text": "REPORT_INTERVAL_SECONDS = 3600", "reason": "Session-related and the same number, but it is a reporting interval."},
+        {"path": "tests/test_session_expiry.py", "line_start": 16, "line_end": 19, "text": "def test_idle_session_expires() -> None:\n    session = Session(created_at=0, last_activity_at=0)\n    assert not is_expired(session, now=IDLE_TIMEOUT_SECONDS - 1)\n    assert is_expired(session, now=IDLE_TIMEOUT_SECONDS)", "reason": "Tests the idle timeout relative to the constant, so it stays correct for any value."},
+        {"path": "docs/security-controls.md", "line_start": 15, "line_end": 15, "text": "An audit export is cancelled if it runs for more than 60 minutes.", "reason": "The same duration for a different rule."},
+        {"path": "config/security.yaml", "line_start": 6, "line_end": 6, "text": "  time_limit: 60m", "reason": "The same duration for a different rule."}
+      ]
+    },
+    {
+      "id": "unchanged",
+      "v1": ["SEC-009"],
+      "v2": ["SEC-009"],
+      "relationship": "same",
+      "renumbered": false,
+      "moved": false,
+      "materiality": "non_material",
+      "change_types": [],
+      "reason": "Identical text, ID and section.",
+      "impacts": [],
+      "not_impacted": []
+    },
+    {
+      "id": "moved-only",
+      "v1": ["SEC-018"],
+      "v2": ["SEC-018"],
+      "relationship": "same",
+      "renumbered": false,
+      "moved": true,
+      "materiality": "non_material",
+      "change_types": [],
+      "reason": "Identical text in another section. Worded much like the idle timeout, so it can be confused with it.",
+      "impacts": [],
+      "not_impacted": []
+    },
+    {
+      "id": "cosmetic-rewrite",
+      "v1": ["SEC-021"],
+      "v2": ["SEC-021"],
+      "relationship": "same",
+      "renumbered": false,
+      "moved": false,
+      "materiality": "non_material",
+      "change_types": ["clarification_only"],
+      "reason": "The sentence is reordered; the obligation is the same.",
+      "impacts": [],
+      "not_impacted": []
+    },
+    {
+      "id": "equivalent-units",
+      "v1": ["SEC-022"],
+      "v2": ["SEC-022"],
+      "relationship": "same",
+      "renumbered": false,
+      "moved": false,
+      "materiality": "non_material",
+      "change_types": ["clarification_only"],
+      "facts": {
+        "duration": {"old_seconds": 3600, "new_seconds": 3600},
+        "modality": {"old": "mandatory", "new": "mandatory"}
+      },
+      "reason": "1 hour equals 60 minutes.",
+      "impacts": [],
+      "not_impacted": [
+        {"path": "docs/security-controls.md", "line_start": 15, "line_end": 15, "text": "An audit export is cancelled if it runs for more than 60 minutes.", "reason": "Still correct."},
+        {"path": "config/security.yaml", "line_start": 6, "line_end": 6, "text": "  time_limit: 60m", "reason": "Still correct."}
+      ]
+    },
+    {
+      "id": "ambiguous",
+      "v1": ["SEC-024"],
+      "v2": ["SEC-024"],
+      "relationship": "same",
+      "renumbered": false,
+      "moved": true,
+      "materiality": "uncertain",
+      "change_types": [],
+      "reason": "Neither version gives a measurable limit, so the system must abstain and not invent one.",
+      "impacts": [],
+      "not_impacted": []
+    },
+    {
+      "id": "split",
+      "v1": ["SEC-030"],
+      "v2": ["SEC-040", "SEC-041"],
+      "relationship": "split",
+      "materiality": "non_material",
+      "change_types": ["clarification_only"],
+      "reason": "Two requirements together state the same obligations as the original.",
+      "impacts": [],
+      "not_impacted": []
+    },
+    {
+      "id": "merge",
+      "v1": ["SEC-025", "SEC-026"],
+      "v2": ["SEC-045"],
+      "relationship": "merge",
+      "materiality": "non_material",
+      "change_types": ["clarification_only"],
+      "reason": "One requirement states the same obligations as the two originals.",
+      "impacts": [],
+      "not_impacted": []
+    },
+    {
+      "id": "removed",
+      "v1": ["SEC-012"],
+      "v2": [],
+      "relationship": "removed",
+      "materiality": "material",
+      "change_types": ["behavior_removed"],
+      "reason": "Password rotation is no longer required. Its ID is reused in v2 for an unrelated requirement.",
+      "impacts": [
+        {"path": "docs/security-controls.md", "line_start": 11, "line_end": 11, "relationship": "documents", "text": "Users must choose a new password every 90 days.", "reason": "Describes a rule that no longer exists."}
+      ],
+      "not_impacted": []
+    },
+    {
+      "id": "added",
+      "v1": [],
+      "v2": ["SEC-012"],
+      "relationship": "added",
+      "materiality": "material",
+      "change_types": ["behavior_added"],
+      "reason": "A new requirement that reuses the ID of a removed one. Nothing in the repository mentions multi-factor authentication, so there is no line to cite.",
+      "impacts": [],
+      "not_impacted": []
+    }
+  ]
+}

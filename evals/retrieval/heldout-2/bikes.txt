@@ -1,0 +1,346 @@
+=== README.md
+# Pedal
+
+Shared bikes in a city. People unlock a bike with their phone, ride, and lock it again anywhere in the service area.
+
+- `core/` decides about rides, money and bikes (Go)
+- `lock/` runs on the lock itself (C)
+- `mobile/` is the app (Dart)
+- `crew/` helps the people who repair and move bikes (Python)
+=== core/ride/start.go
+package ride
+
+import "errors"
+
+// Balance below this stops a new ride. In cents.
+const floor = 200
+
+var (
+	ErrPoor   = errors.New("top up first")
+	ErrYoung  = errors.New("rider is too young")
+	ErrBroken = errors.New("bike is out of service")
+	ErrBusy   = errors.New("rider has another ride")
+)
+
+func Start(r Rider, b Bike, open int) error {
+	switch {
+	case r.Age() < 16:
+		return ErrYoung
+	case r.Balance < floor:
+		return ErrPoor
+	case b.Faults > 0 || b.Charge < 10:
+		return ErrBroken
+	case open >= 1:
+		return ErrBusy
+	}
+	return b.Unlock()
+}
+=== core/ride/price.go
+package ride
+
+import "time"
+
+const (
+	unlock    = 100 // cents
+	perMinute = 15
+	dayCap    = 1500
+)
+
+// Price adds up what somebody owes for one ride.
+func Price(d time.Duration, spentToday int) int {
+	started := int((d + time.Minute - 1) / time.Minute)
+	sum := unlock + started*perMinute
+	if spentToday+sum > dayCap {
+		return dayCap - spentToday
+	}
+	return sum
+}
+=== core/ride/price_test.go
+package ride
+
+import (
+	"testing"
+	"time"
+)
+
+func TestTwentyMinutes(t *testing.T) {
+	if got := Price(20*time.Minute, 0); got != 400 {
+		t.Fatalf("got %d", got)
+	}
+}
+
+func TestNeverMoreThanTheDayCap(t *testing.T) {
+	if got := Price(5*time.Hour, 0); got != 1500 {
+		t.Fatalf("got %d", got)
+	}
+}
+=== core/ride/pause.go
+package ride
+
+import "time"
+
+// A rider can lock the bike in front of a shop and keep it.
+const longestPause = 30 * time.Minute
+
+func (r *Ride) Pause(now time.Time) {
+	r.pausedAt = now
+	r.timer = time.AfterFunc(longestPause, r.End)
+}
+=== core/ride/forgotten.go
+package ride
+
+import "time"
+
+// Sweep ends rides that nobody ended. It runs every ten minutes.
+func Sweep(rides []*Ride, now time.Time) {
+	for _, r := range rides {
+		if now.Sub(r.StartedAt) >= 24*time.Hour {
+			r.End()
+			r.Flag("abandoned")
+		}
+	}
+}
+=== core/ride/start_test.go
+package ride
+
+import "testing"
+
+func TestTeenagers(t *testing.T) {
+	for age, want := range map[int]error{15: ErrYoung, 16: nil} {
+		if got := Start(riderOf(age), goodBike, 0); got != want {
+			t.Errorf("age %d: %v", age, got)
+		}
+	}
+}
+
+func TestEmptyBattery(t *testing.T) {
+	b := goodBike
+	b.Charge = 9
+	if Start(riderOf(30), b, 0) != ErrBroken {
+		t.Error("an empty lock would never open again")
+	}
+}
+=== core/zones/parking.go
+package zones
+
+// Fine is added when a bike is left outside the service area. In cents.
+const Fine = 1000
+
+func Leave(at Point, area Polygon, bill *Bill) {
+	if !area.Contains(at) {
+		bill.Add("outside", Fine)
+	}
+}
+=== core/zones/speed.go
+package zones
+
+// Limits for the motor, in km/h.
+var Limits = map[string]int{
+	"default":    25,
+	"pedestrian": 6,
+	"school":     15,
+}
+=== core/account/verify.go
+package account
+
+import "time"
+
+// CodeLife is how long a texted code can be used.
+const CodeLife = 5 * time.Minute
+
+const tries = 3
+
+func (v *Verification) Check(code string, now time.Time) bool {
+	v.used++
+	return v.used <= tries && now.Sub(v.sentAt) < CodeLife && v.code == code
+}
+=== core/account/delete.go
+package account
+
+// Delete removes a person. Rides stay without a name, for statistics.
+func (s *Store) Delete(id string) error {
+	if err := s.exec("UPDATE ride SET rider_id = NULL WHERE rider_id = $1", id); err != nil {
+		return err
+	}
+	return s.exec("DELETE FROM rider WHERE id = $1", id)
+}
+=== core/track/positions.go
+package track
+
+import "time"
+
+// Every bike reports where it is, more often while somebody rides it.
+var Every = struct{ Riding, Resting time.Duration }{10 * time.Second, time.Hour}
+
+// Routes are cut to about a hundred meters before they are stored.
+const decimals = 3
+=== core/track/purge.sql
+-- Runs at night.
+DELETE FROM position WHERE recorded_at < now() - interval '90 days';
+=== core/support/reply.go
+package support
+
+import "time"
+
+// Deadline until a person has to answer a message.
+func Deadline(received time.Time, injured bool) time.Time {
+	if injured {
+		return received.Add(time.Hour)
+	}
+	return received.AddDate(0, 0, 2)
+}
+=== lock/src/alarm.c
+#include "alarm.h"
+
+#define SHAKES 3
+#define SIREN_MS 20000
+
+/* Somebody moves the bike although it is locked. */
+void on_motion(struct lock *l)
+{
+    if (l->open)
+        return;
+    if (++l->shakes >= SHAKES) {
+        siren(SIREN_MS);
+        report(l, "theft");
+    }
+}
+=== lock/src/power.c
+#include "power.h"
+
+#define LOW 20
+
+void check_battery(struct lock *l)
+{
+    int left = read_percent();
+    if (left < LOW)
+        report(l, "swap");
+    if (left < 5)
+        sleep_deep(l);
+}
+=== lock/include/alarm.h
+#pragma once
+#include "lock.h"
+
+void on_motion(struct lock *l);
+void siren(unsigned ms);
+=== lock/README.md
+# Lock
+
+Runs on a small chip with 64 KB of memory. When the battery is below 20%, the crew gets a message to swap it.
+
+The siren sounds for 20 seconds when a locked bike is moved three times.
+=== mobile/lib/screens/unlock.dart
+import 'package:flutter/material.dart';
+
+class UnlockScreen extends StatelessWidget {
+  const UnlockScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(children: const [
+      Text('Scan the code on the handlebar'),
+      Text('€1 to start, then 15 cents a minute. Never more than €15 a day.'),
+    ]);
+  }
+}
+=== mobile/lib/screens/signup.dart
+import 'package:flutter/material.dart';
+
+String? checkBirthday(DateTime? born, DateTime today) {
+  if (born == null) return 'When were you born?';
+  final limit = DateTime(today.year - 16, today.month, today.day);
+  return born.isAfter(limit) ? 'You are not old enough to ride' : null;
+}
+=== mobile/lib/screens/pause.dart
+import 'package:flutter/material.dart';
+
+class PauseBanner extends StatelessWidget {
+  const PauseBanner({super.key, required this.left});
+  final Duration left;
+
+  @override
+  Widget build(BuildContext context) =>
+      Text('We keep your bike for ${left.inMinutes} of 30 minutes');
+}
+=== mobile/lib/l10n/en.arb
+{
+  "outsideTitle": "You are outside the area",
+  "outsideBody": "Leaving the bike here costs €10. Ride back to the blue line.",
+  "smsHint": "The code works for five minutes",
+  "reportThanks": "Thank you. We take a look at this bike."
+}
+=== crew/swap.py
+"""Plan which batteries to change tonight."""
+
+URGENT_BELOW = 20
+
+
+def tonight(bikes):
+    waiting = [bike for bike in bikes if bike.charge < URGENT_BELOW]
+    return sorted(waiting, key=lambda bike: bike.charge)
+=== crew/service.py
+"""Bikes that need a visit to the workshop."""
+
+KM_BETWEEN_CHECKS = 500
+
+
+def needs_check(bike) -> bool:
+    return bike.km - bike.km_at_last_check >= KM_BETWEEN_CHECKS or bike.reports >= 2
+=== crew/balance.py
+"""Move bikes from full places to empty ones."""
+
+
+def plan(stations, van_size=18):
+    full = [s for s in stations if s.bikes > s.spots * 0.9]
+    empty = [s for s in stations if s.bikes < s.spots * 0.1]
+    return [(a, b, min(van_size, a.bikes - a.spots // 2)) for a, b in zip(full, empty)]
+=== crew/tests/test_service.py
+from crew.service import needs_check
+from crew.tests.fakes import bike
+
+
+def test_after_many_rides():
+    assert needs_check(bike(km=1500, km_at_last_check=1000))
+    assert not needs_check(bike(km=1499, km_at_last_check=1000))
+
+
+def test_after_two_complaints():
+    assert needs_check(bike(reports=2))
+=== deploy/values.yaml
+replicas: 3
+image: registry.example/pedal/core:2026.4
+env:
+  SMS_SENDER: Pedal
+  SUPPORT_HOURS: "07:00-23:00"
+  MOTOR_LIMIT_KMH: "25"
+resources:
+  limits:
+    memory: 512Mi
+=== docs/riders/prices.md
+# What does it cost?
+
+Unlocking costs €1 and every minute 15 cents. You never pay more than €15 a day, however long you ride.
+
+Bikes that are left outside the blue line cost €10 extra, because somebody has to fetch them.
+=== docs/riders/rules.md
+# Rules
+
+- You are 16 or older.
+- You ride alone. One account, one bike at a time.
+- The motor helps up to 25 km/h, and at walking pace in the old town.
+- During a stop, lock the bike and press "Pause". We keep it for half an hour.
+- Forgot to end your ride? We end it after a day.
+=== docs/riders/safety.md
+# After an accident
+
+Call 112 if somebody is hurt. Then write to us in the app. We answer within an hour, and all other messages within two days.
+=== docs/city/data.md
+# Data for the city
+
+Every bike sends its position every 10 seconds during a ride and once an hour at rest. We delete positions after three months.
+The city gets a monthly file without names.
+=== docs/crew/workshop.md
+# Workshop
+
+A bike comes in every 500 km, or when two riders reported it. Check brakes, lights and the lock.

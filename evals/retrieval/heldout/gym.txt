@@ -1,0 +1,317 @@
+=== README.md
+# Liftlog
+
+Software for a chain of gyms: memberships, classes, entry gates and trainers.
+
+Start with `docker compose up`, then open the front desk at port 8080.
+=== server/src/classes/booking.ts
+import { db } from "../db";
+
+const BOOKING_OPENS_DAYS_BEFORE = 7;
+const WAITING_LIST_SIZE = 10;
+
+export async function bookClass(memberId: string, classId: string, now: Date) {
+  const lesson = await db.lesson.find(classId);
+  const opens = addDays(lesson.startsAt, -BOOKING_OPENS_DAYS_BEFORE);
+  if (now < opens) throw new Error("Booking is not open yet");
+  if (lesson.booked < lesson.capacity) return db.booking.create({ memberId, classId });
+  if (lesson.waiting < WAITING_LIST_SIZE) return db.waiting.create({ memberId, classId });
+  throw new Error("This class is full");
+}
+=== server/src/classes/cancel.ts
+import { db } from "../db";
+
+/** Later than this, a cancelled spot counts as used. */
+const FREE_CANCELLATION_MS = 12 * 60 * 60 * 1000;
+
+export async function cancelBooking(bookingId: string, now: Date) {
+  const booking = await db.booking.find(bookingId);
+  const left = booking.lesson.startsAt.getTime() - now.getTime();
+  await db.booking.update(bookingId, { cancelledAt: now, charged: left < FREE_CANCELLATION_MS });
+  await promoteFromWaitingList(booking.lesson.id);
+}
+=== server/src/classes/noShow.ts
+import { db } from "../db";
+
+const STRIKES = 3;
+const BLOCK_DAYS = 14;
+
+export async function markNoShow(memberId: string, now: Date) {
+  const strikes = await db.member.addStrike(memberId);
+  if (strikes >= STRIKES) {
+    await db.member.update(memberId, { blockedUntil: addDays(now, BLOCK_DAYS), strikes: 0 });
+  }
+}
+=== server/src/classes/schedule.ts
+export type Lesson = { id: string; title: string; trainer: string; startsAt: Date; capacity: number };
+
+export function byDay(lessons: Lesson[]): Map<string, Lesson[]> {
+  const days = new Map<string, Lesson[]>();
+  for (const lesson of lessons) {
+    const day = lesson.startsAt.toISOString().slice(0, 10);
+    days.set(day, [...(days.get(day) ?? []), lesson]);
+  }
+  return days;
+}
+=== server/src/members/signUp.ts
+const MINIMUM_AGE = 16;
+
+export function canJoin(birthday: Date, today: Date): boolean {
+  return yearsBetween(birthday, today) >= MINIMUM_AGE;
+}
+
+export async function signUp(form: SignUpForm, today: Date) {
+  if (!canJoin(form.birthday, today)) throw new Error("Too young to join");
+  return createMember({ ...form, plan: form.plan ?? "basic", startsOn: today });
+}
+=== server/src/members/freeze.ts
+/** Members can pause their plan, for example after an injury. */
+const LONGEST_PAUSE_DAYS = 90;
+
+export function pauseMembership(member: Member, from: Date, until: Date): Member {
+  if (daysBetween(from, until) > LONGEST_PAUSE_DAYS) throw new Error("That pause is too long");
+  return { ...member, pausedFrom: from, pausedUntil: until };
+}
+=== server/src/members/leave.ts
+const NOTICE_MONTHS = 1;
+
+export function endMembership(member: Member, today: Date): Member {
+  return { ...member, endsOn: endOfMonth(addMonths(today, NOTICE_MONTHS)) };
+}
+=== server/src/members/health.ts
+import { db } from "../db";
+
+export async function saveHealthForm(memberId: string, answers: HealthAnswers) {
+  await db.health.upsert({ memberId, answers });
+}
+
+export async function readHealthForm(user: User, memberId: string) {
+  if (user.role !== "trainer" && user.role !== "desk") throw new Error("Not allowed");
+  return db.health.find(memberId);
+}
+=== server/src/gates/entry.ts
+import { db } from "../db";
+
+const REENTRY_SECONDS = 1800;
+
+export async function openGate(cardId: string, now: Date): Promise<boolean> {
+  const member = await db.member.byCard(cardId);
+  if (!member || member.pausedUntil > now || member.blockedUntil > now) return false;
+  const last = await db.visit.last(member.id);
+  if (last && secondsBetween(last.at, now) < REENTRY_SECONDS) return false;
+  await db.visit.create({ memberId: member.id, at: now });
+  return true;
+}
+=== server/src/gates/guests.ts
+const GUEST_PASSES_PER_MONTH = 2;
+
+export function mayBringGuest(member: Member, usedThisMonth: number): boolean {
+  return member.plan === "premium" && usedThisMonth < GUEST_PASSES_PER_MONTH;
+}
+=== server/src/gates/cameras.ts
+/** Video of the entrances, for incidents. */
+const KEEP_VIDEO_HOURS = 72;
+
+export function expiredRecordings(recordings: Recording[], now: Date): Recording[] {
+  return recordings.filter((item) => hoursBetween(item.endedAt, now) > KEEP_VIDEO_HOURS);
+}
+=== server/src/payments/collect.ts
+const RETRIES = 2;
+
+export async function collectFee(member: Member, bank: Bank): Promise<boolean> {
+  for (let attempt = 0; attempt <= RETRIES; attempt++) {
+    if (await bank.charge(member.account, member.fee)) return true;
+  }
+  await suspend(member);
+  return false;
+}
+=== server/src/payments/lateFee.ts
+export const LATE_FEE_CENTS = 500;
+
+export function amountDue(member: Member): number {
+  return member.overdue ? member.feeCents + LATE_FEE_CENTS : member.feeCents;
+}
+=== server/src/payments/receipts.ts
+export function receipt(payment: Payment): string {
+  return [`Liftlog`, `Paid: ${euro(payment.cents)}`, `Date: ${payment.at.toDateString()}`].join("\n");
+}
+=== server/src/trainers/sessions.ts
+export const SESSION_MINUTES = 60;
+export const PEOPLE_PER_SESSION = 3;
+
+export function bookPersonalTraining(trainer: Trainer, members: Member[], startsAt: Date) {
+  if (members.length > PEOPLE_PER_SESSION) throw new Error("Group is too large");
+  return trainer.calendar.add({ startsAt, minutes: SESSION_MINUTES, members });
+}
+=== server/src/trainers/certificates.ts
+/** First aid certificates of trainers. */
+export function expiring(certificates: Certificate[], today: Date): Certificate[] {
+  return certificates.filter((item) => daysBetween(today, item.validUntil) < 30);
+}
+=== server/src/auth/password.ts
+const MIN_LENGTH = 8;
+
+export function checkPassword(password: string): string | null {
+  if (password.length < MIN_LENGTH) return `Use at least ${MIN_LENGTH} characters.`;
+  if (!/\d/.test(password)) return "Use at least one digit.";
+  return null;
+}
+=== server/src/auth/session.ts
+const DESK_SESSION_MINUTES = 480;
+const MEMBER_SESSION_MINUTES = 43200;
+
+export function expiresAt(user: User, now: Date): Date {
+  return addMinutes(now, user.role === "member" ? MEMBER_SESSION_MINUTES : DESK_SESSION_MINUTES);
+}
+=== server/src/mail/reminders.ts
+/** Sent the evening before a class. */
+export async function remindTomorrow(lessons: Lesson[], mail: Mail) {
+  for (const lesson of lessons) {
+    for (const member of lesson.members) await mail.send(member.email, "class-reminder", { lesson });
+  }
+}
+=== server/src/mail/newsletter.ts
+export async function subscribe(member: Member) {
+  // Everyone who joins gets the newsletter. They can unsubscribe with the link in it.
+  await db.member.update(member.id, { newsletter: true });
+}
+=== desk/src/HealthPanel.tsx
+export function HealthPanel({ member, user }: { member: Member; user: User }) {
+  const form = useHealthForm(member.id);
+  if (user.role === "member") return null;
+  return (
+    <details>
+      <summary>Injuries and medication</summary>
+      <dl>{form.answers.map((answer) => <Answer key={answer.id} {...answer} />)}</dl>
+    </details>
+  );
+}
+=== desk/src/SignUpForm.tsx
+export function SignUpForm({ onSubmit }: Props) {
+  return (
+    <form onSubmit={onSubmit}>
+      <Field name="name" label="Name" required />
+      <Field name="birthday" label="Date of birth" type="date" hint="Members are 16 or older." />
+      <Field name="iban" label="Bank account" required />
+      <button>Join</button>
+    </form>
+  );
+}
+=== desk/src/ClassList.tsx
+export function ClassList({ lessons }: { lessons: Lesson[] }) {
+  return (
+    <ul>
+      {lessons.map((lesson) => (
+        <li key={lesson.id}>
+          {lesson.title}, {lesson.capacity - lesson.booked} places left
+        </li>
+      ))}
+    </ul>
+  );
+}
+=== infra/cron.yaml
+delete-old-video: { schedule: "0 * * * *", keep: 72h }
+collect-fees: { schedule: "0 6 1 * *" }
+class-reminders: { schedule: "0 18 * * *" }
+database-backup: { schedule: "0 3 * * *", keep: 14d }
+=== infra/alerts.yaml
+- name: gate-offline
+  after: 90s
+  notify: facilities
+- name: payment-errors
+  threshold: 3
+  notify: finance
+=== infra/web.env.example
+PORT=8080
+DESK_SESSION_MINUTES=480
+MAIL_FROM=hello@liftlog.example
+=== docs/house-rules.md
+# House rules
+
+You must be at least 16 years old to train here.
+
+Bring a towel. Put weights back after use.
+
+Cameras watch the entrances. We keep the video for three days.
+=== docs/classes.md
+# Classes
+
+You can book a class one week ahead. If it is full, you join a waiting list of ten people.
+
+Cancel at least 12 hours before the class starts. After that the class counts as used.
+
+If you miss three classes without cancelling, you cannot book for two weeks.
+=== docs/membership.md
+# Membership
+
+Going away or injured? You can freeze your membership for up to three months in a year.
+
+To stop, tell us one month before.
+
+Premium members may bring a friend twice a month.
+
+If your payment fails, we add a fee of 5 euros.
+=== docs/trainers.md
+# For trainers
+
+A personal training lasts 60 minutes and is for one to three people.
+
+Read the health form of a new member before the first training. The front desk can print it for you.
+
+Your first aid certificate must be valid. We remind you 30 days before it runs out.
+=== docs/front-desk.md
+# Front desk
+
+You are signed out at the end of your shift, after 8 hours.
+
+A card opens the gate once in 30 minutes, so that members cannot share it.
+=== test/cancel.test.ts
+test("cancelling 13 hours before a class is free", async () => {
+  const booking = await cancelAt(hoursBefore(lesson, 13));
+  expect(booking.charged).toBe(false);
+});
+
+test("cancelling 11 hours before a class is charged", async () => {
+  const booking = await cancelAt(hoursBefore(lesson, 11));
+  expect(booking.charged).toBe(true);
+});
+=== test/signUp.test.ts
+test("someone of 15 cannot join", () => {
+  expect(canJoin(new Date("2010-06-02"), new Date("2026-06-01"))).toBe(false);
+});
+
+test("someone can join on their sixteenth birthday", () => {
+  expect(canJoin(new Date("2010-06-01"), new Date("2026-06-01"))).toBe(true);
+});
+=== test/health.test.ts
+test("the front desk can read a health form", async () => {
+  await expect(readHealthForm({ role: "desk" }, "m1")).resolves.toBeDefined();
+});
+
+test("a member cannot read the form of someone else", async () => {
+  await expect(readHealthForm({ role: "member" }, "m1")).rejects.toThrow();
+});
+=== test/password.test.ts
+test("short passwords are refused", () => {
+  expect(checkPassword("abc1234")).toMatch("at least 8");
+});
+
+test("eight characters with a digit are accepted", () => {
+  expect(checkPassword("abcdefg1")).toBeNull();
+});
+=== test/gate.test.ts
+test("a card does not open the gate twice in a row", async () => {
+  expect(await openGate("card", at("10:00"))).toBe(true);
+  expect(await openGate("card", at("10:29"))).toBe(false);
+  expect(await openGate("card", at("10:31"))).toBe(true);
+});
+=== test/newsletter.test.ts
+test("a new member gets the newsletter", async () => {
+  await subscribe(member);
+  expect((await db.member.find(member.id)).newsletter).toBe(true);
+});
+=== test/guests.test.ts
+test("premium members bring two guests a month", () => {
+  expect(mayBringGuest(premium, 1)).toBe(true);
+  expect(mayBringGuest(premium, 2)).toBe(false);
+});

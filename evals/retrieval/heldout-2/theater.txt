@@ -1,0 +1,363 @@
+=== README.md
+# Curtain
+
+Ticket sales for a group of small theaters: seats, prices, payments, scanning at the door and refunds.
+
+The server is written in TypeScript, the door scanner is an Android app, and reports are SQL.
+=== server/src/cart/hold.ts
+/** Seats in a cart belong to nobody else for a while. */
+import { redis } from "../redis";
+
+const TTL = 10 * 60;
+
+export async function holdSeats(cartId: string, seats: string[]): Promise<boolean> {
+  const pipeline = redis.multi();
+  for (const seat of seats) pipeline.set(`seat:${seat}`, cartId, "EX", TTL, "NX");
+  const taken = await pipeline.exec();
+  return taken.every((answer) => answer === "OK");
+}
+
+export async function release(cartId: string, seats: string[]) {
+  for (const seat of seats) {
+    if ((await redis.get(`seat:${seat}`)) === cartId) await redis.del(`seat:${seat}`);
+  }
+}
+=== server/src/cart/rules.ts
+import type { Cart } from "./types";
+
+export const MAX_SEATS = 8;
+
+export function check(cart: Cart): string[] {
+  const problems: string[] = [];
+  if (cart.seats.length > MAX_SEATS) problems.push("too-many-seats");
+  if (leavesSingleSeat(cart)) problems.push("single-seat-left");
+  return problems;
+}
+
+/** Nobody buys a lone seat between two groups. */
+function leavesSingleSeat(cart: Cart): boolean {
+  return cart.row.gaps(cart.seats).some((gap) => gap.length === 1);
+}
+=== server/src/cart/types.ts
+export type Seat = { id: string; row: string; number: number; category: "A" | "B" | "C" };
+
+export type Cart = {
+  id: string;
+  performanceId: string;
+  seats: Seat[];
+  row: { gaps(seats: Seat[]): Seat[][] };
+  email?: string;
+};
+=== server/src/pricing/reductions.ts
+import type { Buyer } from "../accounts/buyer";
+
+/** Percent off the normal price. The best one counts; they never add up. */
+const REDUCTIONS = {
+  student: 25,
+  senior: 15,
+  wheelchairCompanion: 100,
+};
+
+export function reductionFor(buyer: Buyer, today: Date): number {
+  const found = [0];
+  if (buyer.studentCard && buyer.studentCard.validUntil >= today) found.push(REDUCTIONS.student);
+  if (ageOn(buyer.birthDate, today) >= 67) found.push(REDUCTIONS.senior);
+  if (buyer.accompanies) found.push(REDUCTIONS.wheelchairCompanion);
+  return Math.max(...found);
+}
+
+function ageOn(birth: Date, day: Date): number {
+  const years = day.getFullYear() - birth.getFullYear();
+  const hadBirthday = [day.getMonth(), day.getDate()] >= [birth.getMonth(), birth.getDate()];
+  return hadBirthday ? years : years - 1;
+}
+=== server/src/pricing/lastMinute.ts
+/** Cheap seats shortly before the curtain rises. */
+export function lastMinutePrice(normal: number, startsAt: Date, now: Date): number {
+  const minutesLeft = (startsAt.getTime() - now.getTime()) / 60_000;
+  return minutesLeft <= 30 ? Math.round(normal / 2) : normal;
+}
+=== server/src/pricing/fees.ts
+export const SERVICE_FEE_CENTS = 150;
+
+export function total(ticketCents: number[], delivery: "email" | "post"): number {
+  const tickets = ticketCents.reduce((sum, price) => sum + price, 0);
+  const postage = delivery === "post" ? 390 : 0;
+  return tickets + SERVICE_FEE_CENTS + postage;
+}
+=== server/src/orders/refund.ts
+import { payments } from "../payments/client";
+import type { Order } from "./order";
+
+const DAY = 86_400_000;
+
+export async function refund(order: Order, now = new Date()) {
+  if (order.performance.startsAt.getTime() - now.getTime() < 2 * DAY) {
+    throw new Error("refund-too-late");
+  }
+  await payments.giveBack(order.paymentId, order.totalCents);
+  await order.markRefunded(now);
+}
+
+export async function performanceCancelled(orders: Order[]) {
+  for (const order of orders) {
+    await payments.giveBack(order.paymentId, order.totalCents);
+    await order.mail("cancelled", { action: "Your money is on its way." });
+  }
+}
+=== server/src/orders/order.ts
+export interface Order {
+  id: string;
+  paymentId: string;
+  totalCents: number;
+  performance: { id: string; startsAt: Date; title: string };
+  markRefunded(at: Date): Promise<void>;
+  mail(template: string, values: Record<string, string>): Promise<void>;
+}
+=== server/src/orders/transfer.ts
+/** Give a ticket to somebody else. The old code stops working. */
+export async function transfer(ticket: Ticket, to: string) {
+  if (ticket.transfers >= 1) throw new Error("already-passed-on");
+  ticket.holder = to;
+  ticket.code = newCode();
+  ticket.transfers += 1;
+  await ticket.save();
+}
+=== server/src/accounts/buyer.ts
+export type Buyer = {
+  id: string;
+  email: string;
+  birthDate: Date;
+  studentCard?: { school: string; validUntil: Date };
+  accompanies?: string;
+  newsletter: boolean;
+};
+
+export function newBuyer(email: string, birthDate: Date): Buyer {
+  return { id: crypto.randomUUID(), email, birthDate, newsletter: true };
+}
+=== server/src/accounts/password.ts
+import { z } from "zod";
+
+export const password = z.string().min(8).max(200);
+
+export const credentials = z.object({ email: z.string().email(), password });
+=== server/src/mail/reminder.ts
+import { cron } from "../cron";
+import { upcoming } from "../performances/query";
+
+/** Tell people what they need to know before they leave home. */
+cron("0 9 * * *", async () => {
+  for (const order of await upcoming({ inDays: 1 })) {
+    await order.mail("reminder", { doors: order.doorsOpen, address: order.venue.address });
+  }
+});
+=== server/src/waitlist/offer.ts
+import { nextInLine } from "./queue";
+
+/** A returned seat goes to the first person who asked for it. */
+export async function offerSeat(seat: string, performanceId: string) {
+  const person = await nextInLine(performanceId);
+  if (!person) return;
+  await person.offer(seat, { validHours: 12 });
+}
+=== server/src/payments/client.ts
+export const payments = {
+  methods: ["card", "ideal", "paypal"] as const,
+  async giveBack(paymentId: string, cents: number) {
+    await post(`/payments/${paymentId}/refunds`, { amount: cents });
+  },
+  async charge(method: string, cents: number) {
+    return post("/payments", { method, amount: cents, currency: "EUR" });
+  },
+};
+=== server/src/export/accounting.ts
+import { query } from "../db";
+
+export async function dayTotals(day: string) {
+  const rows = await query("SELECT * FROM day_totals WHERE day = $1", [day]);
+  return rows.map((row) => [row.day, row.venue, (row.cents / 100).toFixed(2)].join(";")).join("\n");
+}
+=== server/config/default.yaml
+http:
+  port: 8080
+  rate_limit_per_minute: 120
+mail:
+  from: tickets@curtain.example
+retention:
+  # Orders stay for the tax office.
+  orders: 7y
+  scans: 30d
+upload:
+  poster_max_mb: 5
+=== server/test/hold.test.ts
+import { holdSeats } from "../src/cart/hold";
+import { clock } from "./clock";
+
+test("a seat is free again when the cart was forgotten", async () => {
+  await holdSeats("first", ["B12"]);
+  await clock.forward({ minutes: 9 });
+  expect(await holdSeats("second", ["B12"])).toBe(false);
+  await clock.forward({ minutes: 2 });
+  expect(await holdSeats("second", ["B12"])).toBe(true);
+});
+=== server/test/refund.test.ts
+import { refund } from "../src/orders/refund";
+import { orderFor } from "./factory";
+
+test("money back two days before the show", async () => {
+  const order = orderFor("2026-05-10T20:00");
+  await refund(order, new Date("2026-05-08T19:00"));
+  expect(order.refunded).toBe(true);
+});
+
+test("no money back on the day itself", async () => {
+  await expect(refund(orderFor("2026-05-10T20:00"), new Date("2026-05-10T10:00"))).rejects.toThrow();
+});
+=== server/test/reductions.test.ts
+import { reductionFor } from "../src/pricing/reductions";
+import { buyer } from "./factory";
+
+const TODAY = new Date("2026-03-01");
+
+test("a valid card gives a quarter off", () => {
+  const card = { school: "Conservatory", validUntil: new Date("2026-08-31") };
+  expect(reductionFor(buyer({ studentCard: card }), TODAY)).toBe(25);
+});
+
+test("people of 67 pay less", () => {
+  expect(reductionFor(buyer({ birthDate: new Date("1959-02-28") }), TODAY)).toBe(15);
+});
+=== scanner/app/src/main/java/example/curtain/door/Admission.kt
+package example.curtain.door
+
+import java.time.Duration
+import java.time.Instant
+
+/** Decides at the door whether somebody may come in. */
+class Admission(private val clock: () -> Instant) {
+    private val opensBefore = Duration.ofMinutes(45)
+    private val latecomers = Duration.ofMinutes(15)
+
+    fun decide(ticket: Ticket): Answer = when {
+        ticket.usedAt != null -> Answer.ALREADY_USED
+        clock() < ticket.startsAt - opensBefore -> Answer.TOO_EARLY
+        clock() > ticket.startsAt + latecomers -> Answer.TOO_LATE
+        else -> Answer.WELCOME
+    }
+}
+=== scanner/app/src/main/java/example/curtain/door/Offline.kt
+package example.curtain.door
+
+/** The cellar has no signal, so the phone keeps a copy of tonight's guest list. */
+class Offline(private val store: Store) {
+    fun remember(scan: Scan) = store.append(scan)
+
+    fun sendLater(api: Api) {
+        store.all().chunked(50).forEach { api.upload(it) }
+    }
+}
+=== scanner/app/src/main/res/values/strings.xml
+<resources>
+    <string name="welcome">Enjoy the show</string>
+    <string name="already_used">This ticket was scanned before</string>
+    <string name="too_early">Doors open 45 minutes before the start</string>
+    <string name="too_late">The show has started. Please ask the staff.</string>
+</resources>
+=== db/schema.sql
+CREATE TABLE performance (
+    id uuid PRIMARY KEY,
+    title text NOT NULL,
+    starts_at timestamptz NOT NULL,
+    minimum_age integer NOT NULL DEFAULT 0
+);
+
+CREATE TABLE ticket (
+    id uuid PRIMARY KEY,
+    performance_id uuid NOT NULL REFERENCES performance,
+    seat text NOT NULL,
+    code text NOT NULL UNIQUE CHECK (length(code) = 12),
+    holder text NOT NULL,
+    transfers smallint NOT NULL DEFAULT 0 CHECK (transfers <= 1),
+    used_at timestamptz
+);
+
+CREATE VIEW day_totals AS
+SELECT date(paid_at) AS day, venue, sum(cents) AS cents
+FROM payment GROUP BY 1, 2;
+=== web/src/pages/Checkout.svelte
+<script lang="ts">
+  import Countdown from "../parts/Countdown.svelte";
+  export let cart;
+  let minutes = 10;
+</script>
+
+<Countdown {minutes} on:end={() => location.assign("/expired")} />
+<h1>Your seats</h1>
+{#each cart.seats as seat}
+  <p>Row {seat.row}, seat {seat.number}</p>
+{/each}
+<label><input type="checkbox" checked name="newsletter" /> Send me news about shows</label>
+<button>Pay</button>
+=== web/src/pages/SeatMap.svelte
+<script lang="ts">
+  export let seats;
+  let chosen = [];
+  function pick(seat) {
+    if (chosen.length === 8) return;
+    chosen = [...chosen, seat];
+  }
+</script>
+
+<svg role="group" aria-label="Seats">
+  {#each seats as seat}
+    <circle class={seat.category} on:click={() => pick(seat)} />
+  {/each}
+</svg>
+=== docs/box-office.md
+# Working at the box office
+
+- Doors open 45 minutes before the start. People who are more than a quarter of an hour late wait for the break.
+- One person buys at most eight tickets for a show. Schools call us.
+- Half an hour before the start, unsold seats go for half the price.
+- Tickets can be paid with card, iDEAL or PayPal, and in cash at the desk.
+=== docs/help/refunds.md
+# Can I get my money back?
+
+Yes, until 48 hours before the show. You get back everything you paid.
+
+If you cannot come, you can also pass your ticket on to a friend, once.
+=== docs/help/reductions.md
+# Cheaper tickets
+
+Students get 25% off with a valid card. From the age of 67 you get 15% off.
+
+A person who comes along to help a visitor in a wheelchair does not pay.
+=== docs/help/waiting-list.md
+# Sold out?
+
+Leave your email address. If somebody returns a ticket, we write to the first person in line. You have half a day to buy it, and
+then we ask the next person.
+=== docs/operations/privacy.md
+# What we keep
+
+| What | How long | Why |
+|---|---|---|
+| Orders | 7 years | tax law |
+| Scans at the door | 30 days | lost children, complaints |
+| Waiting list | until the show is over | |
+=== docs/operations/deploy.md
+# Deploying
+
+Merge to `main`. The pipeline builds the server and the pages and replaces one machine after the other.
+Never deploy between 18:00 and 21:00, when the doors open.
+=== .github/workflows/ci.yml
+name: ci
+on: [push]
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci && npm test
+        working-directory: server

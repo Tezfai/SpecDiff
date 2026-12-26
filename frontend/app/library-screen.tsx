@@ -1,0 +1,107 @@
+"use client";
+
+import Link from "next/link";
+
+import type { SourceSummary, Step } from "@/lib/api";
+import { describe, totals } from "@/lib/outcomes";
+import { formatDay, visible } from "@/lib/text";
+import { useApi } from "@/lib/use-api";
+
+import { ChangesBar } from "./changes-bar";
+import { Failure } from "./failure";
+import { Upload } from "./upload";
+
+export function LibraryScreen() {
+  const { data, error, reload } = useApi<SourceSummary[]>("/sources", { keep: true });
+  return (
+    <div className="page">
+      <header className="head">
+        <h1>Documents</h1>
+        <p className="lead">
+          Keep the current version of every document here. When one changes, upload the new file.
+          SpecDiff finds the document it replaces and shows what changed.
+        </p>
+      </header>
+      <Upload documents={data ?? []} onSaved={reload} />
+      <section aria-labelledby="stored" className="block">
+        <h2 id="stored">Stored documents</h2>
+        {error ? (
+          <Failure message={error} retry={reload} />
+        ) : !data ? (
+          <p role="status">Loading documents…</p>
+        ) : data.length === 0 ? (
+          <p className="empty">
+            Nothing is stored yet. Start with the documents that are valid today. You can choose
+            several files at once.
+          </p>
+        ) : (
+          <DocumentTable documents={data} />
+        )}
+      </section>
+    </div>
+  );
+}
+
+function DocumentTable({ documents }: { documents: SourceSummary[] }) {
+  return (
+    <table className="table documents">
+      <thead>
+        <tr>
+          <th scope="col">Document</th>
+          <th scope="col">Current version</th>
+          <th scope="col">Latest change</th>
+          <th scope="col" className="numeric">
+            Versions
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {documents.map((item) => (
+          <tr key={item.id}>
+            <th scope="row">
+              <Link href={`/documents/${item.id}`}>{visible(item.name)}</Link>
+            </th>
+            <td data-label="Current version">
+              {item.current ? (
+                <>
+                  {visible(item.current.filename ?? "Unnamed file")}
+                  <span className="quiet">{formatDay(item.current.created_at)}</span>
+                </>
+              ) : (
+                <span className="quiet">No file yet</span>
+              )}
+            </td>
+            <td data-label="Latest change">
+              {item.version_count > 1 && item.current ? (
+                <LatestChange key={item.current.id} source={item.id} name={visible(item.name)} />
+              ) : (
+                <span className="quiet">{item.current ? "First version" : "None"}</span>
+              )}
+            </td>
+            <td data-label="Versions" className="numeric">
+              {item.version_count.toLocaleString("en")}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function LatestChange({ source, name }: { source: string; name: string }) {
+  const { data, error } = useApi<Step[]>(`/sources/${source}/history?steps=1`);
+  if (error) return <span className="quiet">Could not be compared</span>;
+  const step = data?.[0];
+  if (!step) return <span className="quiet">Comparing…</span>;
+  const groups = totals(step.outcomes);
+  return (
+    <Link
+      href={`/compare?${new URLSearchParams({ source, old: step.old, new: step.new })}`}
+      className="change-link"
+      aria-label={`Latest change of ${name}: ${describe(groups)}`}
+    >
+      <ChangesBar groups={groups} most={0} />
+      <span>{describe(groups)}</span>
+    </Link>
+  );
+}

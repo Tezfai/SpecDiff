@@ -1,0 +1,19 @@
+{
+"synthetic": true,
+"pairs": [
+{"old": "Messages of up to 4,000 characters shall be accepted.", "new": "Messages of up to 2,000 characters shall be accepted.", "verdict": "material", "types": ["threshold"]},
+{"old": "The server shall lock the account after 5 failed attempts.", "new": "The server shall lock the account after 3 attempts.", "verdict": "material", "types": ["threshold"]},
+{"old": "Attachments shall be at most 10 MB.", "new": "Attachments shall be no more than 10 MB.", "verdict": "non_material", "types": []},
+{"old": "Attachments shall be at most 10 MB.", "new": "Attachments shall have a reasonable size.", "verdict": "uncertain", "types": []},
+{"old": "Messages must be encrypted.", "new": "Messages should be encrypted.", "verdict": "material", "types": ["modality"]},
+{"old": "The client shall reconnect automatically.", "new": "The client shall reconnect without user action.", "verdict": "non_material", "types": []},
+{"old": "The server shall store message text.", "new": "The server shall not store message text.", "verdict": "material", "types": ["negation"]},
+{"old": "Messages shall not be visible without a login.", "new": "Messages shall be visible only after a login.", "verdict": "non_material", "types": []},
+{"old": "The client shall show sent and read times.", "new": "The client shall show sent times.", "verdict": "material", "types": ["behavior"]},
+{"old": "The client shall ask for a code if the device is new.", "new": "The client shall ask for a code.", "verdict": "material", "types": ["condition"]},
+{"old": "Deleted messages shall be purged after 30 days.", "new": "Deleted messages shall be purged after a while.", "verdict": "material", "types": ["threshold"]},
+{"old": "A user may block another user.", "new": "Users may block other users.", "verdict": "non_material", "types": []},
+{"old": "Retry after 5 to 10 seconds. The client shall show the delay.", "new": "Retry after 5 to 20 seconds. The client shall show the delay.", "verdict": "material", "types": ["threshold"]},
+{"old": "Nobody shall read private messages.", "new": "Nobody shall read private messages unless a court orders it.", "verdict": "material", "types": ["exception"]}
+]
+}

@@ -1,0 +1,20 @@
+{
+"synthetic": true,
+"pairs": [
+{"old": "Business passengers may enter the lounge.", "new": "Business and gold-card passengers may enter the lounge.", "verdict": "material", "types": ["scope"]},
+{"old": "Cabin crew shall wear uniforms on duty.", "new": "All ground and cabin staff shall wear uniforms on duty.", "verdict": "material", "types": ["scope"]},
+{"old": "The app shall show the gate and the boarding time.", "new": "The app shall show the gate.", "verdict": "material", "types": ["behavior"]},
+{"old": "The desk shall refund cancelled tickets.", "new": "The desk shall rebook cancelled tickets.", "verdict": "material", "types": ["behavior"]},
+{"old": "Bags shall be rechecked if the seal is broken.", "new": "Bags shall be rechecked if the seal is broken or missing.", "verdict": "material", "types": ["condition"]},
+{"old": "Aircraft doors shall be inspected twice a month.", "new": "Aircraft doors shall be inspected weekly.", "verdict": "material", "types": ["threshold"]},
+{"old": "The airline shall inform passengers of delays.", "new": "Passengers shall be informed of delays by the airline.", "verdict": "non_material", "types": []},
+{"old": "Staff shall not board passengers without a valid ticket.", "new": "Staff shall board only passengers who have a valid ticket.", "verdict": "non_material", "types": []},
+{"old": "The kiosk shall print the boarding pass.", "new": "The boarding pass shall be printed by the kiosk.", "verdict": "non_material", "types": []},
+{"old": "Meals shall be offered to every passenger.", "new": "Each passenger shall be offered a meal.", "verdict": "non_material", "types": []},
+{"old": "Boarding should be orderly.", "new": "Boarding should be calm and efficient.", "verdict": "uncertain", "types": []},
+{"old": "Announcements shall be made in good time.", "new": "Announcements shall be made early enough.", "verdict": "uncertain", "types": []},
+{"old": "Seats shall be released 30 minutes before departure.", "new": "Seats shall be released 45 minutes before departure.", "verdict": "material", "types": ["threshold"]},
+{"old": "The crew shall accept late boarding.", "new": "The crew shall refuse late boarding.", "verdict": "material", "types": ["negation"]},
+{"old": "Lost bags shall be delivered to the owner's home.", "new": "The airline shall bring lost bags to the owner's home.", "verdict": "non_material", "types": []}
+]
+}

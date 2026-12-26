@@ -1,0 +1,365 @@
+"""Database tables. Every change here needs a migration; a test compares the two.
+
+Links between tenant-owned tables include `tenant_id`, so the database itself refuses to connect
+rows of different tenants. Version tables also have a trigger, created in the migration, that
+rejects updates.
+"""
+
+from collections.abc import Sequence
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
+
+metadata = sa.MetaData(
+    naming_convention={
+        "pk": "pk_%(table_name)s",
+        "fk": "fk_%(table_name)s_%(referred_table_name)s",
+        "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+        "ck": "ck_%(table_name)s_%(constraint_name)s",
+    }
+)
+
+
+class Vector(sa.types.UserDefinedType[Sequence[float]]):
+    """A list of numbers, for pgvector. It has no fixed length, because each model has its own."""
+
+    cache_ok = True
+
+    def get_col_spec(self, **_: Any) -> str:
+        return "vector"
+
+    def bind_processor(self, dialect: sa.Dialect) -> Any:
+        return lambda value: None if value is None else f"[{','.join(map(repr, value))}]"
+
+
+postgresql.base.ischema_names["vector"] = Vector  # So that the test of the schema knows it.
+
+
+def _id() -> sa.Column[UUID]:
+    return sa.Column("id", sa.Uuid, primary_key=True, server_default=sa.func.gen_random_uuid())
+
+
+def _created_at() -> sa.Column[datetime]:
+    return sa.Column(
+        "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+    )
+
+
+def _words(column: str) -> sa.Column[str]:
+    """The words of another column, for text search. The function is in migration 0006."""
+    return sa.Column(
+        "words",
+        postgresql.TSVECTOR,
+        sa.Computed(f"search_words({column})", persisted=True),
+        nullable=False,
+    )
+
+
+def _tenant_id() -> sa.Column[UUID]:
+    return sa.Column("tenant_id", sa.Uuid, nullable=False)
+
+
+tenant = sa.Table(
+    "tenant",
+    metadata,
+    _id(),
+    sa.Column("name", sa.Text, nullable=False),
+    _created_at(),
+)
+
+project = sa.Table(
+    "project",
+    metadata,
+    _id(),
+    _tenant_id(),
+    sa.Column("name", sa.Text, nullable=False),
+    _created_at(),
+    sa.ForeignKeyConstraint(["tenant_id"], ["tenant.id"]),
+    sa.UniqueConstraint("tenant_id", "id"),
+    sa.UniqueConstraint("tenant_id", "name"),
+)
+
+source = sa.Table(
+    "source",
+    metadata,
+    _id(),
+    _tenant_id(),
+    sa.Column("project_id", sa.Uuid, nullable=False),
+    sa.Column("name", sa.Text, nullable=False),
+    _created_at(),
+    sa.Column("kind", sa.Text, nullable=False, server_default="document"),
+    sa.ForeignKeyConstraint(["tenant_id", "project_id"], ["project.tenant_id", "project.id"]),
+    sa.UniqueConstraint("tenant_id", "id"),
+    sa.UniqueConstraint("tenant_id", "project_id", "name"),
+    sa.CheckConstraint("kind IN ('document', 'repository')", name="kind"),
+)
+
+source_version = sa.Table(
+    "source_version",
+    metadata,
+    _id(),
+    _tenant_id(),
+    sa.Column("source_id", sa.Uuid, nullable=False),
+    sa.Column("content_sha256", sa.Text, nullable=False),
+    sa.Column("size_bytes", sa.BigInteger, nullable=False),
+    sa.Column("source_format", sa.Text, nullable=False),
+    sa.Column("parser_version", sa.Text, nullable=False),
+    sa.Column("issues", postgresql.JSONB, nullable=False),
+    _created_at(),
+    sa.Column("filename", sa.Text),  # Shown to people. Not part of the identity.
+    sa.ForeignKeyConstraint(["tenant_id", "source_id"], ["source.tenant_id", "source.id"]),
+    sa.UniqueConstraint("tenant_id", "id"),
+    sa.UniqueConstraint(
+        "tenant_id",
+        "source_id",
+        "content_sha256",
+        "source_format",
+        "parser_version",
+        name="uq_source_version_content",
+    ),
+    sa.CheckConstraint("content_sha256 ~ '^[0-9a-f]{64}$'", name="content_sha256"),
+    sa.CheckConstraint("size_bytes >= 0", name="size_bytes"),
+    sa.CheckConstraint("source_format IN ('markdown', 'text', 'word')", name="source_format"),
+)
+
+requirement_version = sa.Table(
+    "requirement_version",
+    metadata,
+    _id(),
+    _tenant_id(),
+    sa.Column("source_version_id", sa.Uuid, nullable=False),
+    sa.Column("position", sa.Integer, nullable=False),
+    sa.Column("label", sa.Text),
+    sa.Column("title", sa.Text),
+    sa.Column("heading_path", postgresql.ARRAY(sa.Text), nullable=False),
+    sa.Column("source_text", sa.Text, nullable=False),
+    sa.Column("text", sa.Text, nullable=False),
+    sa.Column("char_start", sa.Integer, nullable=False),
+    sa.Column("char_end", sa.Integer, nullable=False),
+    sa.Column("line_start", sa.Integer, nullable=False),
+    sa.Column("line_end", sa.Integer, nullable=False),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "source_version_id"], ["source_version.tenant_id", "source_version.id"]
+    ),
+    sa.UniqueConstraint("tenant_id", "id"),
+    sa.UniqueConstraint("tenant_id", "source_version_id", "position"),
+    sa.CheckConstraint("position >= 0", name="position"),
+    sa.CheckConstraint("0 <= char_start AND char_start < char_end", name="char_span"),
+    sa.CheckConstraint("1 <= line_start AND line_start <= line_end", name="line_span"),
+)
+
+repository_snapshot = sa.Table(
+    "repository_snapshot",
+    metadata,
+    _id(),
+    _tenant_id(),
+    sa.Column("source_id", sa.Uuid, nullable=False),
+    sa.Column("commit_sha", sa.Text, nullable=False),
+    sa.Column("indexer_version", sa.Text, nullable=False),
+    sa.Column("skipped", postgresql.JSONB, nullable=False),
+    _created_at(),
+    sa.ForeignKeyConstraint(["tenant_id", "source_id"], ["source.tenant_id", "source.id"]),
+    sa.UniqueConstraint("tenant_id", "id"),
+    sa.UniqueConstraint(
+        "tenant_id",
+        "source_id",
+        "commit_sha",
+        "indexer_version",
+        name="uq_repository_snapshot_commit",
+    ),
+    sa.CheckConstraint("commit_sha ~ '^([0-9a-f]{40}|[0-9a-f]{64})$'", name="commit_sha"),
+)
+
+# One path with one content. Snapshots share it while the file does not change, so links to it and
+# work done on it stay valid.
+artifact_version = sa.Table(
+    "artifact_version",
+    metadata,
+    _id(),
+    _tenant_id(),
+    sa.Column("source_id", sa.Uuid, nullable=False),
+    sa.Column("path", sa.Text, nullable=False),
+    sa.Column("blob_sha", sa.Text, nullable=False),
+    sa.Column("content_sha256", sa.Text, nullable=False),
+    sa.Column("size_bytes", sa.BigInteger, nullable=False),
+    sa.Column("language", sa.Text),
+    sa.Column("indexer_version", sa.Text, nullable=False),
+    _created_at(),
+    _words("path"),
+    sa.ForeignKeyConstraint(["tenant_id", "source_id"], ["source.tenant_id", "source.id"]),
+    sa.UniqueConstraint("tenant_id", "id"),
+    sa.UniqueConstraint(
+        "tenant_id",
+        "source_id",
+        "path",
+        "content_sha256",
+        "indexer_version",
+        name="uq_artifact_version_content",
+    ),
+    sa.CheckConstraint("content_sha256 ~ '^[0-9a-f]{64}$'", name="content_sha256"),
+    sa.CheckConstraint("size_bytes >= 0", name="size_bytes"),
+)
+
+artifact_chunk = sa.Table(
+    "artifact_chunk",
+    metadata,
+    _id(),
+    _tenant_id(),
+    sa.Column("artifact_version_id", sa.Uuid, nullable=False),
+    sa.Column("position", sa.Integer, nullable=False),
+    sa.Column("text", sa.Text, nullable=False),
+    sa.Column("char_start", sa.Integer, nullable=False),
+    sa.Column("char_end", sa.Integer, nullable=False),
+    sa.Column("line_start", sa.Integer, nullable=False),
+    sa.Column("line_end", sa.Integer, nullable=False),
+    _words("text"),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "artifact_version_id"], ["artifact_version.tenant_id", "artifact_version.id"]
+    ),
+    sa.UniqueConstraint("tenant_id", "id"),
+    sa.UniqueConstraint("tenant_id", "artifact_version_id", "position"),
+    sa.Index("ix_artifact_chunk_words", "words", postgresql_using="gin"),
+    sa.CheckConstraint("position >= 0", name="position"),
+    sa.CheckConstraint("0 <= char_start AND char_start < char_end", name="char_span"),
+    sa.CheckConstraint("1 <= line_start AND line_start <= line_end", name="line_span"),
+)
+
+snapshot_artifact = sa.Table(
+    "snapshot_artifact",
+    metadata,
+    _tenant_id(),
+    sa.Column("snapshot_id", sa.Uuid, nullable=False),
+    sa.Column("artifact_version_id", sa.Uuid, nullable=False),
+    sa.PrimaryKeyConstraint("tenant_id", "snapshot_id", "artifact_version_id"),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "snapshot_id"], ["repository_snapshot.tenant_id", "repository_snapshot.id"]
+    ),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "artifact_version_id"], ["artifact_version.tenant_id", "artifact_version.id"]
+    ),
+)
+
+# What a person decided about one requirement and one file, both at one version. Rows are only
+# added: the newest one counts, and the others are the history. No row means that nobody decided.
+trace_link = sa.Table(
+    "trace_link",
+    metadata,
+    _id(),
+    _tenant_id(),
+    sa.Column("requirement_version_id", sa.Uuid, nullable=False),
+    sa.Column("artifact_version_id", sa.Uuid, nullable=False),
+    sa.Column("state", sa.Text, nullable=False),
+    sa.Column("position", sa.BigInteger, sa.Identity(always=True), nullable=False),  # Their order.
+    _created_at(),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "requirement_version_id"],
+        ["requirement_version.tenant_id", "requirement_version.id"],
+        name="fk_trace_link_requirement_version",
+    ),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "artifact_version_id"],
+        ["artifact_version.tenant_id", "artifact_version.id"],
+        name="fk_trace_link_artifact_version",
+    ),
+    sa.UniqueConstraint("tenant_id", "id"),
+    sa.Index("ix_trace_link_requirement_version", "tenant_id", "requirement_version_id"),
+    sa.CheckConstraint("state IN ('approved', 'rejected', 'withdrawn')", name="state"),
+)
+
+# What a model made of one piece of a file, for search by meaning. `space` names the model: only
+# vectors of the same space can be compared.
+chunk_embedding = sa.Table(
+    "chunk_embedding",
+    metadata,
+    _tenant_id(),
+    sa.Column("space", sa.Text, nullable=False),
+    sa.Column("chunk_id", sa.Uuid, nullable=False),
+    sa.Column("embedding", Vector),
+    sa.Column("left_out", sa.Text),  # Why this piece was never sent to the model.
+    sa.PrimaryKeyConstraint("tenant_id", "space", "chunk_id"),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "chunk_id"], ["artifact_chunk.tenant_id", "artifact_chunk.id"]
+    ),
+    sa.CheckConstraint("left_out IN ('secret')", name="left_out"),
+    sa.CheckConstraint("num_nonnulls(embedding, left_out) = 1", name="content"),
+)
+
+# One row for each call to a model, written before the call. A row that stays `running` after a
+# crash therefore still counts its highest possible cost.
+model_run = sa.Table(
+    "model_run",
+    metadata,
+    _id(),
+    _tenant_id(),
+    # What it was about: two requirements, found by version and position, or a piece of a file and
+    # the two versions whose change made someone look at it. Empty for search by meaning.
+    sa.Column("old_version_id", sa.Uuid),
+    sa.Column("new_version_id", sa.Uuid),
+    sa.Column("old_position", sa.Integer),
+    sa.Column("new_position", sa.Integer),
+    sa.Column("chunk_id", sa.Uuid),
+    # What was asked. The hash covers the whole request, the model and its settings.
+    sa.Column("task", sa.Text, nullable=False),
+    sa.Column("provider", sa.Text, nullable=False),
+    sa.Column("model", sa.Text, nullable=False),
+    sa.Column("settings", postgresql.JSONB, nullable=False),
+    sa.Column("prompt_version", sa.Text, nullable=False),
+    sa.Column("schema_version", sa.Text, nullable=False),
+    sa.Column("input_sha256", sa.Text, nullable=False),
+    # What came back.
+    sa.Column("status", sa.Text, nullable=False),
+    sa.Column("error", sa.Text),
+    sa.Column("output", sa.Text),
+    sa.Column("reported_model", sa.Text),
+    sa.Column("input_tokens", sa.Integer),
+    sa.Column("cached_tokens", sa.Integer),
+    sa.Column("output_tokens", sa.Integer),
+    sa.Column("latency_ms", sa.Integer),
+    # The highest possible cost until the real one is known.
+    sa.Column("cost_usd", sa.Numeric(12, 6), nullable=False),
+    _created_at(),
+    sa.Column("finished_at", sa.DateTime(timezone=True)),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "old_version_id"],
+        ["source_version.tenant_id", "source_version.id"],
+        name="fk_model_run_old_version",
+    ),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "new_version_id"],
+        ["source_version.tenant_id", "source_version.id"],
+        name="fk_model_run_new_version",
+    ),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "chunk_id"],
+        ["artifact_chunk.tenant_id", "artifact_chunk.id"],
+        name="fk_model_run_chunk",
+    ),
+    sa.UniqueConstraint("tenant_id", "id"),
+    sa.CheckConstraint(
+        "status IN ('running', 'valid', 'invalid', 'refused', 'incomplete', 'failed', 'unknown')",
+        name="status",
+    ),
+    sa.CheckConstraint("(status = 'running') = (finished_at IS NULL)", name="finished_at"),
+    sa.CheckConstraint("cost_usd >= 0", name="cost_usd"),
+    sa.CheckConstraint(
+        "num_nonnulls(old_version_id, new_version_id) IN (0, 2) AND CASE "
+        "WHEN old_version_id IS NULL THEN num_nonnulls(old_position, new_position, chunk_id) = 0 "
+        "WHEN chunk_id IS NULL THEN num_nonnulls(old_position, new_position) = 2 "
+        "ELSE num_nonnulls(old_position, new_position) = 0 END",
+        name="subject",
+    ),
+    sa.CheckConstraint("input_sha256 ~ '^[0-9a-f]{64}$'", name="input_sha256"),
+    # The same question cannot be asked twice at the same time.
+    sa.Index(
+        "uq_model_run_running",
+        "tenant_id",
+        "input_sha256",
+        unique=True,
+        postgresql_where=sa.text("status = 'running'"),
+    ),
+    sa.Index("ix_model_run_input", "tenant_id", "input_sha256"),
+    sa.Index("ix_model_run_created_at", "tenant_id", "created_at"),
+)

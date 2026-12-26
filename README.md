@@ -1,0 +1,149 @@
+# SpecDiff
+
+**Evidence-backed change intelligence for software requirements.**
+
+> Status: early. Store your current requirements and policies. When one changes, upload only the new file: SpecDiff finds the
+> document it replaces and shows what changed, even if text was moved or renumbered, with exact source lines. Rules show
+> changes such as 60 to 15 minutes or "should" to "shall", and say when they cannot tell. An AI model can be asked about some of
+> those; this is off by default. For each change, SpecDiff can also list the code, tests and documents in a Git repository that may still
+> follow the earlier version. You mark which files belong to the requirement, and it tells you when either changed since. Reads Word (`.docx`), Markdown and plain text; no PDF yet. See [how it works](docs/architecture.md).
+
+## The problem
+
+When a requirement changes from "sessions should expire after 60 minutes" to "sessions shall expire
+after 15 minutes", someone must find every constant, test, setting and document that still says 60.
+Text diffs show changed words, not changed obligations. Manual trace links go stale, and renumbered
+requirements look like deletions.
+
+## The approach
+
+SpecDiff matches requirements across versions and identifies what changed in meaning. It finds
+artifacts that may be affected, and shows the exact lines behind each finding. A person reviews every
+finding, and nothing is written to GitHub without approval.
+
+- **Code handles what can be computed:** hashes, units, numbers, modality, permissions.
+- **Models handle meaning:** paraphrase, scope changes and ambiguous relationships.
+- **Trust comes from evidence:** server-checked citations, facts kept apart from inference, and
+  abstention when evidence is weak.
+- **Quality is measured** against simple baselines, and shown on the Metrics screen of the app.
+
+| Question | Simple method | SpecDiff | Target |
+|---|---|---|---|
+| Changes of meaning found, of 61 ([report](evals/reports/2026-12-24-model.md)) | 17, comparing numbers | 30 with rules, 61 with rules and AI | 95% |
+| Matching renumbered, moved, split or merged requirements, F1 ([report](evals/reports/2026-12-23-alignment.md)) | 0.256, same label | 0.949 | 0.90 |
+| Replaced document suggested, of 8 ([report](evals/reports/2026-12-24-recognition.md)) | 6, same title | 7, and 0 wrong in 22 | none set |
+| Affected code, tests and documents in the first 10 results, of 74 ([report](evals/reports/2026-12-24-new-projects.md)) | 47, counting shared words | 54 (73%), and 67 (91%) with [search by meaning](evals/reports/2026-12-25-search-by-meaning.md), which is off by default. It often suggests something when nothing is affected | 80% |
+| Quotes found again at their exact place, of 134 | | 134 | 100% |
+
+These sets are small and synthetic, and an AI agent labeled them. They show how the method works. They are **not** evidence about real
+documents.
+
+SpecDiff does not edit code or certify compliance.
+
+## Setup
+
+Requires Python 3.13, Node.js 22, Git, [uv](https://docs.astral.sh/uv/) and Docker (for PostgreSQL). Commands are for
+PowerShell, from the repository root.
+
+```powershell
+python -m pip install --user uv
+```
+
+If the repository is in a synced folder such as OneDrive, keep packages outside it. Set this in each
+new terminal, or add it to your user environment variables:
+
+```powershell
+$env:UV_PROJECT_ENVIRONMENT = "$HOME\.venvs\specdiff"
+```
+
+```powershell
+python -m uv sync --project backend
+```
+
+```powershell
+npm ci --prefix frontend
+```
+
+Start everything (database, migrations, API and screens), then open http://127.0.0.1:3000. Ctrl+C stops the API and
+screens:
+
+```powershell
+python -m uv run --project backend python scripts/dev.py
+```
+
+To try it, upload `examples/ledgerlite/specs/security-v1.md`, save it, and then upload `security-v2.md`.
+For Word, do the same with `retention-v1.docx` and `retention-v2.docx` in `backend/tests/word`.
+To find affected code, add a Git repository from your computer, and again after new commits. Only committed text files are read, and
+nothing in it is changed. Then press "Find affected code" beside a change:
+
+```powershell
+python -m uv run --project backend python scripts/add_repository.py C:/path/to/repository
+```
+
+Press "Related" or "Not related" beside a result to keep your decision.
+
+**"Ask AI" beside a result** asks a model whether that part of the file really needs work, and shows the lines it points to. It is off by
+default. Put `SPECDIFF_CHECKER=simulated` in `.env` to try the button with made-up answers. `openai` costs money and sends the change and up to
+40 lines of that file to OpenAI. How often a real model is right here has [not been measured yet](evals/reports/2026-12-26-checking-suggestions.md).
+
+**Search by meaning** can also find files that use other words. It is off by default. In [a test with made-up projects](evals/reports/2026-12-25-search-by-meaning.md)
+it raised the share of affected places found from 73% to 91%, but it always suggests something, even if nothing is affected.
+Choose a model in `.env` (`SPECDIFF_EMBEDDER`, see [.env.example](.env.example)), restart SpecDiff, and prepare the repository once, and again after
+new commits:
+
+```powershell
+python -m uv run --project backend python scripts/prepare_search.py
+```
+
+With `openai`, this only says what would be sent and the highest cost. Add `--send` to send it. Files that seem to hold passwords or
+keys are left out, but check the list yourself.
+
+API documentation is at http://127.0.0.1:8000/docs. After changing backend code, stop the script and start it again.
+
+Run every check. PostgreSQL must be running; the tests create and remove their own databases:
+
+```powershell
+docker compose up -d --wait
+```
+
+```powershell
+python -m uv run --project backend python scripts/check.py
+```
+
+Measure quality (see [evals](evals/README.md)):
+
+```powershell
+python -m uv run --project backend python evals/run_alignment.py dev
+python -m uv run --project backend python evals/run_changes.py dev
+python -m uv run --project backend python evals/run_library.py dev
+python -m uv run --project backend python evals/run_retrieval.py dev
+```
+
+To try the "Ask AI" button without an account or cost, put `SPECDIFF_CLASSIFIER=simulated` in a file called `.env`. The answers
+are made up.
+
+`openai` instead of `simulated` uses the real service, which costs money and sends the requirement texts to OpenAI. It also needs
+`SPECDIFF_OPENAI_API_KEY` and `SPECDIFF_OPENAI_MONTHLY_LIMIT_USD`.
+
+Settings are environment variables; [.env.example](.env.example) lists them. `scripts/dev.py` supplies local defaults and gives
+`.env` to the API. Variables set in the terminal win over that file. Started in another way, such as for evaluations, SpecDiff
+reads only real environment variables. There is no sign-in
+yet, so the API runs only in the `local` environment and answers only pages on the same computer.
+
+## Example data
+
+[LedgerLite](examples/ledgerlite/README.md) is a fictional product with two requirement versions, a small
+repository that still follows the old one, and a hand-written answer key. Tests keep the key and files in step.
+
+## External services
+
+None are required. PostgreSQL runs locally in Docker; a hosted database is needed only at deployment.
+
+| Service | First needed | Setup |
+|---|---|---|
+| OpenAI | to use either "Ask AI" button or search by meaning for real | a key, a monthly limit here, and the same limit in the OpenAI dashboard |
+| Local embedding model, such as Ollama | instead of OpenAI for search by meaning | install it yourself; nothing leaves the computer |
+
+## Documentation
+
+[How it works](docs/architecture.md) · [Measurements](evals/README.md) · [Example data](examples/ledgerlite/README.md)

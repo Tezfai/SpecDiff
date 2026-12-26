@@ -1,0 +1,15 @@
+{
+  "synthetic": true,
+  "labeled_by": "AI agent, not reviewed by a person",
+  "notes": "Labels shift and are reused. APT-2 is a paraphrase with almost no words in common. APT-3 and APT-6 were removed.",
+  "groups": [
+    [["APT-1"], ["APT-1"]],
+    [["APT-2"], ["APT-2"]],
+    [["APT-4"], ["APT-3", "APT-4"]],
+    [["APT-5"], ["APT-6"]],
+    [["APT-7"], ["APT-7"]],
+    [["APT-8"], ["REC-1"]],
+    [["APT-9", "APT-10"], ["REC-2"]],
+    [["APT-11"], ["APT-11"]]
+  ]
+}

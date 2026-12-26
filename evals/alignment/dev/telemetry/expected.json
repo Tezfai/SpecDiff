@@ -1,0 +1,16 @@
+{
+  "synthetic": true,
+  "labeled_by": "AI agent, not reviewed by a person",
+  "notes": "Many nearly identical requirements. Oil pressure was removed and tire pressure added: they are not the same requirement. TEL-04 loses its negation.",
+  "groups": [
+    [["TEL-01"], ["TEL-01"]],
+    [["TEL-02"], ["TEL-02"]],
+    [["TEL-04"], ["TEL-04"]],
+    [["TEL-05"], ["TEL-05"]],
+    [["TEL-06"], ["TEL-06"]],
+    [["TEL-07"], ["TEL-07"]],
+    [["TEL-08"], ["TEL-08"]],
+    [["TEL-09"], ["TEL-09"]],
+    [["TEL-10"], ["TEL-10"]]
+  ]
+}

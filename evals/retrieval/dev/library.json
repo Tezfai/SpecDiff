@@ -1,0 +1,23 @@
+[
+ {"id": "loan-period", "old": "Books shall be lent for 21 days.", "new": "Books shall be lent for 28 days.",
+  "affected": [["internal/loans/loan.go", "const loanPeriod = 21 * 24 * time.Hour"], ["docs/borrowing.md", "You may keep a book for three weeks and a film for one week. You can have 12 items at home."]]},
+ {"id": "renewals", "old": "A loan may be renewed at most 2 times.", "new": "A loan may be renewed at most 3 times.",
+  "affected": [["internal/loans/renew.go", "const maxRenewals = 2"], ["templates/loan.html", "<button {{if ge .Renewals 2}}disabled{{end}}>Keep it longer</button>"], ["docs/borrowing.md", "You can extend a loan twice, unless somebody else is waiting for it."], ["internal/loans/renew_test.go", "\tloan := &Loan{Renewals: 2}"]]},
+ {"id": "daily-fine", "old": "The fine for a late item is 0.20 euros per day.", "new": "The fine for a late item is 0.30 euros per day.",
+  "affected": [["internal/fines/fines.go", "const centsPerDay = 20"], ["docs/borrowing.md", "Late? You pay 20 cents a day, up to 10 euros for each item."], ["internal/fines/fines_test.go", "\tif got := Amount(day(1), day(11)); got != 200 {"]]},
+ {"id": "history", "old": "The system may store which items a reader has borrowed.", "new": "The system shall not store which items a reader has borrowed after they are returned.",
+  "affected": [["internal/readers/history.go", "\treturn s.store.AppendHistory(reader.ID, item.ID)"], ["templates/history.html", "{{range .History}}<p>{{.Title}}</p>{{end}}"], ["docs/privacy.md", "We remember which books you borrowed so that we can suggest others."], ["internal/readers/history_test.go", "\tif len(service.History(reader)) != 1 {"]]},
+ {"id": "reservation-pickup", "old": "A reserved item shall be held for the reader for 5 days.", "new": "A reserved item shall be held for the reader for 3 days.",
+  "affected": [["internal/reservations/pickup.go", "const pickupWindow = 5 * 24 * time.Hour"], ["docs/borrowing.md", "Reserved something? We keep it at the entrance for five days."]]},
+ {"id": "room-length", "old": "A study room can be booked for at most 3 hours.", "new": "A study room can be booked for at most 2 hours.",
+  "affected": [["internal/rooms/rooms.go", "const longestSlot = 3 * time.Hour"], ["templates/room.html", "  <select name=\"hours\"><option>1</option><option>2</option><option>3</option></select>"], ["docs/visiting.md", "Study rooms are free for up to three hours. The computers stop after 45 minutes."]]},
+ {"id": "computer-time", "old": "Sessions on public computers shall end after 45 minutes.", "new": "Sessions on public computers shall end after 60 minutes.",
+  "affected": [["internal/computers/sessions.go", "var sessionLength = 45 * time.Minute"], ["config/library.toml", "session = \"45m\""], ["docs/visiting.md", "Study rooms are free for up to three hours. The computers stop after 45 minutes."]]},
+ {"id": "card-validity", "old": "A library card is valid for 12 months.", "new": "A library card is valid for 24 months.",
+  "affected": [["internal/readers/card.go", "\treturn Card{ReaderID: reader.ID, ValidUntil: now.AddDate(1, 0, 0)}"]]},
+ {"id": "unaccompanied", "old": "Children younger than 12 years shall be accompanied by an adult.", "new": "Children younger than 10 years shall be accompanied by an adult.",
+  "affected": [["internal/readers/children.go", "\treturn reader.Age() < 12"], ["docs/visiting.md", "Children under 12 come with a parent."]]},
+ {"id": "none-lift", "old": "The elevator shall be inspected every 12 months.", "new": "The elevator shall be inspected every 6 months.", "affected": []},
+ {"id": "none-exhibition", "old": null, "new": "Artists shall insure paintings that they exhibit in the hall.", "affected": []},
+ {"id": "none-cleaning", "old": "Windows shall be cleaned 2 times per year.", "new": "Windows shall be cleaned 4 times per year.", "affected": []}
+]

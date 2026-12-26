@@ -1,0 +1,20 @@
+{
+"synthetic": true,
+"pairs": [
+{"old": "Registered members may vote.", "new": "Registered members and guests may vote.", "verdict": "material", "types": ["scope"]},
+{"old": "The system shall count votes and publish the totals.", "new": "The system shall count votes and archive the totals.", "verdict": "material", "types": ["behavior"]},
+{"old": "Observers shall be allowed to watch the count.", "new": "Observers shall be allowed to watch and film the count.", "verdict": "material", "types": ["behavior"]},
+{"old": "A recount shall take place if the chair requests it.", "new": "A recount shall take place if any member requests it.", "verdict": "material", "types": ["condition"]},
+{"old": "A motion passes with a simple majority.", "new": "A motion passes with a two-thirds majority.", "verdict": "material", "types": ["threshold"]},
+{"old": "Votes shall be kept secret.", "new": "Votes shall be made public.", "verdict": "material", "types": ["negation"]},
+{"old": "The chair shall announce the result.", "new": "The result shall be announced by the chair.", "verdict": "non_material", "types": []},
+{"old": "Members shall be able to change their vote until the poll closes.", "new": "Until the poll closes, members shall be able to alter their vote.", "verdict": "non_material", "types": []},
+{"old": "The ballot shall list all candidates.", "new": "Every candidate shall be listed on the ballot.", "verdict": "non_material", "types": []},
+{"old": "Only the clerk shall open the ballot box.", "new": "Nobody but the clerk shall open the ballot box.", "verdict": "non_material", "types": []},
+{"old": "The system shall reject empty ballots.", "new": "Empty ballots shall be rejected.", "verdict": "non_material", "types": []},
+{"old": "The ballot shall be easy to understand.", "new": "The ballot shall be clear.", "verdict": "uncertain", "types": []},
+{"old": "Disputes should be settled quickly and fairly.", "new": "Disputes should be settled promptly and justly.", "verdict": "uncertain", "types": []},
+{"old": "Votes cast by post shall be counted first.", "new": "Votes cast by post or online shall be counted first.", "verdict": "material", "types": ["scope"]},
+{"old": "The clerk shall store ballots after the count.", "new": "The clerk shall destroy ballots after the count.", "verdict": "material", "types": ["behavior"]}
+]
+}

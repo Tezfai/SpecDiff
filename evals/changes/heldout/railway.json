@@ -1,0 +1,25 @@
+{
+"synthetic": true,
+"pairs": [
+{"old": "Trains shall stop within 400 metres of a red signal.", "new": "Trains shall stop within 350 metres of a red signal.", "verdict": "material", "types": ["threshold"]},
+{"old": "The door warning shall sound for 3 seconds before closing.", "new": "The door warning shall sound for 5 seconds before closing.", "verdict": "material", "types": ["threshold"]},
+{"old": "Brake tests shall be recorded within 24 hours.", "new": "Brake tests shall be recorded within 1 day.", "verdict": "non_material", "types": []},
+{"old": "The controller must log every override.", "new": "The controller shall log every override.", "verdict": "non_material", "types": []},
+{"old": "Drivers should confirm speed restrictions verbally.", "new": "Drivers must confirm speed restrictions verbally.", "verdict": "material", "types": ["modality"]},
+{"old": "The dispatcher shall announce delays on all platforms.", "new": "The dispatcher may announce delays on all platforms.", "verdict": "material", "types": ["modality"]},
+{"old": "Maintenance staff shall enter the track while power is on.", "new": "Maintenance staff shall not enter the track while power is on.", "verdict": "material", "types": ["negation"]},
+{"old": "Platform gates shall remain closed.", "new": "Platform gates shall remain closed unless a train is standing at the platform.", "verdict": "material", "types": ["exception"]},
+{"old": "The horn shall sound at crossings.", "new": "The horn shall sound at crossings if visibility is poor.", "verdict": "material", "types": ["condition"]},
+{"old": "When a signal fails, the system shall show a warning.", "new": "The system shall show a warning when a signal fails.", "verdict": "non_material", "types": []},
+{"old": "Alarms should be acknowledged quickly.", "new": "Alarms should be acknowledged without undue delay.", "verdict": "uncertain", "types": []},
+{"old": "Tickets shall be checked at the gate.", "new": "Tickets shall be checked at the gate. Inspectors shall photograph damaged tickets.", "verdict": "material", "types": ["behavior"]},
+{"old": "Passenger trains shall carry a defibrillator.", "new": "All trains shall carry a defibrillator.", "verdict": "material", "types": ["scope"]},
+{"old": "Staff shall report faults to the control room.", "new": "Faults shall be reported to the control room by staff.", "verdict": "non_material", "types": []},
+{"old": "Axle temperature shall be measured every 10 minutes.", "new": "Axle temperature shall be measured hourly.", "verdict": "material", "types": ["threshold"]},
+{"old": "The speed limit in depots shall not exceed 15 km per hour.", "new": "The speed limit in depots shall be at most 15 km per hour.", "verdict": "non_material", "types": []},
+{"old": "The system shall display and print the timetable.", "new": "The system shall display the timetable.", "verdict": "material", "types": ["behavior"]},
+{"old": "Doors shall not open unless the train has stopped.", "new": "Doors shall open only if the train has stopped.", "verdict": "non_material", "types": []},
+{"old": "Escalators shall be inspected at least twice a year.", "new": "Escalators shall be inspected at least 4 times a year.", "verdict": "material", "types": ["threshold"]},
+{"old": "The operator shall keep recordings for 30 days.", "new": "The operator shall retain recordings for 30 days.", "verdict": "non_material", "types": []}
+]
+}

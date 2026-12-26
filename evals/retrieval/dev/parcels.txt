@@ -1,0 +1,423 @@
+=== README.md
+# Postwing
+
+Parcel delivery for small shops. Shops book a pickup, drivers deliver, and people follow their parcel.
+
+Run `make dev` to start the API, the worker and the screens. See `docs/` for how things work.
+=== app/pickups/booking.py
+"""Book a pickup at a shop."""
+
+from datetime import datetime, timedelta
+
+MIN_NOTICE = timedelta(hours=4)
+MAX_PARCELS_PER_PICKUP = 40
+
+
+class TooLate(Exception):
+    pass
+
+
+def book_pickup(shop, wanted_at: datetime, parcels: list, now: datetime):
+    if wanted_at - now < MIN_NOTICE:
+        raise TooLate("Pickups need more notice.")
+    if len(parcels) > MAX_PARCELS_PER_PICKUP:
+        raise ValueError("Too many parcels for one pickup.")
+    return shop.pickups.create(at=wanted_at, parcels=parcels)
+=== app/pickups/cancel.py
+"""Cancel a pickup."""
+
+
+def cancel_pickup(pickup, reason: str) -> None:
+    pickup.status = "cancelled"
+    pickup.cancel_reason = reason
+    pickup.save()
+    pickup.shop.notify("pickup_cancelled", pickup_id=pickup.id)
+=== app/labels/render.py
+"""Draw the label that is stuck on a parcel."""
+
+LABEL_WIDTH_MM = 100
+LABEL_HEIGHT_MM = 150
+
+
+def render_label(parcel) -> bytes:
+    page = new_page(LABEL_WIDTH_MM, LABEL_HEIGHT_MM)
+    page.text(parcel.recipient.name)
+    page.text(parcel.recipient.address)
+    page.text(parcel.recipient.phone)
+    page.barcode(parcel.tracking_code)
+    return page.to_pdf()
+=== app/labels/barcode.py
+"""Tracking codes and their check digit."""
+
+
+def check_digit(digits: str) -> int:
+    total = sum(int(d) * (3 if i % 2 else 1) for i, d in enumerate(digits))
+    return (10 - total % 10) % 10
+
+
+def is_valid(code: str) -> bool:
+    return code[:-1].isdigit() and check_digit(code[:-1]) == int(code[-1])
+=== app/tracking/public.py
+"""What anyone with a tracking code can see."""
+
+
+def public_view(parcel) -> dict:
+    return {
+        "code": parcel.tracking_code,
+        "status": parcel.status,
+        "expected": parcel.expected_on.isoformat(),
+        "driver_position": parcel.route.driver.last_position,
+    }
+=== app/tracking/events.py
+"""Every scan of a parcel adds an event."""
+
+RETENTION_DAYS = 400
+
+
+def add_event(parcel, kind: str, place: str, at) -> None:
+    parcel.events.create(kind=kind, place=place, at=at)
+
+
+def purge_events(db, today) -> int:
+    return db.execute(
+        "DELETE FROM parcel_event WHERE at < %s - interval '1 day' * %s", (today, RETENTION_DAYS)
+    )
+=== app/delivery/attempts.py
+"""Try to deliver a parcel."""
+
+MAX_ATTEMPTS = 3
+
+
+def record_failed_attempt(parcel, now) -> None:
+    parcel.failed_attempts += 1
+    if parcel.failed_attempts >= MAX_ATTEMPTS:
+        send_to_depot(parcel)
+    else:
+        parcel.schedule_again(now)
+
+
+def send_to_depot(parcel) -> None:
+    parcel.status = "waiting_at_depot"
+    parcel.recipient.notify("collect_from_depot")
+=== app/delivery/proof.py
+"""Proof that a parcel was handed over."""
+
+
+def complete_delivery(parcel, photo: bytes | None, signature: bytes | None) -> None:
+    if photo is None and signature is None:
+        raise ValueError("Take a photo or ask for a signature.")
+    parcel.proof.create(photo=photo, signature=signature)
+    parcel.status = "delivered"
+=== app/delivery/depot.py
+"""Parcels that wait at a depot."""
+
+from datetime import timedelta
+
+HOLD_FOR = timedelta(days=14)
+
+
+def return_unclaimed(depot, now) -> list:
+    old = [p for p in depot.parcels if now - p.arrived_at > HOLD_FOR]
+    for parcel in old:
+        parcel.status = "returning_to_sender"
+    return old
+=== app/routes/planner.py
+"""Order the stops of one driver."""
+
+MAX_STOPS = 120
+
+
+def plan(stops: list, depot) -> list:
+    route, here = [], depot
+    left = list(stops[:MAX_STOPS])
+    while left:
+        nearest = min(left, key=lambda stop: distance(here, stop))
+        left.remove(nearest)
+        route.append(nearest)
+        here = nearest
+    return route
+=== app/routes/breaks.py
+"""Working hours of drivers."""
+
+BREAK_AFTER_MINUTES = 270
+BREAK_LENGTH_MINUTES = 45
+
+
+def next_break(shift_start, stops):
+    for stop in stops:
+        if (stop.eta - shift_start).total_seconds() / 60 >= BREAK_AFTER_MINUTES:
+            return stop.eta, BREAK_LENGTH_MINUTES
+    return None
+=== app/billing/invoices.py
+"""Send shops an invoice every month."""
+
+PAYMENT_TERM_DAYS = 30
+
+
+def create_invoice(shop, month, parcels) -> dict:
+    total = sum(p.price for p in parcels)
+    return {
+        "shop": shop.id,
+        "month": month,
+        "total": total,
+        "due": month.end + days(PAYMENT_TERM_DAYS),
+    }
+=== app/billing/reminders.py
+"""Remind shops that have not paid."""
+
+
+def overdue(invoices, today):
+    return [i for i in invoices if not i.paid and i.due < today]
+
+
+def remind(invoice) -> None:
+    invoice.shop.notify("invoice_overdue", amount=invoice.total)
+=== app/billing/prices.py
+"""Price of one parcel."""
+
+BASE = 4.20
+PER_KILO = 0.60
+FREE_KILOS = 2
+
+
+def price(weight_kg: float) -> float:
+    return round(BASE + max(0, weight_kg - FREE_KILOS) * PER_KILO, 2)
+=== app/claims/refund.py
+"""Lost or damaged parcels."""
+
+MAX_REFUND = 500
+
+
+def refund_amount(declared_value: float) -> float:
+    return min(declared_value, MAX_REFUND)
+
+
+def can_claim(parcel, today) -> bool:
+    return (today - parcel.sent_on).days <= 60
+=== app/accounts/login.py
+"""Sign in for shops and drivers."""
+
+LOCK_AFTER = 5
+
+
+def sign_in(user, password: str) -> bool:
+    if user.locked:
+        return False
+    if user.check_password(password):
+        user.wrong_passwords = 0
+        return True
+    user.wrong_passwords += 1
+    user.locked = user.wrong_passwords >= LOCK_AFTER
+    return False
+=== app/accounts/roles.py
+"""Who may do what."""
+
+PERMISSIONS = {
+    "driver": {"parcel:scan", "parcel:deliver"},
+    "dispatcher": {"parcel:scan", "route:edit", "refund:approve"},
+    "manager": {"parcel:scan", "route:edit", "refund:approve", "user:edit"},
+}
+
+
+def allowed(user, action: str) -> bool:
+    return action in PERMISSIONS[user.role]
+=== app/notify/sms.py
+"""Text messages to recipients."""
+
+QUIET_FROM, QUIET_UNTIL = 21, 8
+
+
+def may_send(hour: int) -> bool:
+    return QUIET_UNTIL <= hour < QUIET_FROM
+
+
+def send_sms(phone: str, text: str, hour: int) -> bool:
+    if not may_send(hour):
+        return False
+    gateway.post("/messages", {"to": phone, "body": text})
+    return True
+=== app/notify/templates.py
+"""Words of the messages that we send."""
+
+TEMPLATES = {
+    "collect_from_depot": "Your parcel waits for you at the depot.",
+    "out_for_delivery": "Your parcel arrives today between {start} and {end}.",
+    "pickup_cancelled": "Your pickup was cancelled.",
+    "invoice_overdue": "Your invoice of {amount} is overdue.",
+}
+=== web/src/BookPickup.tsx
+import { useState } from "react";
+
+const EARLIEST_HOURS_FROM_NOW = 4;
+
+export function BookPickup({ onBook }: { onBook: (at: Date) => void }) {
+  const [at, setAt] = useState<Date>();
+  const earliest = new Date(Date.now() + EARLIEST_HOURS_FROM_NOW * 3_600_000);
+  return (
+    <form onSubmit={() => at && onBook(at)}>
+      <DateTimeInput min={earliest} value={at} onChange={setAt} />
+      <button>Book pickup</button>
+    </form>
+  );
+}
+=== web/src/TrackParcel.tsx
+import { Map } from "./Map";
+
+export function TrackParcel({ parcel }: { parcel: PublicParcel }) {
+  return (
+    <section>
+      <h1>{parcel.status}</h1>
+      <p>Expected on {parcel.expected}</p>
+      <Map marker={parcel.driver_position} />
+    </section>
+  );
+}
+=== web/src/ClaimForm.tsx
+export function ClaimForm({ parcel }: { parcel: Parcel }) {
+  return (
+    <form action="/claims" method="post">
+      <label>
+        What was in the parcel?
+        <textarea name="contents" required />
+      </label>
+      <label>
+        Value (at most €500)
+        <input name="value" type="number" max={500} />
+      </label>
+    </form>
+  );
+}
+=== web/src/format.ts
+export function kilos(grams: number): string {
+  return `${(grams / 1000).toFixed(1)} kg`;
+}
+
+export function clock(date: Date): string {
+  return date.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" });
+}
+=== config/worker.yaml
+queues:
+  notifications: { concurrency: 8, retry_after: 30s }
+  labels: { concurrency: 2, retry_after: 60s }
+jobs:
+  return_unclaimed_parcels: { every: 24h }
+  purge_tracking_events: { every: 24h }
+  payment_reminders: { every: 7d }
+=== config/limits.yaml
+# Read by the gateway in front of the API.
+requests_per_minute: 60
+max_upload_mb: 14
+login:
+  attempts: 5
+  lockout: 30m
+=== db/schema.sql
+CREATE TABLE parcel (
+    id uuid PRIMARY KEY,
+    tracking_code text NOT NULL UNIQUE,
+    status text NOT NULL,
+    failed_attempts integer NOT NULL DEFAULT 0 CHECK (failed_attempts <= 3),
+    weight_grams integer NOT NULL CHECK (weight_grams <= 30000)
+);
+
+CREATE TABLE parcel_event (
+    parcel_id uuid REFERENCES parcel,
+    kind text NOT NULL,
+    place text NOT NULL,
+    at timestamptz NOT NULL
+);
+=== docs/delivery.md
+# Delivery
+
+A driver tries to deliver a parcel three times. After that it goes to the nearest depot.
+
+The driver takes a photo of the parcel or asks for a signature.
+
+# Depots
+
+A parcel waits two weeks at the depot. Then it goes back to the shop that sent it.
+=== docs/shops.md
+# For shops
+
+## Pickups
+
+Book a pickup at least four hours before the driver should come. One pickup has at most 40 parcels.
+
+## Paying
+
+You get an invoice at the start of each month. Pay it within 30 days.
+
+## Weight
+
+A parcel weighs at most 30 kg.
+=== docs/privacy.md
+# Privacy
+
+The tracking page shows where the driver is, so that people know when to be at home.
+
+The label shows the name, address and phone number of the recipient.
+
+We delete scans of a parcel after 400 days.
+=== docs/operations.md
+# Operations
+
+Restart the worker with `make worker`. If the queue is longer than 60 messages, add a second worker.
+
+Backups run at 4 in the morning and are kept for 30 days.
+=== tests/test_booking.py
+from datetime import datetime, timedelta
+
+import pytest
+
+NOW = datetime(2026, 5, 4, 9, 0)
+
+
+def test_pickup_in_three_hours_is_refused(shop):
+    with pytest.raises(TooLate):
+        book_pickup(shop, NOW + timedelta(hours=3), [], NOW)
+
+
+def test_pickup_in_five_hours_is_booked(shop):
+    assert book_pickup(shop, NOW + timedelta(hours=5), [], NOW)
+=== tests/test_attempts.py
+def test_third_failure_sends_the_parcel_to_the_depot(parcel, now):
+    for _ in range(3):
+        record_failed_attempt(parcel, now)
+    assert parcel.status == "waiting_at_depot"
+=== tests/test_depot.py
+from datetime import timedelta
+
+
+def test_parcel_goes_back_after_two_weeks(depot, parcel, now):
+    parcel.arrived_at = now - timedelta(days=15)
+    assert return_unclaimed(depot, now) == [parcel]
+
+
+def test_parcel_stays_for_thirteen_days(depot, parcel, now):
+    parcel.arrived_at = now - timedelta(days=13)
+    assert return_unclaimed(depot, now) == []
+=== tests/test_public_view.py
+def test_public_view_has_the_position_of_the_driver(parcel):
+    assert public_view(parcel)["driver_position"] == parcel.route.driver.last_position
+
+
+def test_public_view_has_no_address(parcel):
+    assert "address" not in public_view(parcel)
+=== tests/test_roles.py
+def test_dispatcher_approves_refunds(dispatcher):
+    assert allowed(dispatcher, "refund:approve")
+
+
+def test_driver_cannot_edit_routes(driver):
+    assert not allowed(driver, "route:edit")
+=== tests/test_prices.py
+import pytest
+
+
+@pytest.mark.parametrize(("weight", "expected"), [(1, 4.20), (2, 4.20), (4, 5.40)])
+def test_price(weight, expected):
+    assert price(weight) == expected
+=== tests/test_login.py
+def test_five_wrong_passwords_lock_the_account(user):
+    for _ in range(5):
+        sign_in(user, "wrong")
+    assert user.locked

@@ -1,0 +1,286 @@
+=== README.md
+# Bellwether
+
+Appointments, prescriptions and records for a group of small clinics.
+=== src/main/java/clinic/appointments/AppointmentService.java
+package clinic.appointments;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+
+public class AppointmentService {
+    private static final Duration SLOT = Duration.ofMinutes(15);
+    private static final int MAX_OPEN_APPOINTMENTS = 4;
+
+    private final AppointmentRepository repository;
+    private final Clock clock;
+
+    public AppointmentService(AppointmentRepository repository, Clock clock) {
+        this.repository = repository;
+        this.clock = clock;
+    }
+
+    public Appointment book(Patient patient, Doctor doctor, Instant start) {
+        if (repository.countOpen(patient) >= MAX_OPEN_APPOINTMENTS) {
+            throw new TooManyAppointments();
+        }
+        if (!doctor.isFree(start, start.plus(SLOT))) {
+            throw new SlotTaken();
+        }
+        return repository.save(new Appointment(patient, doctor, start, SLOT));
+    }
+
+    public void reschedule(Appointment appointment, Instant start) {
+        if (appointment.isPast(clock.instant())) {
+            throw new AppointmentIsOver();
+        }
+        appointment.moveTo(start);
+        repository.save(appointment);
+    }
+
+    /** Patients who do not come and did not cancel in time pay a fee. */
+    public boolean chargesForAbsence(Appointment appointment, Instant cancelledAt) {
+        Duration left = Duration.between(cancelledAt, appointment.start());
+        return left.compareTo(Duration.ofHours(24)) < 0;
+    }
+}
+=== src/main/java/clinic/appointments/ReminderJob.java
+package clinic.appointments;
+
+import java.time.Duration;
+
+public class ReminderJob {
+    static final Duration AHEAD = Duration.ofDays(2);
+
+    public void run(Instant now) {
+        for (Appointment next : repository.startingBefore(now.plus(AHEAD))) {
+            sms.send(next.patient().phone(), "See you on " + next.start());
+        }
+    }
+}
+=== src/main/java/clinic/prescriptions/PrescriptionService.java
+package clinic.prescriptions;
+
+public class PrescriptionService {
+    private static final int VALID_DAYS = 180;
+    private static final int MAX_REPEATS = 5;
+
+    public Prescription write(Doctor doctor, Patient patient, Medicine medicine, LocalDate today) {
+        if (patient.allergies().contains(medicine.substance())) {
+            log.warn("Allergy to {}", medicine.substance());
+        }
+        return new Prescription(doctor, patient, medicine, today.plusDays(VALID_DAYS));
+    }
+
+    public Prescription repeat(Prescription earlier, LocalDate today) {
+        if (earlier.repeats() >= MAX_REPEATS) {
+            throw new SeeDoctorFirst();
+        }
+        return earlier.again(today.plusDays(VALID_DAYS));
+    }
+}
+=== src/main/java/clinic/records/RecordAccess.java
+package clinic.records;
+
+public class RecordAccess {
+    public boolean canOpen(Employee employee, MedicalRecord record) {
+        return switch (employee.role()) {
+            case DOCTOR, NURSE -> true;
+            case RECEPTIONIST -> record.isBasic();
+            case ACCOUNTANT -> false;
+        };
+    }
+}
+=== src/main/java/clinic/records/RecordArchive.java
+package clinic.records;
+
+import java.time.Period;
+
+public class RecordArchive {
+    private static final Period KEEP = Period.ofYears(15);
+
+    public boolean canDestroy(MedicalRecord record, LocalDate today) {
+        return record.lastVisit().plus(KEEP).isBefore(today);
+    }
+}
+=== src/main/java/clinic/records/ExportService.java
+package clinic.records;
+
+/** Gives patients a copy of everything that we know about them. */
+public class ExportService {
+    public Path export(Patient patient) {
+        Path zip = Files.createTempFile("export", ".zip");
+        writer.write(zip, records.of(patient));
+        return zip;
+    }
+}
+=== src/main/java/clinic/lab/LabResults.java
+package clinic.lab;
+
+public class LabResults {
+    /** Doctors look at results first. Patients see them later. */
+    static final int DELAY_HOURS = 48;
+
+    public boolean visibleToPatient(Result result, Instant now) {
+        return result.arrivedAt().plus(Duration.ofHours(DELAY_HOURS)).isBefore(now);
+    }
+}
+=== src/main/java/clinic/lab/SampleTracker.java
+package clinic.lab;
+
+public class SampleTracker {
+    static final int SPOILS_AFTER_HOURS = 24;
+
+    public List<Sample> spoiled(List<Sample> samples, Instant now) {
+        return samples.stream().filter(s -> s.ageInHours(now) > SPOILS_AFTER_HOURS).toList();
+    }
+}
+=== src/main/java/clinic/billing/BillingService.java
+package clinic.billing;
+
+public class BillingService {
+    private static final BigDecimal ABSENCE_FEE = new BigDecimal("35.00");
+    private static final int DUE_IN_DAYS = 14;
+
+    public Bill forAbsence(Appointment appointment, LocalDate today) {
+        return new Bill(appointment.patient(), ABSENCE_FEE, today.plusDays(DUE_IN_DAYS));
+    }
+
+    public Bill forVisit(Visit visit, LocalDate today) {
+        return new Bill(visit.patient(), prices.of(visit), today.plusDays(DUE_IN_DAYS));
+    }
+}
+=== src/main/java/clinic/security/LoginPolicy.java
+package clinic.security;
+
+public class LoginPolicy {
+    public boolean needsSecondFactor(Employee employee, Request request) {
+        return !request.fromClinicNetwork();
+    }
+
+    public Duration idleLimit() {
+        return Duration.ofMinutes(10);
+    }
+}
+=== src/main/java/clinic/security/AuditLog.java
+package clinic.security;
+
+public class AuditLog {
+    public void opened(Employee employee, MedicalRecord record, Instant now) {
+        jdbc.update("insert into record_access values (?, ?, ?)", employee.id(), record.id(), now);
+    }
+}
+=== src/main/java/clinic/waiting/WaitingRoom.java
+package clinic.waiting;
+
+public class WaitingRoom {
+    /** Shown on the screen in the waiting room. */
+    public String callNext(Patient patient, Room room) {
+        return patient.firstName() + " " + patient.lastName() + ", please go to room " + room.number();
+    }
+}
+=== src/main/resources/application.properties
+server.port=8443
+server.servlet.session.timeout=10m
+clinic.lab.delay-hours=48
+clinic.backup.keep-days=15
+spring.datasource.hikari.maximum-pool-size=24
+=== src/main/resources/db/V1__tables.sql
+create table prescription (
+    id bigint primary key,
+    patient_id bigint not null references patient,
+    repeats int not null check (repeats between 0 and 5),
+    valid_until date not null
+);
+
+create table record_access (
+    employee_id bigint not null,
+    record_id bigint not null,
+    opened_at timestamp not null
+);
+=== web/booking.js
+export function slots(day, opening, closing) {
+  const result = [];
+  for (let at = opening; at < closing; at += 15) result.push({ day, at });
+  return result;
+}
+=== web/results.js
+export function resultText(result) {
+  if (!result.visible) return "Your doctor will look at this result first. Come back in two days.";
+  return result.value + " " + result.unit;
+}
+=== web/screen.js
+export function showCall(call) {
+  document.querySelector("#name").textContent = call.fullName;
+  document.querySelector("#room").textContent = call.room;
+}
+=== docs/patients.md
+# For patients
+
+Can you not come? Cancel at least one day before. Otherwise you pay 35 euros.
+
+You see lab results two days after we get them.
+
+A prescription is valid for half a year. You can repeat it five times before you see a doctor again.
+=== docs/staff.md
+# For staff
+
+Every visit takes a quarter of an hour. Ask for a double visit if you need more.
+
+Doctors and nurses can open every medical record. Receptionists only see the basics.
+
+At home you need a code from your phone to sign in. Inside the clinic a password is enough.
+
+You are signed out after ten minutes without activity.
+=== docs/archive.md
+# Archive
+
+We keep medical records for 15 years after the last visit. Then we destroy them.
+
+Backups are kept for 15 days.
+=== src/test/java/clinic/AbsenceTest.java
+class AbsenceTest {
+    @Test
+    void cancellingADayAndAHalfAheadIsFree() {
+        assertFalse(service.chargesForAbsence(appointment, start.minus(Duration.ofHours(36))));
+    }
+}
+=== src/test/java/clinic/RecordAccessTest.java
+class RecordAccessTest {
+    @Test
+    void aNurseOpensAnyRecord() {
+        assertTrue(access.canOpen(nurse, record));
+    }
+
+    @Test
+    void anAccountantOpensNothing() {
+        assertFalse(access.canOpen(accountant, record));
+    }
+}
+=== src/test/java/clinic/PrescriptionTest.java
+class PrescriptionTest {
+    @Test
+    void anAllergyOnlyGivesAWarning() {
+        assertNotNull(service.write(doctor, allergicPatient, penicillin, today));
+    }
+
+    @Test
+    void theSixthRepeatFails() {
+        assertThrows(SeeDoctorFirst.class, () -> service.repeat(repeated(5), today));
+    }
+}
+=== src/test/java/clinic/LoginPolicyTest.java
+class LoginPolicyTest {
+    @Test
+    void insideTheClinicAPasswordIsEnough() {
+        assertFalse(policy.needsSecondFactor(nurse, fromClinic));
+    }
+}
+=== src/test/java/clinic/WaitingRoomTest.java
+class WaitingRoomTest {
+    @Test
+    void callsPatientsByName() {
+        assertEquals("Ada Lovelace, please go to room 3", room.callNext(ada, room3));
+    }
+}

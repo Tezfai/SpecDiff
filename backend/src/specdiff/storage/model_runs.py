@@ -1,0 +1,255 @@
+"""Record calls to a model, and refuse one that could pass a limit.
+
+`start_run` saves a row with the highest possible cost before the call, and `finish_run` replaces it
+with the real cost. No transaction is open during the call itself.
+"""
+
+from collections.abc import Collection, Mapping
+from dataclasses import asdict, dataclass
+from datetime import timedelta
+from decimal import Decimal
+from typing import Literal
+from uuid import UUID
+
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
+
+from specdiff.models.provider import Reply
+from specdiff.storage.schema import model_run, tenant
+
+# Longer than any call can take. After this, the server that made the call must have stopped.
+ABANDONED_AFTER = timedelta(minutes=10)
+
+Outcome = Literal["valid", "invalid", "refused", "incomplete", "failed", "unknown"]
+
+
+class LimitReachedError(RuntimeError):
+    """Another call could pass a limit. The message is for people."""
+
+
+class AlreadyRunningError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True, slots=True)
+class Pair:
+    """One requirement in each of two stored versions."""
+
+    old_version_id: UUID
+    new_version_id: UUID
+    old_position: int
+    new_position: int
+
+
+@dataclass(frozen=True, slots=True)
+class CheckedPiece:
+    """One piece of a file, looked at because of a change between two stored versions."""
+
+    old_version_id: UUID
+    new_version_id: UUID
+    chunk_id: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class Question:
+    task: str
+    provider: str
+    model: str
+    settings: Mapping[str, str]
+    prompt_version: str
+    schema_version: str
+    input_sha256: str
+
+
+@dataclass(frozen=True, slots=True)
+class Limits:
+    calls_per_comparison: int
+    monthly_usd: Decimal | None  # None only for a provider that costs nothing.
+
+
+def start_run(
+    engine: sa.Engine,
+    tenant_id: UUID,
+    about: Pair | CheckedPiece | None,
+    question: Question,
+    highest_cost: Decimal,
+    limits: Limits,
+) -> UUID:
+    """`about` is None for a call that is not about two versions. Only the monthly limit counts for
+    such a call. The other limit counts each task alone.
+    """
+    run = model_run.c
+    with engine.begin() as connection:
+        # Calls of one tenant wait here for each other, so together they cannot pass a limit. This
+        # kind of lock lets uploads continue.
+        connection.execute(
+            sa.select(tenant.c.id).filter_by(id=tenant_id).with_for_update(key_share=True)
+        )
+        connection.execute(
+            sa.update(model_run)
+            .where(
+                run.tenant_id == tenant_id,
+                run.status == "running",
+                run.created_at < sa.func.now() - ABANDONED_AFTER,
+            )
+            .values(status="unknown", error="abandoned", finished_at=sa.func.now())
+        )
+        rest = "places" if isinstance(about, CheckedPiece) else "changes"
+        if about is not None:
+            used = calls_used(
+                connection, tenant_id, about.old_version_id, about.new_version_id, question.task
+            )
+            if used >= limits.calls_per_comparison:
+                raise LimitReachedError(
+                    f"The limit of {limits.calls_per_comparison} model calls for this comparison "
+                    f"is reached. The other {rest} need a person."
+                )
+        if limits.monthly_usd is not None:
+            spent = spent_this_month(connection, tenant_id)
+            if spent + highest_cost > limits.monthly_usd:
+                raise LimitReachedError(
+                    f"Another call could pass the monthly limit of ${limits.monthly_usd}."
+                    + (f" The other {rest} need a person." if about else "")
+                )
+        run_id: UUID | None = connection.scalar(
+            postgresql.insert(model_run)
+            .values(
+                tenant_id=tenant_id,
+                **(asdict(about) if about else {}),
+                **asdict(question),
+                status="running",
+                cost_usd=_round_up(highest_cost),
+            )
+            .on_conflict_do_nothing(
+                index_elements=["tenant_id", "input_sha256"],
+                index_where=sa.text("status = 'running'"),
+            )
+            .returning(run.id)
+        )
+    if run_id is None:
+        raise AlreadyRunningError("this question is being asked already")
+    return run_id
+
+
+def finish_run(
+    engine: sa.Engine,
+    tenant_id: UUID,
+    run_id: UUID,
+    outcome: Outcome,
+    *,
+    latency_ms: int,
+    cost: Decimal | None,
+    reply: Reply | None = None,
+    error: str | None = None,
+) -> None:
+    """Save what happened. Without a known cost, the highest possible one stays."""
+    values: dict[str, object] = {
+        "status": outcome,
+        "error": error,
+        "latency_ms": latency_ms,
+        "finished_at": sa.func.now(),
+    }
+    if cost is not None:
+        values["cost_usd"] = _round_up(cost)
+    if reply is not None:
+        values |= {
+            # PostgreSQL cannot store this character in text.
+            "output": reply.text.replace("\0", "\ufffd"),
+            "reported_model": reply.reported_model,
+            "input_tokens": reply.input_tokens,
+            "cached_tokens": reply.cached_tokens,
+            "output_tokens": reply.output_tokens,
+        }
+    with engine.begin() as connection:
+        connection.execute(
+            sa.update(model_run)
+            .where(model_run.c.tenant_id == tenant_id, model_run.c.id == run_id)
+            .values(values)
+        )
+
+
+def find_answers(
+    connection: sa.Connection, tenant_id: UUID, hashes: Collection[str]
+) -> dict[str, str]:
+    """Return the newest valid output for each question that was answered before."""
+    run = model_run.c
+    rows = connection.execute(
+        sa.select(run.input_sha256, run.output)
+        .where(
+            run.tenant_id == tenant_id,
+            run.input_sha256 == sa.any_(sa.cast(list(hashes), postgresql.ARRAY(sa.Text))),
+            run.status == "valid",
+        )
+        .order_by(run.created_at)
+    )
+    return {input_sha256: output for input_sha256, output in rows}
+
+
+def calls_used(connection: sa.Connection, tenant_id: UUID, old: UUID, new: UUID, task: str) -> int:
+    run = model_run.c
+    return (
+        connection.scalar(
+            sa.select(sa.func.count()).where(
+                run.tenant_id == tenant_id,
+                run.old_version_id == old,
+                run.new_version_id == new,
+                run.task == task,
+            )
+        )
+        or 0
+    )
+
+
+def spent_this_month(connection: sa.Connection, tenant_id: UUID) -> Decimal:
+    """In dollars since the first of the month in UTC. Calls that are running count in full."""
+    run = model_run.c
+    month = sa.func.date_trunc("month", sa.func.now(), "UTC")
+    spent = connection.scalar(
+        sa.select(sa.func.sum(run.cost_usd)).where(
+            run.tenant_id == tenant_id, run.created_at >= month
+        )
+    )
+    return Decimal(spent or 0)
+
+
+@dataclass(frozen=True, slots=True)
+class Usage:
+    """All calls to one model. Costs are computed from tokens and prices, not from an invoice."""
+
+    provider: str
+    model: str
+    calls: int
+    answered: int  # Calls with an answer that passed every check.
+    input_tokens: int
+    output_tokens: int
+    cost_usd: Decimal
+    median_ms: int | None
+    slowest_ms: int | None
+
+
+def list_usage(connection: sa.Connection, tenant_id: UUID) -> list[Usage]:
+    """Most expensive first."""
+    run = model_run.c
+    cost = sa.func.sum(run.cost_usd)
+    median = sa.func.percentile_disc(0.5).within_group(run.latency_ms)
+    rows = connection.execute(
+        sa.select(
+            run.provider,
+            run.model,
+            sa.func.count(),
+            sa.func.count().filter(run.status == "valid"),
+            sa.func.coalesce(sa.func.sum(run.input_tokens), 0),
+            sa.func.coalesce(sa.func.sum(run.output_tokens), 0),
+            cost,
+            median,
+            sa.func.max(run.latency_ms),
+        )
+        .where(run.tenant_id == tenant_id)
+        .group_by(run.provider, run.model)
+        .order_by(cost.desc(), run.provider, run.model)
+    )
+    return [Usage(*row) for row in rows]
+
+
+def _round_up(cost: Decimal) -> Decimal:
+    return cost.quantize(Decimal("0.000001"), rounding="ROUND_UP")

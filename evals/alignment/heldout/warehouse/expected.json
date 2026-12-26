@@ -1,0 +1,15 @@
+{
+  "synthetic": true,
+  "labeled_by": "AI agent, not reviewed by a person",
+  "notes": "Every label changed. WH-108 has the same words in another order and the opposite meaning. WH-104 was removed.",
+  "groups": [
+    [["WH-101"], ["WH-201"]],
+    [["WH-102"], ["WH-202"]],
+    [["WH-103"], ["WH-203"]],
+    [["WH-105"], ["WH-207"]],
+    [["WH-106", "WH-107"], ["WH-208"]],
+    [["WH-108"], ["WH-209"]],
+    [["WH-109"], ["WH-205"]],
+    [["WH-110"], ["WH-206"]]
+  ]
+}

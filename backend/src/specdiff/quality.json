@@ -1,0 +1,210 @@
+{
+ "model_measured_on": "2026-12-25",
+ "limits": "These documents are synthetic. An AI agent wrote and labeled them, and no person has reviewed the labels. The numbers show how the method works, not how well it does on your documents.",
+ "measurements": [
+  {
+   "id": "changes",
+   "title": "Finding changes that alter the meaning",
+   "measure": "Share of real changes found",
+   "target": 0.95,
+   "cases": "61 real changes among 105 sentence pairs",
+   "results": [
+    {
+     "system": "Any difference in the text",
+     "role": "baseline",
+     "value": 1.0,
+     "counts": "61 of 61",
+     "mistakes": "0 called harmless, 44 false alarms"
+    },
+    {
+     "system": "Different numbers",
+     "role": "baseline",
+     "value": 0.2787,
+     "counts": "17 of 61",
+     "mistakes": "44 called harmless, 1 false alarm"
+    },
+    {
+     "system": "SpecDiff, rules only",
+     "role": "rules",
+     "value": 0.4918,
+     "counts": "30 of 61",
+     "mistakes": "0 called harmless, 0 false alarms"
+    },
+    {
+     "system": "SpecDiff, rules and gpt-6-luna",
+     "role": "ai",
+     "value": 1.0,
+     "counts": "61 of 61",
+     "mistakes": "0 called harmless, 1 false alarm"
+    }
+   ],
+   "note": "The rules leave what they cannot prove to the model or to a person. For the model, this is the worst of its runs."
+  },
+  {
+   "id": "rewording",
+   "title": "Recognizing text that was only reworded",
+   "measure": "Share of harmless edits recognized",
+   "target": null,
+   "cases": "34 harmless edits among the same pairs",
+   "results": [
+    {
+     "system": "Any difference in the text",
+     "role": "baseline",
+     "value": 0.0,
+     "counts": "0 of 34",
+     "mistakes": null
+    },
+    {
+     "system": "Different numbers",
+     "role": "baseline",
+     "value": 0.9706,
+     "counts": "33 of 34",
+     "mistakes": null
+    },
+    {
+     "system": "SpecDiff, rules only",
+     "role": "rules",
+     "value": 0.3235,
+     "counts": "11 of 34",
+     "mistakes": null
+    },
+    {
+     "system": "SpecDiff, rules and gpt-6-luna",
+     "role": "ai",
+     "value": 0.9412,
+     "counts": "32 of 34",
+     "mistakes": null
+    }
+   ],
+   "note": null
+  },
+  {
+   "id": "matching",
+   "title": "Matching requirements that were renumbered, moved, split or merged",
+   "measure": "F1, which counts both wrong and missed matches",
+   "target": 0.9,
+   "cases": "30 matches in 3 documents",
+   "results": [
+    {
+     "system": "Same label",
+     "role": "baseline",
+     "value": 0.256,
+     "counts": "F1 0.256",
+     "mistakes": "5 right, 4 wrong, 25 missed"
+    },
+    {
+     "system": "SpecDiff",
+     "role": "rules",
+     "value": 0.949,
+     "counts": "F1 0.949",
+     "mistakes": "28 right, 1 wrong, 2 missed"
+    }
+   ],
+   "note": null
+  },
+  {
+   "id": "affected",
+   "title": "Finding code, tests and documents that a change affects",
+   "measure": "Share of affected places among the first 10 results",
+   "target": 0.8,
+   "cases": "74 places for 29 changes in 2 projects",
+   "results": [
+    {
+     "system": "Counting shared words",
+     "role": "baseline",
+     "value": 0.6351,
+     "counts": "47 of 74",
+     "mistakes": "Suggested something for 6 of 6 changes that affect nothing"
+    },
+    {
+     "system": "PostgreSQL text search",
+     "role": "baseline",
+     "value": 0.5,
+     "counts": "37 of 74",
+     "mistakes": "Suggested something for 6 of 6 changes that affect nothing"
+    },
+    {
+     "system": "SpecDiff",
+     "role": "rules",
+     "value": 0.7297,
+     "counts": "54 of 74",
+     "mistakes": "Suggested something for 4 of 6 changes that affect nothing"
+    },
+    {
+     "system": "SpecDiff, with text-embedding-3-small",
+     "role": "ai",
+     "value": 0.9054,
+     "counts": "67 of 74",
+     "mistakes": "Suggested something for 6 of 6 changes that affect nothing"
+    }
+   ],
+   "note": "Each small project is hidden among the code of 6 real libraries, about 11,000 pieces in all. The libraries are about other subjects, so a large real project may be harder. The list usually has more results than affected places, so a person must check it. These projects were written later. On the first ones, SpecDiff found 64 of 69 without a model. The model searches by meaning, which is off until you choose one."
+  },
+  {
+   "id": "recognition",
+   "title": "Recognizing which stored document a new file replaces",
+   "measure": "Share suggested without a question",
+   "target": null,
+   "cases": "8 replacements and 14 new documents",
+   "results": [
+    {
+     "system": "Same file name",
+     "role": "baseline",
+     "value": 0.375,
+     "counts": "3 of 8",
+     "mistakes": "1 wrong suggestion"
+    },
+    {
+     "system": "Same title",
+     "role": "baseline",
+     "value": 0.75,
+     "counts": "6 of 8",
+     "mistakes": "0 wrong suggestions"
+    },
+    {
+     "system": "SpecDiff",
+     "role": "rules",
+     "value": 0.875,
+     "counts": "7 of 8",
+     "mistakes": "0 wrong suggestions, 1 more listed first for a person to choose, and a needless question for 5 of 14 new documents"
+    }
+   ],
+   "note": "You always confirm the suggestion before anything is stored. An earlier test showed 3 wrong suggestions in 24 cases. This is a new test, made after that was fixed."
+  },
+  {
+   "id": "quotes",
+   "title": "Quoting changed words at their exact place",
+   "measure": "Share of quotes found again in the original file",
+   "target": 1.0,
+   "cases": "134 quotes in 32 pairs of documents",
+   "results": [
+    {
+     "system": "SpecDiff",
+     "role": "rules",
+     "value": 1.0,
+     "counts": "134 of 134",
+     "mistakes": null
+    }
+   ],
+   "note": null
+  }
+ ],
+ "model_speed": {
+  "model": "gpt-6-luna",
+  "calls": 240,
+  "dollars_per_call": 0.000101,
+  "median_seconds": 1.24
+ },
+ "not_measured": [
+  {
+   "title": "Creating an issue only once, even after a retry",
+   "target": "No duplicates",
+   "reason": "Not built yet"
+  },
+  {
+   "title": "Results on real documents, labeled by people",
+   "target": "The same targets as above",
+   "reason": "Needs real documents and reviewers"
+  }
+ ]
+}

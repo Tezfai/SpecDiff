@@ -1,0 +1,13 @@
+{
+  "synthetic": true,
+  "labeled_by": "AI agent, not reviewed by a person",
+  "notes": "No labels at all, so requirements are named by line. Late fees were removed.",
+  "groups": [
+    [["L5"], ["L12"]],
+    [["L6", "L7"], ["L13"]],
+    [["L8"], ["L14", "L15"]],
+    [["L13"], ["L7"]],
+    [["L14"], ["L5"]],
+    [["L15"], ["L6"]]
+  ]
+}

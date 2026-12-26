@@ -1,0 +1,25 @@
+{
+"synthetic": true,
+"pairs": [
+{"old": "The meter shall report usage every 15 minutes.", "new": "The meter shall report usage every 30 minutes.", "verdict": "material", "types": ["threshold"]},
+{"old": "The inverter shall shut down after 0.5 seconds of overload.", "new": "The inverter shall shut down after 500 milliseconds of overload.", "verdict": "non_material", "types": []},
+{"old": "The battery shall keep at least 20% charge.", "new": "The battery shall keep at least 25% charge.", "verdict": "material", "types": ["threshold"]},
+{"old": "Customers shall be refunded for outages longer than 4 hours.", "new": "Customers shall be refunded for outages of 4 hours or longer.", "verdict": "material", "types": ["threshold"]},
+{"old": "Installers are recommended to photograph the finished wiring.", "new": "Installers are required to photograph the finished wiring.", "verdict": "material", "types": ["modality"]},
+{"old": "Customers must be notified of planned outages.", "new": "Customers are required to be notified of planned outages.", "verdict": "non_material", "types": []},
+{"old": "Panels shall be cleaned monthly, except during winter.", "new": "Panels shall be cleaned monthly.", "verdict": "material", "types": ["exception"]},
+{"old": "The grid link shall disconnect if the frequency drops.", "new": "The grid link shall disconnect.", "verdict": "material", "types": ["condition"]},
+{"old": "The heater shall start when the tank is cold.", "new": "The heater shall start when the tank is cold and the tariff is low.", "verdict": "material", "types": ["condition"]},
+{"old": "Tenants may not change the tariff.", "new": "Tenants may change the tariff.", "verdict": "material", "types": ["negation"]},
+{"old": "The gateway shall retry a failed upload three times.", "new": "The gateway shall retry a failed upload 3 times.", "verdict": "non_material", "types": []},
+{"old": "The display shall be readable in sunlight.", "new": "The display shall be easy to read outdoors.", "verdict": "uncertain", "types": []},
+{"old": "The meter shall record power. It shall also record voltage.", "new": "The meter shall record power.", "verdict": "material", "types": ["behavior"]},
+{"old": "Readings should be stored for 12 months.", "new": "Readings shall be stored for 24 months.", "verdict": "material", "types": ["threshold", "modality"]},
+{"old": "Readings shall be stored for 1 year.", "new": "Readings shall be stored for 12 months.", "verdict": "non_material", "types": []},
+{"old": "Administrators may export meter data.", "new": "Administrators and installers may export meter data.", "verdict": "material", "types": ["scope"]},
+{"old": "The app shall respond in a timely manner.", "new": "The app shall respond within an acceptable time.", "verdict": "uncertain", "types": []},
+{"old": "The app shall show the current tariff.", "new": "The app shall show the tariff that currently applies.", "verdict": "non_material", "types": []},
+{"old": "Warnings shall be sent when load is between 80 and 90 percent.", "new": "Warnings shall be sent when load is between 85 and 95 percent.", "verdict": "material", "types": ["threshold"]},
+{"old": "Firmware older than 2 years shall be replaced.", "new": "Outdated firmware shall be replaced.", "verdict": "material", "types": ["threshold"]}
+]
+}

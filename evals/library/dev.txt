@@ -1,0 +1,209 @@
+Synthetic documents, written and labeled by an AI agent on 2026-12-24. Used to choose thresholds.
+"stored" documents are in the library. "upload" names the stored document it replaces, or "nothing".
+
+=== stored privacy-policy.md
+# Privacy policy
+
+We collect your name, email address and payment details when you open an account.
+We keep account data for 30 days after you close your account.
+
+## Sharing
+
+We share payment details with our bank. We never sell personal data.
+We answer requests to see or delete your data within 14 days.
+
+## Contact
+
+Write to our data protection officer if you have a question about this policy.
+=== stored information-security-policy.md
+# Information security policy
+
+Staff must lock their screen when they leave their desk.
+Laptops must be encrypted.
+Passwords must have at least 12 characters.
+Staff must report a lost device within 4 hours.
+
+## Access
+
+Managers must review access rights every 6 months.
+Accounts of people who leave the company must be closed on their last day.
+=== stored travel-policy-germany.md
+# Travel policy Germany
+
+Employees book flights and hotels through the travel desk.
+A hotel in Germany may cost up to 120 euros per night.
+Meals are paid up to 28 euros per day.
+Train tickets are second class.
+Employees hand in receipts within 30 days.
+Trips longer than two weeks need approval from a director.
+=== stored travel-policy-france.md
+# Travel policy France
+
+Employees book flights and hotels through the travel desk.
+A hotel in France may cost up to 140 euros per night.
+Meals are paid up to 32 euros per day.
+Train tickets are second class.
+Employees hand in receipts within 30 days.
+Trips longer than two weeks need approval from a director.
+=== stored remote-work.md
+# Remote work policy
+
+Employees may work from home up to three days per week.
+The team agrees on two days when everybody is in the office.
+Employees must be reachable between 10:00 and 15:00.
+The company pays for a desk and a chair, up to 400 euros.
+Working from another country needs approval from HR.
+=== stored support-agreement-northwind.md
+# Support agreement with Northwind Traders
+
+The provider answers critical incidents within 1 hour, day and night.
+Other requests are answered within one working day.
+Northwind Traders pays 2,400 euros per month.
+Either party may end this agreement with three months' notice.
+The provider's liability is limited to the fees of twelve months.
+=== stored support-agreement-contoso.md
+# Support agreement with Contoso Bakery
+
+The provider answers critical incidents within 4 hours on working days.
+Other requests are answered within one working day.
+Contoso Bakery pays 900 euros per month.
+Either party may end this agreement with three months' notice.
+The provider's liability is limited to the fees of twelve months.
+=== stored expenses.md
+# Expense policy
+
+Employees hand in receipts within 30 days.
+Expenses above 200 euros need approval from a manager before the purchase.
+The company does not pay for alcohol.
+Expenses are paid back with the next salary.
+=== upload privacy-policy-2027.md replaces privacy-policy.md
+# Privacy policy
+
+We collect your name, email address and payment details when you open an account.
+We keep account data for 365 days after you close your account.
+
+## Sharing
+
+We share payment details with our bank and with partners who help us find fraud. We never sell personal data.
+We answer requests to see or delete your data within 30 days.
+
+## Contact
+
+Write to our data protection officer if you have a question about this policy.
+=== upload document (3).md replaces privacy-policy.md
+# How we use your information
+
+When you create an account, we ask for your name, your email address and how you want to pay.
+After an account is closed, its data stays with us for 30 days.
+
+## Who receives it
+
+Our bank receives payment details. Personal data is never sold.
+Ask us to show or delete your data and we will answer within 14 days.
+Questions about this policy go to the data protection officer.
+=== upload security.md replaces information-security-policy.md
+# Information security policy
+
+Version 3, approved by the board
+
+Staff must lock their screen when they leave their desk.
+Laptops and phones must be encrypted.
+Passwords must have at least 14 characters.
+Staff must report a lost device within 1 hour.
+Staff must not use private email for company business.
+
+## Access
+
+Managers must review access rights every 3 months.
+Accounts of people who leave the company must be closed on their last day.
+
+## Suppliers
+
+Suppliers must sign a security agreement before they receive company data.
+The security team must check important suppliers once a year.
+
+## Backups
+
+Important data must be backed up every night.
+The IT team must test a restore twice a year.
+=== upload travel-policy-france-new.md replaces travel-policy-france.md
+# Travel policy France
+
+Employees book flights and hotels through the travel desk.
+A hotel in France may cost up to 160 euros per night.
+Meals are paid up to 35 euros per day.
+Train tickets are second class, or first class for trips above four hours.
+Employees hand in receipts within 14 days.
+Trips longer than two weeks need approval from a director.
+=== upload policy.md replaces travel-policy-germany.md
+# Travel policy Germany
+
+Employees book trips through the travel desk.
+A hotel in Germany may cost up to 130 euros per night.
+Meals are paid up to 30 euros per day.
+Train tickets are second class.
+Receipts are handed in within 30 days.
+=== upload travel-policy-spain.md replaces nothing
+# Travel policy Spain
+
+Employees book flights and hotels through the travel desk.
+A hotel in Spain may cost up to 110 euros per night.
+Meals are paid up to 26 euros per day.
+Train tickets are second class.
+Employees hand in receipts within 30 days.
+Trips longer than two weeks need approval from a director.
+=== upload hybrid-work-policy.md replaces remote-work.md
+# Hybrid work policy
+
+Employees may work from home up to two days per week.
+The team agrees on three days when everybody is in the office.
+Employees must be reachable between 09:00 and 16:00.
+The company pays for a desk, a chair and a screen, up to 600 euros.
+Working from another country is not possible.
+=== upload support-agreement-contoso-2027.md replaces support-agreement-contoso.md
+# Support agreement with Contoso Bakery
+
+The provider answers critical incidents within 2 hours on working days.
+Other requests are answered within one working day.
+Contoso Bakery pays 1,100 euros per month.
+Either party may end this agreement with one month's notice.
+The provider's liability is limited to the fees of twelve months.
+=== upload support-agreement-fabrikam.md replaces nothing
+# Support agreement with Fabrikam Tools
+
+The provider answers critical incidents within 1 hour, day and night.
+Other requests are answered within one working day.
+Fabrikam Tools pays 3,000 euros per month.
+Either party may end this agreement with three months' notice.
+The provider's liability is limited to the fees of twelve months.
+=== upload expenses.md replaces nothing
+# Parental leave
+
+Parents may take up to 14 weeks of paid leave.
+Tell your manager three months before the leave starts.
+The leave can be split into two parts.
+=== upload supplier-security.md replaces nothing
+# Supplier security questionnaire
+
+Does the supplier encrypt laptops?
+Which certificates does the supplier hold?
+Who is told when the supplier loses data?
+Where is the data stored?
+=== upload expense-policy-draft.txt replaces expenses.md
+Expense policy
+
+Employees hand in receipts within 60 days.
+Expenses above 500 euros need approval from a manager before the purchase.
+The company does not pay for alcohol or fines.
+Expenses are paid back with the next salary.
+=== upload cookie-notice.md replaces nothing
+# Cookie notice
+
+This website uses cookies to remember your language.
+We measure visits with our own software and do not share the numbers.
+You can delete cookies in your browser at any time.
+=== upload remote-work-summary.md replaces remote-work.md
+# Remote work policy
+
+Employees may work from home up to three days per week.
+Working from another country needs approval from HR.

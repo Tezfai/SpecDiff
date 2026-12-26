@@ -1,0 +1,6 @@
+# Read by the reverse proxy in front of the web application.
+session:
+  idle_timeout: 60m
+  absolute_timeout: 12h
+audit_export:
+  time_limit: 60m

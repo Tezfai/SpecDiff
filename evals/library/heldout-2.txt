@@ -1,0 +1,166 @@
+Synthetic documents, written and labeled by an AI agent on 2026-12-24, after heldout.txt had shown that names
+which differ in one number were taken for the same name. Written before the fix was run on anything new.
+Used only to report a result. Do not tune on them. The format is the same as in dev.txt.
+
+=== stored fire-plan-building-a.md
+# Fire safety plan, building A
+
+Leave the building by the nearest stairs when the alarm sounds.
+Do not use the lifts.
+The meeting point is the car park behind the building.
+Floor wardens check that every room is empty.
+The alarm is tested on the first Monday of each month.
+=== stored fire-plan-building-b.md
+# Fire safety plan, building B
+
+Leave the building by the nearest stairs when the alarm sounds.
+Do not use the lifts.
+The meeting point is the lawn next to the river.
+Floor wardens check that every room is empty.
+The alarm is tested on the first Monday of each month.
+=== stored sla-gold.md
+# Service levels: Gold
+
+The service is available 99.9 percent of the time.
+Support answers within 30 minutes, day and night.
+Maintenance is announced 10 days ahead.
+Customers receive a credit of 10 percent for each hour of downtime.
+=== stored sla-silver.md
+# Service levels: Silver
+
+The service is available 99.5 percent of the time.
+Support answers within 4 hours on working days.
+Maintenance is announced 5 days ahead.
+Customers receive a credit of 5 percent for each hour of downtime.
+=== stored api-guidelines.md
+# API guidelines
+
+- API-1: Every endpoint shall require a token.
+- API-2: Responses shall be JSON.
+- API-3: Lists shall be paged, with at most 100 items per page.
+- API-4: Errors shall contain a code and a message.
+- API-5: Breaking changes shall be announced 90 days ahead.
+=== stored pet-boarding-terms.md
+# Terms for boarding your pet
+
+Dogs need a proof of vaccination that is less than one year old.
+Bring your pet before 10:00 and collect it before 18:00.
+We walk every dog twice a day.
+If your pet gets ill, we call you and our vet.
+A cancelled stay costs half the price within 48 hours of the start.
+=== stored it-acceptable-use.md
+# Acceptable use of IT systems
+
+Company devices are for work. Short private use is fine.
+Do not install software that the IT team has not approved.
+Do not share your account with anyone.
+The company may read log files to find the cause of an attack.
+=== stored board-rules.md
+# Rules of procedure for the board
+
+The board meets four times a year.
+The chair sends the agenda one week ahead.
+Five members must be present for a decision.
+Decisions need a simple majority. The chair decides when votes are equal.
+Minutes are sent within ten days.
+=== upload fire-plan-building-a-2027.md replaces fire-plan-building-a.md
+# Fire safety plan, building A
+
+Leave the building by the nearest stairs when the alarm sounds.
+Do not use the lifts.
+The meeting point is the school yard across the road.
+Floor wardens check that every room is empty.
+The alarm is tested on the first Tuesday of each month.
+=== upload plan.md replaces fire-plan-building-b.md
+# Fire safety plan, building B
+
+Leave the building by the nearest stairs when the alarm sounds.
+Never use the lifts.
+The meeting point is the lawn next to the river.
+Floor wardens and their deputies check that every room is empty.
+=== upload fire-plan-building-c.md replaces nothing
+# Fire safety plan, building C
+
+Leave the building by the nearest stairs when the alarm sounds.
+Do not use the lifts.
+The meeting point is the bus stop.
+Floor wardens check that every room is empty.
+The alarm is tested on the first Monday of each month.
+=== upload sla-bronze.md replaces nothing
+# Service levels: Bronze
+
+The service is available 99 percent of the time.
+Support answers within one working day.
+Maintenance is announced 5 days ahead.
+Customers receive no credit for downtime.
+=== upload sla-silver-v4.md replaces sla-silver.md
+# Service levels: Silver
+
+The service is available 99.7 percent of the time.
+Support answers within 2 hours on working days.
+Maintenance is announced 7 days ahead.
+Customers receive a credit of 5 percent for each hour of downtime, up to one monthly fee.
+=== upload api-guidelines-3.md replaces api-guidelines.md
+# API guidelines
+
+- API-1: Every endpoint shall require a token that expires after one hour.
+- API-2: Responses shall be JSON or CSV.
+- API-3: Lists shall be paged, with at most 500 items per page.
+- API-4: Errors shall contain a code, a message and a link to the documentation.
+- API-5: Breaking changes shall be announced 180 days ahead.
+- API-6: Every request shall be logged.
+=== upload event-guidelines.md replaces nothing
+# Event guidelines
+
+- EV-1: Every event shall have a unique number.
+- EV-2: Events shall be JSON.
+- EV-3: Events shall be kept for 14 days.
+- EV-4: Consumers shall accept the same event twice.
+=== upload boarding-terms-summer.md replaces pet-boarding-terms.md
+# Terms for boarding your pet
+
+Dogs and cats need a proof of vaccination that is less than one year old.
+Bring your pet before 09:00 and collect it before 19:00.
+We walk every dog three times a day.
+If your pet gets ill, we call you and our vet.
+A cancelled stay costs the full price within 72 hours of the start.
+=== upload it-rules-rewritten.md replaces it-acceptable-use.md
+# Using company computers
+
+You get a computer for your work, and you may use it privately for a short time.
+Ask the IT team to approve software before you install it.
+Keep your account to yourself.
+After an attack, the company may read log files to find the cause.
+=== upload acceptable-use.md replaces it-acceptable-use.md
+# Acceptable use of IT systems and AI tools
+
+Company devices are for work. Short private use is fine.
+Do not install software that the IT team has not approved.
+Do not paste customer data into AI tools.
+Do not share your account with anyone.
+The company may read log files to find the cause of an attack.
+=== upload board-rules.md replaces nothing
+# Board games evening
+
+We meet every second Thursday at 19:00.
+Bring a game that you can explain in five minutes.
+Snacks are welcome.
+=== upload rules-of-procedure.txt replaces board-rules.md
+Rules of procedure for the board
+
+The board meets six times a year.
+The chair sends the agenda two weeks ahead.
+Six members must be present for a decision.
+Decisions need a simple majority. The chair decides when votes are equal.
+Minutes are sent within five days.
+=== upload press-release.md replaces nothing
+# Press release
+
+The company opens a new office in Lisbon in May.
+Forty people will work there.
+=== upload dog-walking-price-list.md replaces nothing
+# Dog walking prices
+
+One walk of 30 minutes costs 15 dollars.
+Ten walks cost 130 dollars.
+We walk at most four dogs together.

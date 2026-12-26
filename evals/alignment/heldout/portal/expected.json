@@ -1,0 +1,16 @@
+{
+  "synthetic": true,
+  "labeled_by": "AI agent, not reviewed by a person",
+  "notes": "No labels, so requirements are named by line. Deleting messages was removed.",
+  "groups": [
+    [["L5"], ["L12"]],
+    [["L6"], ["L11"]],
+    [["L7"], ["L13"]],
+    [["L8"], ["L14"]],
+    [["L12", "L13"], ["L18"]],
+    [["L14"], ["L19", "L20"]],
+    [["L19"], ["L6"]],
+    [["L20"], ["L5"]],
+    [["L21"], ["L7"]]
+  ]
+}
