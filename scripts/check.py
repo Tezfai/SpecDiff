@@ -65,6 +65,14 @@ def run(check: tuple[Path, list[str]]) -> tuple[bool, str]:
     return result.returncode == 0, (result.stdout + result.stderr).strip()
 
 
+def annotation(name: str, output: str) -> str:
+    """An error note for GitHub. Unlike the log, it can be read without signing in."""
+    text = "\n".join(output.splitlines()[-40:])[-4_000:]
+    for character, code in (("%", "%25"), ("\r", "%0D"), ("\n", "%0A")):
+        text = text.replace(character, code)
+    return f"::error title={name} failed::{text}"
+
+
 def main() -> int:
     if isinstance(sys.stdout, io.TextIOWrapper):  # Windows may not print every character.
         sys.stdout.reconfigure(errors="replace")
@@ -73,6 +81,8 @@ def main() -> int:
 
     for name, (passed, output) in results.items():
         print(f"[{'PASS' if passed else 'FAIL'}] {name}\n{output}\n")
+        if not passed and os.environ.get("GITHUB_ACTIONS") == "true":
+            print(annotation(name, output))
     return 0 if all(passed for passed, _ in results.values()) else 1
 
 
