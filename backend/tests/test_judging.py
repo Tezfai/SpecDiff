@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 import sqlalchemy as sa
-from conftest import Workspace
+from conftest import Workspace, record_waits
 
 from specdiff.asking import NoAnswerError
 from specdiff.compare.judgement import SIMULATED_ANSWER, Judgement
@@ -71,9 +71,7 @@ def judge(provider: FakeProvider, calls: int = 20, monthly: str | None = "10") -
 
 @pytest.fixture(autouse=True)
 def waits(monkeypatch: pytest.MonkeyPatch) -> list[float]:
-    found: list[float] = []
-    monkeypatch.setattr("specdiff.asking.time.sleep", found.append)
-    return found
+    return record_waits(monkeypatch, "specdiff.asking")
 
 
 def store(workspace: Workspace) -> Pair:

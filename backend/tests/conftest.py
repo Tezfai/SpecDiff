@@ -1,11 +1,13 @@
 """Database fixtures. Tests that use them need real PostgreSQL and fail clearly without it."""
 
 import os
+import time
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -147,3 +149,12 @@ def client(database: sa.Engine, tmp_path: Path) -> Iterator[TestClient]:
     url = database.url.render_as_string(hide_password=False)
     with make_client(url, tmp_path) as client:
         yield client
+
+
+def record_waits(monkeypatch: pytest.MonkeyPatch, module: str) -> list[float]:
+    """Do not wait in this module, but list how long it would have. Others keep the real `time`:
+    on Linux, `subprocess` also calls `time.sleep` while it waits for a slow program."""
+    waits: list[float] = []
+    clock = SimpleNamespace(monotonic=time.monotonic, sleep=waits.append)
+    monkeypatch.setattr(f"{module}.time", clock)
+    return waits

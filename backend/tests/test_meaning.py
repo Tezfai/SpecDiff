@@ -8,7 +8,7 @@ from uuid import UUID
 
 import pytest
 import sqlalchemy as sa
-from conftest import Workspace
+from conftest import Workspace, record_waits
 from gitrepo import GitRepo
 from test_search import CHANGE, repo, store
 
@@ -63,9 +63,7 @@ def _direction(text: str) -> Numbers:
 
 @pytest.fixture(autouse=True)
 def no_waiting(monkeypatch: pytest.MonkeyPatch) -> list[float]:
-    waits: list[float] = []
-    monkeypatch.setattr("specdiff.meaning.time.sleep", waits.append)
-    return waits
+    return record_waits(monkeypatch, "specdiff.meaning")
 
 
 def prepare(meaning: Meaning, workspace: Workspace, snapshot_id: UUID) -> Coverage:
