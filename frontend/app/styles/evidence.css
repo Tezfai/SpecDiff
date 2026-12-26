@@ -1,0 +1,82 @@
+.reasons {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.reasons h4 {
+  margin-bottom: 0.25rem;
+  font-size: inherit;
+  overflow-wrap: anywhere;
+}
+
+.reasons h4::first-letter {
+  text-transform: uppercase;
+}
+
+.reasons dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+}
+
+.reasons dt {
+  color: var(--quiet);
+}
+
+.reasons dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.source {
+  min-width: 0;
+}
+
+.source figcaption {
+  margin-bottom: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.source pre {
+  max-height: 28rem;
+  padding: 0.75rem 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: auto;
+  font: 0.8125rem/1.65 var(--code);
+}
+
+.source pre code {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.line {
+  padding-right: 1rem;
+  color: var(--quiet);
+  text-align: right;
+  user-select: none;
+}
+
+mark {
+  color: inherit;
+}
+
+.affected mark {
+  background: var(--selected);
+}
+
+.source.old mark {
+  background: var(--old);
+}
+
+.source.new mark {
+  background: var(--new);
+}

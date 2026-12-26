@@ -1,4 +1,4 @@
-import type { Format } from "./api";
+import type { Format } from "./types";
 
 const HIDDEN_DIRECTION_MARKS = /[\u202a-\u202e\u2066-\u2069]/g;
 

@@ -41,6 +41,7 @@ Outcome = Literal[
     "split",
     "merge",
     "reworded",
+    "version",  # Only the number or date of the document's own version.
     "details",  # The same words with another label, place, link or format.
     "same",
 ]
@@ -50,6 +51,20 @@ _OUTCOMES: dict[Verdict, Outcome] = {
     "non_material": "reworded",
     "uncertain": "unclear",
 }
+_DATE = (
+    r"(?:\d{4}-\d{2}-\d{2}|\d{1,2}[./]\d{1,2}[./]\d{2,4}"
+    r"|(?:\d{1,2}(?:st|nd|rd|th)?[ ]+)?[a-z]{3,9}\.?(?:[ ]+\d{1,2}(?:st|nd|rd|th)?,?)?[ ]+\d{4})"
+)
+# "Effective from" or "valid until" with a date is not here, because it changes what is required.
+_VERSION_LINE = re.compile(
+    r"(?:(?:document|current)[ ]+)?(?:version|revision|rev\.?|edition)"
+    r"(?:[ ]+(?:number|no\.?))?[ ]*[:#]?"
+    rf"[ ]*v?\d+(?:\.\d+){{0,3}}(?:[ ,;(\u2013-]+{_DATE}\)?)?"
+    r"|(?:last|date)[ ]+(?:updated|modified|revised|changed)(?:[ ]+on)?[ ]*:?"
+    rf"[ ]*{_DATE}",
+    re.IGNORECASE,
+)
+_MAX_VERSION_LINE = 80
 _MARKER = re.compile(r"^(?:[>#\s]|[-*+]\s|\d+[.)]\s)+")
 
 
@@ -71,6 +86,7 @@ class Row:
     new_parts: tuple[Part, ...] | None = None
     assessment: Assessment | None = None  # Only for an accepted match of one with one.
     can_ask: bool = False  # Whether a model may be asked, because the rules could not decide.
+    is_version_line: bool = False
 
     @property
     def relation(self) -> Relation:
@@ -82,6 +98,8 @@ class Row:
             return self.group.relation
         if self.same_text:
             return "details" if self.details else "same"
+        if self.is_version_line:
+            return "version"
         verdict = self.assessment.verdict if self.assessment else "uncertain"
         return _OUTCOMES[verdict]
 
@@ -240,6 +258,14 @@ def _row(
     parts = marker.mark(before.item.text, after.item.text) or (None, None)
     if group.relation != "same":
         return Row(group, same_text=False, old_parts=parts[0], new_parts=parts[1])
+    if _is_version_line(before) and _is_version_line(after):
+        return Row(
+            group,
+            same_text=False,
+            old_parts=parts[0],
+            new_parts=parts[1],
+            is_version_line=True,
+        )
     assessment = assess_change(before.item, after.item)
     is_stored = before.position is not None and after.position is not None
     return Row(
@@ -249,6 +275,15 @@ def _row(
         new_parts=parts[1],
         assessment=assessment,
         can_ask=is_stored and can_judge(before.item, after.item, assessment),
+    )
+
+
+def _is_version_line(passage: Passage) -> bool:
+    text = passage.item.text
+    return (
+        passage.kind == "text"
+        and len(text) <= _MAX_VERSION_LINE
+        and _VERSION_LINE.fullmatch(text.rstrip(". ")) is not None
     )
 
 

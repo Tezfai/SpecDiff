@@ -5,13 +5,13 @@ import { usePathname } from "next/navigation";
 
 export function Navigation() {
   const path = usePathname();
-  const isMetrics = path.startsWith("/metrics");
+  const isDocument = path.startsWith("/documents") || path.startsWith("/compare");
   return (
     <nav aria-label="Main">
-      <Link href="/" aria-current={path === "/" ? "page" : isMetrics ? undefined : "true"}>
+      <Link href="/" aria-current={path === "/" ? "page" : isDocument ? "true" : undefined}>
         Documents
       </Link>
-      <Link href="/metrics" aria-current={isMetrics ? "page" : undefined}>
+      <Link href="/metrics" aria-current={path === "/metrics" ? "page" : undefined}>
         Metrics
       </Link>
     </nav>

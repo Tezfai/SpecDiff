@@ -11,7 +11,6 @@ from uuid import UUID
 
 import sqlalchemy as sa
 
-from specdiff.compare.clues import Clue, find_clues
 from specdiff.compare.documents import (
     ComparedDocuments,
     Outcome,
@@ -22,7 +21,7 @@ from specdiff.compare.documents import (
 from specdiff.compare.impact import Change
 from specdiff.compare.recognition import Decision, Sheet, read_sheet, recognize
 from specdiff.ingest.formats import SourceFormat
-from specdiff.ingest.requirements import Issue, parse_requirements
+from specdiff.ingest.requirements import Issue, check_not_empty, parse_requirements
 from specdiff.storage.documents import load_document, load_file
 from specdiff.storage.files import CorruptFileError, FileStore
 from specdiff.storage.ownership import NotFoundError
@@ -104,16 +103,6 @@ class Library:
         """How many rows of the comparison have each outcome."""
         return dict(self._count(tenant_id, old, new))
 
-    def clues(
-        self,
-        tenant_id: UUID,
-        versions: tuple[UUID, UUID],
-        places: tuple[Sequence[int], Sequence[int]],
-    ) -> tuple[Clue, ...]:
-        """What to look for in code after these passages changed."""
-        change = self.change(tenant_id, versions, places)
-        return find_clues(change.old, change.new, change.subjects)
-
     def change(
         self,
         tenant_id: UUID,
@@ -181,6 +170,7 @@ class Library:
     ) -> Recognized:
         """Suggest what this file replaces. Stores nothing."""
         document = parse_requirements(data, source_format)
+        check_not_empty(document, data, source_format)
         passages = read_passages(document, data, source_format)
         sheet = read_sheet(passages, filename)
         with self.engine.connect() as connection:

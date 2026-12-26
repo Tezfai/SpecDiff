@@ -6,13 +6,22 @@ model or a person to decide.
 """
 
 import itertools
-import re
-from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from typing import Literal
 
-from specdiff.compare.quantities import TIME_UNITS, Quantity, find_quantities, singular
-from specdiff.compare.wording import content_words
+from specdiff.compare.quantities import TIME_UNITS, singular
+from specdiff.compare.quotes import Quote, quote_place
+from specdiff.compare.sentences import (
+    AMOUNT_WORDS,
+    CONDITIONS,
+    EXCEPTIONS,
+    JOINERS,
+    Amount,
+    Sentence,
+    Token,
+    read_sentences,
+)
 from specdiff.ingest.requirements import Requirement
 
 # Store with every saved result. Change it whenever the same input could give another result.
@@ -27,20 +36,6 @@ MAX_AMOUNTS = 100
 Verdict = Literal["material", "non_material", "uncertain"]
 ChangeKind = Literal["amount", "strength", "negation", "condition", "exception", "obligation"]
 Direction = Literal["higher", "lower", "stronger", "weaker"]
-
-
-@dataclass(frozen=True, slots=True)
-class Quote:
-    """Exact words of one version and their place in the document.
-
-    If the exact place is unclear, such as inside a link, the span is the whole requirement.
-    """
-
-    text: str
-    char_start: int
-    char_end: int
-    line_start: int
-    line_end: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,7 +66,7 @@ def assess_change(old: Requirement, new: Requirement) -> Assessment:
         return Assessment("uncertain")
     if max(len(old.source_text), len(new.source_text)) > MAX_SOURCE:
         return Assessment("uncertain")
-    before, after = _read(old.text), _read(new.text)
+    before, after = read_sentences(old.text), read_sentences(new.text)
     for side in (before, after):
         amounts = sum(len(sentence.amounts()) for sentence in side)
         if len(side) > MAX_SENTENCES or amounts > MAX_AMOUNTS:
@@ -79,267 +74,13 @@ def assess_change(old: Requirement, new: Requirement) -> Assessment:
     return _Comparison(old, new, before, after).run()
 
 
-# Reading
-
-
-@dataclass(frozen=True, slots=True)
-class _Token:
-    """`key` is what is compared: words that mean the same have equal keys."""
-
-    key: tuple[object, ...]
-    start: int
-    end: int
-    modal: bool = False
-    strength: int | None = None  # Of a modal: 1 optional, 2 recommended, 3 mandatory.
-    negated: bool = False
-
-    @property
-    def mask(self) -> tuple[object, ...]:
-        """What is left when amounts and the strength of obligations are compared separately."""
-        return ("modal", self.negated) if self.modal else self.key
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class _Amount(_Token):
-    item: Quantity
-    bound: str | None  # "<=", "<", ">=" or ">" if the words around it say so.
-    shown: int  # Where its quote starts. Earlier than `start` in "not take longer than 5 days".
-
-    @property
-    def mask(self) -> tuple[object, ...]:
-        return ("amount",)
-
-    @property
-    def value(self) -> tuple[float, float | None]:
-        """Rounded, because 0.1 + 0.2 is not exactly 0.3."""
-        high = self.item.high
-        return round(self.item.value, 6), None if high is None else round(high, 6)
-
-
-@dataclass(slots=True)
-class _Sentence:
-    tokens: list[_Token]
-    start: int
-    end: int
-    words: frozenset[str]
-    skipped: set[int] = field(default_factory=set)  # Starts of tokens that a rule explained.
-
-    def rest(self) -> list[_Token]:
-        return [token for token in self.tokens if token.start not in self.skipped]
-
-    def modals(self) -> list[_Token]:
-        return [token for token in self.rest() if token.modal]
-
-    def amounts(self) -> list[_Amount]:
-        return [token for token in self.rest() if isinstance(token, _Amount)]
-
-
-_NOT = r"(?:[ ]+not\b|n['\u2019]t\b|[ ]+never\b)"
-_LEXER = re.compile(
-    r"(?P<required>\b(?:is|are|be)(?P<required_not>[ ]+not)?[ ]+required[ ]+to\b)"
-    r"|(?P<recommended>\b(?:is|are)(?P<recommended_not>[ ]+not)?[ ]+recommended[ ]+to\b)"
-    rf"|\b(?P<modal>must|shall|should|may(?![ ]+\d))(?:(?P<modal_not>{_NOT})|\b)"
-    r"|(?P<negator>\b(?:not|never|cannot|can[ ]not|can['\u2019]t|no)\b)"
-    r"|(?P<stop>[.!?;]+(?=\s|$))"
-    r"|(?P<word>\w+(?:[.:/@'\u2019]\w+)*)"
-    r"|(?P<gap>\s+|(?<=\w)[-\u2010\u2011](?=\w))"
-    r"|(?P<other>.)",
-    re.IGNORECASE | re.DOTALL,
-)
-_STRENGTHS = {"must": 3, "shall": 3, "should": 2, "may": 1}
-# Dropping these cannot change what is required.
-_SILENT = frozenset({"a", "an", "the", "be"})
-
-_AT_MOST = (
-    "at most|up to|within|(?:no|not) (?:more|later|longer|greater|higher) than"
-    "|(?:a |the )?maximum of|less than or equal to"
-)
-_AT_LEAST = (
-    "at least|(?:no|not) (?:less|fewer|shorter|lower) than|(?:a |the )?minimum of"
-    "|greater than or equal to"
-)
-_BOUND = re.compile(
-    rf"\b(?:(?P<most>{_AT_MOST})|(?P<least>{_AT_LEAST})"
-    r"|(?P<less>(?:less|fewer|shorter|lower) than|under|below)"
-    r"|(?P<more>(?:more|greater|longer|later|older|higher) than|above|exceed(?:s|ed|ing)?))"
-    r"[ ]+(?:an?[ ]+|the[ ]+)?$",
-    re.IGNORECASE,
-)
-_BOUND_AFTER = re.compile(
-    r"[ ]+or[ ]+(?:(?P<least>more|longer|greater|higher|older|later|above)"
-    r"|(?P<most>less|fewer|shorter|lower|younger|earlier|below))\b",
-    re.IGNORECASE,
-)
-_RANGE_START = re.compile(r"\b(?:between|from)[ ]+$", re.IGNORECASE)
-# "shall not take more than 5 minutes" is a limit of at most 5 minutes.
-_NEGATED_BOUND = re.compile(r"\bnot((?:[ ]+[\w'\u2019-]+){0,4})[ ]*$", re.IGNORECASE)
-_REFERENCE = re.compile(
-    r"\b(?:section|clause|chapter|appendix|annex|table|figure|page|paragraph|step|item"
-    r"|requirement|note|footnote|copyright|see)s?[ ]+$",
-    re.IGNORECASE,
-)
-
-_EXCEPTIONS = frozenset({"unless", "except", "excluding"})
-_CONDITIONS = frozenset(
-    "if when whenever while until once where provided during after before".split()
-)
-_JOINERS = frozenset(
-    "and or but that which who whose if when whenever while until unless once where except only "
-    "because so then without".split()
-)
-# Without digits these can still say how much or how often, so they may replace an amount.
-_AMOUNT_WORDS = (
-    TIME_UNITS
-    | _JOINERS & {"once"}
-    | frozenset(
-        "hourly daily nightly weekly monthly quarterly yearly annual annually every each per both "
-        "half quarter dozen pair single double triple zero hundred thousand million first second "
-        "third one fifteen twenty thirty forty fifty sixty seventy eighty ninety always "
-        "immediately continuous continuously".split()
-    )
-)
-
-
-def _read(text: str) -> list[_Sentence]:
-    amounts, dropped = _amounts(text)
-    sentences: list[_Sentence] = []
-    tokens: list[_Token] = []
-    position = 0
-    while position <= len(text):
-        if amount := amounts.get(position):
-            tokens.append(amount)
-            position = amount.end
-            continue
-        match = _LEXER.match(text, position)
-        if match is None or match["stop"]:
-            if tokens:
-                sentences.append(_sentence(text, tokens))
-                tokens = []
-            if match is None:
-                break
-        elif token := _token(match, dropped):
-            tokens.append(token)
-        position = _next_place(match, amounts)
-    return sentences
-
-
-def _next_place(match: re.Match[str], amounts: Mapping[int, _Token]) -> int:
-    """Go to the end of the match, unless an amount begins inside it."""
-    for place in range(match.start() + 1, match.end()):
-        if place in amounts:
-            return place
-    return match.end()
-
-
-def _token(match: re.Match[str], dropped: set[int]) -> _Token | None:
-    start, end = match.span()
-    if match["gap"]:
-        return None
-    if match["negator"]:
-        return None if start in dropped else _Token(("not",), start, end)
-    if match["required"] or match["recommended"] or match["modal"]:
-        word = (match["modal"] or "").lower()
-        if match["modal"] == "May" and start > 0:
-            return _Token(("may (month)",), start, end)
-        negated = bool(match["modal_not"])
-        if negated and match.end("modal") in dropped:
-            negated, end = False, match.end("modal")
-        strength = _STRENGTHS.get(word, 3 if match["required"] else 2)
-        # "may not" forbids or only allows not to, and "not required to" forbids nothing.
-        if match["required_not"] or match["recommended_not"] or (word == "may" and negated):
-            key: tuple[object, ...] = ("modal", " ".join(match[0].lower().split()))
-            return _Token(key, start, end, modal=True, negated=True)
-        key = ("modal", strength, negated)
-        return _Token(key, start, end, modal=True, strength=strength, negated=negated)
-    word = match[0].replace("\u2019", "'").replace("\u201c", '"').replace("\u201d", '"')
-    # "The System" is "the system", but "US" is not "us".
-    word = word.lower() if word[1:].islower() or len(word) == 1 else word
-    return None if word in _SILENT else _Token((word,), start, end)
-
-
-def _amounts(text: str) -> tuple[dict[int, _Amount], set[int]]:
-    """Return amounts by where they begin, and places of a "not" that belongs to an amount."""
-    found: dict[int, _Amount] = {}
-    dropped: set[int] = set()
-    reached = 0
-    for item in find_quantities(text):
-        lead = text[max(reached, item.start - 60) : item.start]
-        if item.start < reached or _REFERENCE.search(lead):
-            continue
-        start, end, bound = item.start, item.end, None
-        shown = None
-        if item.high is not None:
-            if match := _RANGE_START.search(lead):
-                start -= len(lead) - match.start()
-        elif match := _BOUND.search(lead):
-            start -= len(lead) - match.start()
-            bound = {"most": "<=", "least": ">=", "less": "<", "more": ">"}[match.lastgroup or ""]
-            if bound in "<>" and (negation := _NEGATED_BOUND.search(lead[: match.start()])):
-                between = set(negation[1].lower().split())
-                if between.isdisjoint(_JOINERS):
-                    bound = {"<": ">=", ">": "<="}[bound]
-                    place = start - (match.start() - negation.start())
-                    dropped |= {place, _space_before(text, place)}
-                    shown = place
-        elif match := _BOUND_AFTER.match(text, end):
-            end = match.end()
-            bound = ">=" if match["least"] else "<="
-        reached = end
-        high = None if item.high is None else round(item.high, 6)
-        key = ("amount", item.kind, round(item.value, 6), high, bound)
-        found[start] = _Amount(
-            key, start, end, item=item, bound=bound, shown=start if shown is None else shown
-        )
-    return found, dropped
-
-
-def _space_before(text: str, place: int) -> int:
-    while place > 0 and text[place - 1] == " ":
-        place -= 1
-    return place
-
-
-def _sentence(text: str, tokens: list[_Token]) -> _Sentence:
-    start, end = tokens[0].start, tokens[-1].end
-    return _Sentence(_main_part_first(tokens), start, end, content_words(text[start:end]))
-
-
-def _main_part_first(tokens: list[_Token]) -> list[_Token]:
-    """Turn "If X, the system shall Y" into "the system shall Y if X".
-
-    Only if the rest is one simple statement. Otherwise the condition could belong to a part of it.
-    """
-    lead = tokens[0].key[0]
-    timed = isinstance(tokens[0], _Amount) and tokens[0].bound is not None
-    if not timed and lead not in _EXCEPTIONS | _CONDITIONS:
-        return tokens
-    comma = next((n for n, token in enumerate(tokens) if token.key == (",",)), None)
-    if comma is None:
-        return tokens
-    first, rest = tokens[:comma], tokens[comma + 1 :]
-    keys = {token.key[0] for token in rest}
-    simple = keys.isdisjoint(_JOINERS | _CONDITIONS | _EXCEPTIONS | {",", "not"})
-    modals = [token for token in rest if token.modal]
-    if (
-        not simple
-        or len(modals) > 1
-        or any(x.negated for x in modals)
-        or any(x.modal for x in first)
-    ):
-        return tokens
-    return rest + first
-
-
-# Comparing
-
-
 class _Comparison:
     def __init__(
         self,
         old: Requirement,
         new: Requirement,
-        before: list[_Sentence],
-        after: list[_Sentence],
+        before: list[Sentence],
+        after: list[Sentence],
     ) -> None:
         self.old, self.new = old, new
         self.before, self.after = before, after
@@ -374,11 +115,11 @@ class _Comparison:
         material: bool = True,
         direction: Direction | None = None,
     ) -> None:
-        before = _quote(self.old, *old) if old else None
-        after = _quote(self.new, *new) if new else None
+        before = quote_place(self.old, *old) if old else None
+        after = quote_place(self.new, *new) if new else None
         self.differences.append(Difference(kind, before, after, material, direction))
 
-    def _clause(self, first: _Sentence, second: _Sentence) -> None:
+    def _clause(self, first: Sentence, second: Sentence) -> None:
         """Find one added or removed condition or exception in an otherwise equal sentence."""
         added = len(second.tokens) > len(first.tokens)
         short, long = (first, second) if added else (second, first)
@@ -386,13 +127,13 @@ class _Comparison:
         if not clause:
             return
         word = clause[1 if clause[0].key == ("only",) else 0].key[0]
-        kind: ChangeKind = "exception" if word in _EXCEPTIONS else "condition"
+        kind: ChangeKind = "exception" if word in EXCEPTIONS else "condition"
         span = (min(token.start for token in clause), max(token.end for token in clause))
         long.skipped |= {token.start for token in clause}
         self._add(kind, None if added else span, span if added else None)
 
-    def _amounts(self, pairs: Sequence[tuple[_Sentence, _Sentence]]) -> None:
-        left: list[tuple[list[_Amount], list[_Amount]]] = []
+    def _amounts(self, pairs: Sequence[tuple[Sentence, Sentence]]) -> None:
+        left: list[tuple[list[Amount], list[Amount]]] = []
         for first, second in pairs:
             old, new = first.amounts(), second.amounts()
             if _masks(first.rest()) == _masks(second.rest()):
@@ -447,7 +188,7 @@ class _Comparison:
         elif rest_old or rest_new:
             self.explained = False
 
-    def _is_new_amount(self, token: _Amount, item: Requirement, other: list[_Sentence]) -> bool:
+    def _is_new_amount(self, token: Amount, item: Requirement, other: list[Sentence]) -> bool:
         """Whether the other version neither repeats this amount nor could mean it with words."""
         written = item.text[token.item.start : token.item.end]
         if not any(character.isdigit() for character in written) and token.item.kind not in (
@@ -460,10 +201,10 @@ class _Comparison:
             (x.item.kind, x.value) != (token.item.kind, token.value)
             for sentence in other
             for x in sentence.tokens
-            if isinstance(x, _Amount)
+            if isinstance(x, Amount)
         )
 
-    def _comparable(self, x: _Amount, y: _Amount, first: _Sentence, second: _Sentence) -> bool:
+    def _comparable(self, x: Amount, y: Amount, first: Sentence, second: Sentence) -> bool:
         """Whether two amounts measure the same thing, as far as their units show."""
         if (x.item.high is None) != (y.item.high is None):
             return False  # "8 to 64" can be "at least 8 and at most 64".
@@ -474,7 +215,7 @@ class _Comparison:
         # "5 failed attempts" and "3 attempts": the noun is not always right after the number.
         return bool(_following(x, first) & _following(y, second))
 
-    def _amount(self, x: _Amount, y: _Amount, first: _Sentence, second: _Sentence) -> None:
+    def _amount(self, x: Amount, y: Amount, first: Sentence, second: Sentence) -> None:
         old, new = (x.shown, x.end), (y.shown, y.end)
         before, after = x.value, y.value
         if before == after:
@@ -494,7 +235,7 @@ class _Comparison:
             direction = "higher" if after[0] > before[0] else "lower"
         self._add("amount", old, new, direction=direction)
 
-    def _strength(self, first: _Sentence, second: _Sentence) -> None:
+    def _strength(self, first: Sentence, second: Sentence) -> None:
         old, new = first.modals(), second.modals()
         if len(old) != len(new):
             self.explained = False
@@ -516,7 +257,7 @@ class _Comparison:
             elif self.old.text[x.start : x.end].lower() != self.new.text[y.start : y.end].lower():
                 self._add("strength", *spans, material=False)
 
-    def _negation(self, first: _Sentence, second: _Sentence) -> None:
+    def _negation(self, first: Sentence, second: Sentence) -> None:
         """Find a "not" that was added or removed while all other words stayed."""
         old, new = first.rest(), second.rest()
         if _core(old) != _core(new):
@@ -528,7 +269,7 @@ class _Comparison:
         first.skipped |= {token.start for token in old if _is_not(token) or token.modal}
         second.skipped |= {token.start for token in new if _is_not(token) or token.modal}
 
-    def _whole_sentences(self, pairs: Sequence[tuple[_Sentence, _Sentence]]) -> None:
+    def _whole_sentences(self, pairs: Sequence[tuple[Sentence, Sentence]]) -> None:
         """Find obligations that only one version has."""
         paired = {id(sentence) for pair in pairs for sentence in pair}
         gone = [sentence for sentence in self.before if id(sentence) not in paired]
@@ -551,38 +292,38 @@ _KNOWN_UNITS = frozenset(
 )
 
 
-def _keys(sentence: _Sentence) -> list[tuple[object, ...]]:
+def _keys(sentence: Sentence) -> list[tuple[object, ...]]:
     return [token.key for token in sentence.tokens]
 
 
-def _masks(tokens: Iterable[_Token]) -> list[tuple[object, ...]]:
+def _masks(tokens: Iterable[Token]) -> list[tuple[object, ...]]:
     return [token.mask for token in tokens]
 
 
-def _core(tokens: Iterable[_Token]) -> list[tuple[object, ...]]:
+def _core(tokens: Iterable[Token]) -> list[tuple[object, ...]]:
     """All words but "not". With limits, because "not more than 9" is "at most 9"."""
     return [
-        ("amount", x.bound) if isinstance(x, _Amount) else x.key
+        ("amount", x.bound) if isinstance(x, Amount) else x.key
         for x in tokens
         if not x.modal and not _is_not(x) and x.key != (",",)
     ]
 
 
-def _negations(sentence: _Sentence) -> int:
+def _negations(sentence: Sentence) -> int:
     return sum(_is_not(token) for token in sentence.tokens)
 
 
-def _is_not(token: _Token) -> bool:
+def _is_not(token: Token) -> bool:
     return token.negated or token.key == ("not",)
 
 
-def _negated_place(negators: list[_Token], tokens: list[_Token]) -> tuple[int, int] | None:
+def _negated_place(negators: list[Token], tokens: list[Token]) -> tuple[int, int] | None:
     """The words to show for one side: its last "not", or else the obligation word."""
     shown = negators[-1:] or [token for token in tokens if token.modal]
     return (shown[0].start, shown[0].end) if shown else None
 
 
-def _pair(before: list[_Sentence], after: list[_Sentence]) -> list[tuple[_Sentence, _Sentence]]:
+def _pair(before: list[Sentence], after: list[Sentence]) -> list[tuple[Sentence, Sentence]]:
     """Pair sentences about the same thing, the most alike first."""
     if len(before) == len(after) == 1:
         return [(before[0], after[0])]
@@ -604,7 +345,7 @@ def _pair(before: list[_Sentence], after: list[_Sentence]) -> list[tuple[_Senten
     return [(before[x], after[y]) for x, y in sorted(pairs)]
 
 
-def _inserted(short: list[_Token], long: list[_Token]) -> list[_Token]:
+def _inserted(short: list[Token], long: list[Token]) -> list[Token]:
     """The condition or exception that makes the short sentence into the long one, if any."""
     short = [token for token in short if token.key != (",",)]
     long = [token for token in long if token.key != (",",)]
@@ -622,14 +363,14 @@ def _inserted(short: list[_Token], long: list[_Token]) -> list[_Token]:
         words = [token.key[0] for token in long[place : place + 2]]
         if words[0] == "only":
             words.pop(0)
-        if words and words[0] in _EXCEPTIONS | _CONDITIONS:
+        if words and words[0] in EXCEPTIONS | CONDITIONS:
             return long[place : place + extra]
     return []
 
 
 def _take_equal(
-    old: list[_Amount], new: list[_Amount]
-) -> tuple[list[tuple[_Amount, _Amount]], list[_Amount], list[_Amount]]:
+    old: list[Amount], new: list[Amount]
+) -> tuple[list[tuple[Amount, Amount]], list[Amount], list[Amount]]:
     """Match equal amounts and return what is left on each side."""
     matched, left_new = [], list(new)
     left_old = []
@@ -643,14 +384,14 @@ def _take_equal(
     return matched, left_old, left_new
 
 
-def _following(token: _Amount, sentence: _Sentence) -> set[str]:
+def _following(token: Amount, sentence: Sentence) -> set[str]:
     later = [x for x in sentence.tokens if x.start >= token.end][:3]
     words = {singular(str(x.key[0])) for x in later if len(x.key) == 1}
-    return words - _JOINERS - _CONDITIONS | {token.item.kind}
+    return words - JOINERS - CONDITIONS | {token.item.kind}
 
 
 def _changed_rates(
-    pairs: Sequence[tuple[_Amount, _Amount]], first: _Sentence, second: _Sentence
+    pairs: Sequence[tuple[Amount, Amount]], first: Sentence, second: Sentence
 ) -> set[int]:
     """Places of old amounts that count something per time, where the time changed as well.
 
@@ -665,7 +406,7 @@ def _changed_rates(
     return unclear
 
 
-def _per(token: _Amount, sentence: _Sentence) -> _Token | None:
+def _per(token: Amount, sentence: Sentence) -> Token | None:
     """The period in "5 requests per minute", "twice a year" or "3 checks every 2 hours"."""
     later = [x for x in sentence.tokens if x.start >= token.end][:4]
     for before, period in itertools.pairwise([token, *later]):
@@ -674,49 +415,13 @@ def _per(token: _Amount, sentence: _Sentence) -> _Token | None:
     return None
 
 
-def _may_hold_amount(sentences: list[_Sentence]) -> bool:
+def _may_hold_amount(sentences: list[Sentence]) -> bool:
     return any(
         len(token.key) == 1
         and (
-            singular(str(token.key[0])) in _AMOUNT_WORDS
+            singular(str(token.key[0])) in AMOUNT_WORDS
             or any(character.isdigit() for character in str(token.key[0]))
         )
         for sentence in sentences
         for token in sentence.tokens
-    )
-
-
-# Quoting
-
-_BREAK = re.compile(r"\r\n|\r|\n")
-_MARKUP = r"[\s*_`~>|\\]*"
-
-
-def find_quote(item: Requirement, words: str) -> Quote | None:
-    """Find words that someone claims a requirement contains. None if it does not."""
-    words = " ".join(words.split())
-    if not re.search(r"\w", words):
-        return None
-    match = re.search(rf"(?<!\w){re.escape(words)}(?!\w)", item.text)
-    return _quote(item, *match.span()) if match else None
-
-
-def _quote(item: Requirement, start: int, end: int) -> Quote:
-    """Find in the original document what stands at a place in the cleaned text."""
-    text = item.text[start:end]
-    # In the original, line breaks and emphasis can stand between the words.
-    pieces = [re.escape(piece) for piece in re.findall(r"\w+|[^\w\s]", text)]
-    pattern = re.compile(rf"(?<![^\W_]){_MARKUP.join(pieces)}(?![^\W_])")
-    places = [match.start() for match in pattern.finditer(item.text)]
-    hits = [match.span() for match in pattern.finditer(item.source_text)]
-    if len(places) != len(hits) or start not in places:
-        return Quote(text, item.char_start, item.char_end, item.line_start, item.line_end)
-    first, last = hits[places.index(start)]
-    line = item.line_start + len(_BREAK.findall(item.source_text[:first]))
-    return Quote(
-        text,
-        item.char_start + first,
-        item.char_start + last,
-        line,
-        line + len(_BREAK.findall(item.source_text[first:last])),
     )

@@ -27,7 +27,7 @@ call, so one transaction covers what belongs together and there is one system to
 | `storage/` | tables, original files, search | decide what a change means |
 | `models/` | calls a model | know what a requirement is |
 | `judging.py`, `checking.py`, `meaning.py`, `tracing.py`, `library.py` | combine the parts above | |
-| `api.py` | HTTP routes | |
+| `api/` | HTTP routes, one module for each subject | |
 
 ## From two files to a list of changes
 
@@ -38,6 +38,7 @@ call, so one transaction covers what belongs together and there is one system to
    Close calls are marked as unsure.
 3. **Compare.** Rules look for changed amounts, limits, dates, obligation words, negation, conditions and exceptions. 60 minutes equals
    1 hour. A rule claims a change only if it can prove it. If it cannot account for every difference, the result is "uncertain".
+   A line that only gives the document's own version, such as "Version 2", is shown but not judged.
 4. **Ask a model, if wanted.** For uncertain pairs, a person can press "Ask AI". The answer has a fixed form, and its only free
    texts are quotes. If a quote is not in the document, the whole answer is discarded. The answer appears beside the rules' result and
    never replaces it.
@@ -54,7 +55,9 @@ A repository is stored as a snapshot of one commit. Files are read straight from
   place (reciprocal rank fusion). If the model fails, text search answers alone and the screen says so.
 - **Links** are decisions of a person: related or not related. They belong to one version of the requirement and one version of the
   file. When either changes, SpecDiff asks to check the link again.
-
+- **Reviews** are decisions of a person about one place and one change: needs work or not affected. They belong to the exact words of the
+  change and to one version of the file. If the file changes, the decision is shown as made before that. Nothing is overwritten: each new
+  decision is a new row, with the model's answer that was there at that moment. The metrics page counts how often both agreed.
 - **A model can check one suggestion,** if a person presses "Ask AI" beside it. It gets the change and that one piece of the file, at most
   40 lines, so a file with hidden instructions cannot influence what is said about another file. It chooses from fixed answers and points at
   lines. If the words are not in that line, the whole answer is discarded. An answer never hides, reorders or links a file. This is off by
@@ -65,7 +68,8 @@ Results are suggestions, not proof that a file must change.
 
 ## Data
 
-- **Versions never change.** The database refuses updates to them. Equal files are stored once.
+- **Versions never change.** The database refuses updates to them. The same file twice in a row is one version. If a document goes back to an
+  earlier text, that is a new version, because it is what became valid then.
 - **The version of each method is recorded** beside its result, so an old result is never mistaken for a new one.
 - **Every row belongs to a tenant.** Links between rows include the tenant, so the database itself refuses a link across tenants.
 
@@ -80,6 +84,9 @@ Results are suggestions, not proof that a file must change.
 
 ## Quality
 
+The repository check also uses the finished screens in a real browser, from the first upload to a decision about a file. It fails if a step
+does not work, if a page is wider than the window, or if an automatic accessibility check finds a problem.
+
 Each method is measured against a simpler one on labeled examples, with separate sets for building it and for reporting it. The
 repository check measures the published results again and fails if they no longer match the code. Results of paid models are recorded with
 their date instead.
@@ -90,7 +97,8 @@ quality on real documents.
 ## Not built yet
 
 - Checking all suggested files at once. A person asks about one at a time, and the search often suggests something when nothing is affected.
-- Accepting, rejecting or correcting what a model said, with a record of who decided.
+- A record of who decided. Decisions are kept with their time, but without sign-in there is no person to name.
+- The kind of a link, such as "implements" or "tests".
 - PDF files, sign-in, background jobs, and hosted use.
 - Creating GitHub issues. When this comes, nothing will be written without approval.
 

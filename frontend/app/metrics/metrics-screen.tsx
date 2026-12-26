@@ -1,7 +1,7 @@
 "use client";
 
-import type { Measurement, Metrics } from "@/lib/api";
 import { count, formatDay, money, percent } from "@/lib/text";
+import type { Measurement, Metrics } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 
 import { Failure } from "../failure";
@@ -221,6 +221,12 @@ function UsageSection({ metrics }: { metrics: Metrics }) {
             ))}
           </tbody>
         </table>
+      )}
+      {metrics.agreement.decided > 0 && (
+        <p>
+          After the AI gave its opinion, you decided about {count(metrics.agreement.decided, "place")} and agreed with
+          it in {metrics.agreement.agreed.toLocaleString("en")}.
+        </p>
       )}
       <p className="quiet">
         Costs are worked out from tokens and list prices, not from an invoice. In the tests above,{" "}

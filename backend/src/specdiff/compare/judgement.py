@@ -11,7 +11,8 @@ from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from specdiff.compare.changes import Assessment, Quote, Verdict, find_quote
+from specdiff.compare.changes import Assessment, Verdict
+from specdiff.compare.quotes import Quote, find_quote
 from specdiff.ingest.requirements import Requirement
 from specdiff.models.provider import InvalidAnswerError, ModelRequest
 

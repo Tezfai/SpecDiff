@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { call, messageOf, sending } from "./api";
+import { ApiError, call, messageOf, sending } from "./api";
 
-type Result<T> = { key: string; path: string; data?: T; error?: string };
+type Result<T> = { key: string; path: string; data?: T; error?: string; isMissing?: boolean };
 
 export type Loaded<T> = {
   data: T | undefined;
   error: string | undefined;
+  isMissing: boolean; // The server answered that there is nothing at this path.
   reload: () => void;
 };
 
@@ -30,7 +31,10 @@ export function useApi<T>(path: string | null, options?: { keep?: boolean; body?
     call<T>(path, { ...request, signal: controller.signal }).then(
       (data) => setResult({ key, path, data }),
       (error: unknown) => {
-        if (!controller.signal.aborted) setResult({ key, path, error: messageOf(error) });
+        if (controller.signal.aborted) return;
+        // An address that is not even complete is refused as an unusable value.
+        const isMissing = error instanceof ApiError && [404, 422].includes(error.status);
+        setResult({ key, path, error: messageOf(error), isMissing });
       },
     );
     return () => controller.abort();
@@ -40,5 +44,5 @@ export function useApi<T>(path: string | null, options?: { keep?: boolean; body?
   const isKept = options?.keep && result?.path === path && result?.data !== undefined;
   const current = result?.key === key || isKept ? result : null;
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
-  return { data: current?.data, error: current?.error, reload };
+  return { data: current?.data, error: current?.error, isMissing: current?.isMissing ?? false, reload };
 }

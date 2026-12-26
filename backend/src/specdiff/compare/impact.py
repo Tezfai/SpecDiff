@@ -5,6 +5,7 @@ parts of lines. If one of them is not in that line, the whole answer is invalid.
 can therefore never put words of its own choice on the screen as if SpecDiff had written them.
 """
 
+import hashlib
 import json
 import re
 from collections.abc import Sequence
@@ -112,6 +113,12 @@ class Change:
     def text(self) -> str:
         """All of it once, for search by meaning."""
         return "\n".join(dict.fromkeys(x for x in (*self.subjects, *self.old, *self.new) if x))
+
+    @property
+    def sha256(self) -> str:
+        """Names the exact words of this change, so that a decision about it is found again."""
+        data = json.dumps([self.old, self.new, self.subjects], ensure_ascii=True)
+        return hashlib.sha256(data.encode()).hexdigest()
 
 
 @dataclass(frozen=True, slots=True)

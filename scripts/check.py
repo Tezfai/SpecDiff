@@ -17,7 +17,7 @@ SAMPLE_REPOSITORY = ROOT / "examples" / "ledgerlite" / "repo"
 
 # They start Git many times.
 SLOW_TESTS = tuple(
-    f"tests/test_{name}.py" for name in ("repository", "snapshots", "links", "meaning")
+    f"tests/test_{name}.py" for name in ("repository", "snapshots", "links", "meaning", "reviews")
 )
 BACKEND_CHECKS = {
     "lint": ["-m", "ruff", "check", "--no-cache", ".", "../scripts", "../evals"],
@@ -46,6 +46,8 @@ CHECKS = {name: (BACKEND, [sys.executable, *args]) for name, args in BACKEND_CHE
     # Lint, types and a production build.
     "frontend": (ROOT / "frontend", [shutil.which("npm") or "npm", "run", "check"]),
 }
+# Runs last and alone: it uses the build of "frontend", and a busy computer would slow it down.
+SCREENS = (ROOT, [sys.executable, "scripts/check_screens.py"])
 
 
 def run(check: tuple[Path, list[str]]) -> tuple[bool, str]:
@@ -78,6 +80,8 @@ def main() -> int:
         sys.stdout.reconfigure(errors="replace")
     with ThreadPoolExecutor() as pool:
         results = dict(zip(CHECKS, pool.map(run, CHECKS.values()), strict=True))
+    built = results["frontend"][0]
+    results["screens"] = run(SCREENS) if built else (False, "There is no build to look at.")
 
     for name, (passed, output) in results.items():
         print(f"[{'PASS' if passed else 'FAIL'}] {name}\n{output}\n")

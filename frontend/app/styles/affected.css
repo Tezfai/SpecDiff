@@ -1,0 +1,136 @@
+.affected {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.affected > p {
+  max-width: 48rem;
+  overflow-wrap: anywhere;
+}
+
+.affected ol {
+  display: grid;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.affected .source {
+  display: grid;
+  gap: 0.375rem;
+  justify-items: start;
+}
+
+.affected .source h3 {
+  font: 600 0.8125rem/1.5 var(--code);
+  overflow-wrap: anywhere;
+}
+
+.affected .source pre {
+  width: 100%;
+  padding: 0.5rem 0;
+}
+
+.affected .ai-answer {
+  display: grid;
+  gap: 0.375rem;
+  max-width: 100%;
+}
+
+.evidence {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evidence li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.75rem;
+}
+
+.evidence code {
+  min-width: 0;
+  font: 0.8125rem/1.6 var(--code);
+  overflow-wrap: anywhere;
+}
+
+.decisions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.affected .source .decisions {
+  align-items: center;
+}
+
+button.small[aria-pressed="true"] {
+  border-color: var(--action);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--action);
+  font-weight: 620;
+}
+
+.affected .saved {
+  font-weight: 600;
+}
+
+.linked {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+.linked h3 {
+  font: 600 0.8125rem/1.5 var(--ui);
+}
+
+.linked ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linked li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem 1rem;
+}
+
+.linked li p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.linked .path {
+  font: 500 0.8125rem/1.5 var(--code);
+}
+
+.affected details .linked {
+  margin-top: 0.5rem;
+}
+
+.code-choice label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+}
+
+.command {
+  font-family: var(--code);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}

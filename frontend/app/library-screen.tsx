@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 
-import type { SourceSummary, Step } from "@/lib/api";
 import { describe, totals } from "@/lib/outcomes";
 import { formatDay, visible } from "@/lib/text";
+import type { SourceSummary, Step } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 
 import { ChangesBar } from "./changes-bar";
 import { Failure } from "./failure";
-import { Upload } from "./upload";
+import { Upload } from "./upload/upload";
 
 export function LibraryScreen() {
   const { data, error, reload } = useApi<SourceSummary[]>("/sources", { keep: true });

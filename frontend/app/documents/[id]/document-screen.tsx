@@ -2,30 +2,21 @@
 
 import Link from "next/link";
 
-import { fileAddress, type Source, type Step, type Version } from "@/lib/api";
-import { CHANGED_GROUPS, describe, GROUPS, totals } from "@/lib/outcomes";
+import { fileAddress } from "@/lib/api";
 import { count, formatDate, visible } from "@/lib/text";
+import type { Source, Step } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 
-import { ChangesBar } from "../../changes-bar";
-import { Failure } from "../../failure";
-import { Upload } from "../../upload";
+import { DocumentMissing, Failure } from "../../failure";
+import { Upload } from "../../upload/upload";
+import { DocumentName } from "./document-name";
+import { History } from "./history";
 
 export function DocumentScreen({ id }: { id: string }) {
   const path = `/sources/${encodeURIComponent(id)}`;
   const source = useApi<Source>(path, { keep: true });
   const history = useApi<Step[]>(`${path}/history`, { keep: true });
-  if (source.error) {
-    return (
-      <div className="page">
-        <h1>Document not available</h1>
-        <Failure message={source.error} retry={source.reload} />
-        <p>
-          <Link href="/">Back to all documents</Link>
-        </p>
-      </div>
-    );
-  }
+  if (source.error) return <DocumentMissing source={source} />;
   if (!source.data) {
     return (
       <div className="page">
@@ -49,7 +40,7 @@ export function DocumentScreen({ id }: { id: string }) {
         <nav aria-label="Breadcrumb" className="crumbs">
           <Link href="/">Documents</Link>
         </nav>
-        <h1>{visible(name)}</h1>
+        <DocumentName id={id} name={name} onRenamed={source.reload} />
         {current && (
           <p className="lead">
             Current version: {visible(current.filename ?? "unnamed file")}, stored{" "}
@@ -85,87 +76,5 @@ export function DocumentScreen({ id }: { id: string }) {
         )}
       </section>
     </div>
-  );
-}
-
-function History(props: { source: string; versions: Version[]; steps: Step[] | undefined }) {
-  const { source, versions, steps } = props;
-  const changes = new Map(steps?.map((step) => [step.new, { ...step, groups: totals(step.outcomes) }]));
-  const most = Math.max(
-    1,
-    ...[...changes.values()].map(({ groups }) =>
-      CHANGED_GROUPS.reduce((sum, group) => sum + groups[group], 0),
-    ),
-  );
-  const shown = CHANGED_GROUPS.filter((group) =>
-    [...changes.values()].some(({ groups }) => groups[group] > 0),
-  );
-  return (
-    <>
-      {shown.length > 0 && (
-        <ul className="legend" aria-label="Colors">
-          {shown.map((group) => (
-            <li key={group}>
-              <span className={`swatch ${group}`} aria-hidden="true" />
-              {GROUPS[group].label}
-            </li>
-          ))}
-        </ul>
-      )}
-      <table className="table history">
-        <thead>
-          <tr>
-            <th scope="col">Version</th>
-            <th scope="col">Passages changed since the version before</th>
-            <th scope="col" className="numeric">
-              Requirements
-            </th>
-            <th scope="col">File</th>
-          </tr>
-        </thead>
-        <tbody>
-          {versions.toReversed().map((version, index) => {
-            const number = versions.length - index;
-            const change = changes.get(version.id);
-            const before = versions[number - 2];
-            return (
-              <tr key={version.id}>
-                <th scope="row">
-                  Version {number}
-                  {index === 0 && ", current"}
-                  <span className="quiet">{formatDate(version.created_at)}</span>
-                </th>
-                <td data-label="Changes">
-                  {!before ? (
-                    <span className="quiet">First version</span>
-                  ) : (
-                    <Link
-                      href={`/compare?${new URLSearchParams({ source, old: before.id, new: version.id })}`}
-                      className="change-link"
-                      aria-label={`See changes in version ${number}${change ? `: ${describe(change.groups)}` : ""}`}
-                    >
-                      {change && <ChangesBar groups={change.groups} most={most} />}
-                      <span>{change ? describe(change.groups) : steps ? "See changes" : "Comparing…"}</span>
-                    </Link>
-                  )}
-                </td>
-                <td data-label="Requirements" className="numeric">
-                  {version.requirement_count.toLocaleString("en")}
-                </td>
-                <td data-label="File">
-                  <a
-                    href={fileAddress(version.id)}
-                    download
-                    aria-label={`Download version ${number}: ${visible(version.filename ?? "unnamed file")}`}
-                  >
-                    {visible(version.filename ?? "Unnamed file")}
-                  </a>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </>
   );
 }

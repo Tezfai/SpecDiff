@@ -1,6 +1,7 @@
 import hashlib
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from itertools import pairwise
 from pathlib import Path
 from threading import Barrier
 from typing import Any
@@ -13,6 +14,7 @@ from specdiff.ingest import requirements
 from specdiff.ingest.formats import (
     MAX_TEXT_BYTES,
     DocumentTooLargeError,
+    EmptyDocumentError,
     InvalidDocumentError,
 )
 from specdiff.ingest.requirements import parse_requirements
@@ -24,6 +26,7 @@ from specdiff.storage.documents import (
 )
 from specdiff.storage.ownership import NotFoundError
 from specdiff.storage.schema import requirement_version, source, source_version
+from specdiff.storage.sources import list_versions
 
 SPECS = Path(__file__).resolve().parents[2] / "examples" / "ledgerlite" / "specs"
 V1 = (SPECS / "security-v1.md").read_bytes()
@@ -110,7 +113,7 @@ def test_a_word_file_also_records_the_version_of_its_reader(workspace: Workspace
 
 
 def test_document_without_requirements_is_still_a_version(workspace: Workspace) -> None:
-    version = store(workspace, b"")
+    version = store(workspace, b"Hello.\n")
     with workspace.engine.connect() as connection:
         assert load_document(connection, workspace.tenant_id, version.id).requirements == ()
 
@@ -131,6 +134,55 @@ def test_simultaneous_uploads_create_one_version(workspace: Workspace) -> None:
         assert sum(result.created for result in results) == 1
         assert workspace.count(source_version) == attempt + 1
         assert workspace.count(requirement_version) == 10 * (attempt + 1)
+
+
+def test_a_document_can_go_back_to_an_earlier_text(workspace: Workspace) -> None:
+    first, second, third = (store(workspace, data) for data in (V1, V2, V1))
+    assert third.created and third.id not in (first.id, second.id)
+    assert not store(workspace, V1).created, "it is the newest version now"
+    with workspace.engine.connect() as connection:
+        versions = list_versions(connection, workspace.tenant_id, workspace.source_id)
+        document = load_document(connection, workspace.tenant_id, third.id)
+    assert [item.id for item in versions] == [first.id, second.id, third.id]
+    assert document == parse_requirements(V1, "markdown")
+    assert workspace.file_count() == 2
+
+
+def test_simultaneous_uploads_never_store_a_version_that_equals_the_one_before(
+    workspace: Workspace,
+) -> None:
+    workers = 8
+    barrier = Barrier(workers)
+
+    def upload(number: int) -> StoredVersion:
+        barrier.wait(timeout=10)
+        return store(workspace, (V1, V2)[number % 2])
+
+    with ThreadPoolExecutor(workers) as pool:
+        results = list(pool.map(upload, range(workers)))
+    with workspace.engine.connect() as connection:
+        versions = list_versions(connection, workspace.tenant_id, workspace.source_id)
+    contents = {result.id: result.content_sha256 for result in results}
+    order = [contents[item.id] for item in versions]
+    assert sum(result.created for result in results) == len(order) >= 2
+    assert all(before != after for before, after in pairwise(order))
+    times = [item.created_at for item in versions]
+    assert times == sorted(set(times))
+
+
+def test_the_last_upload_is_the_newest_even_if_the_clock_was_set_back(workspace: Workspace) -> None:
+    first = store(workspace, V1)
+    with workspace.engine.begin() as connection:
+        connection.execute(sa.text("SET LOCAL session_replication_role = replica"))
+        connection.execute(
+            sa.update(source_version)
+            .where(source_version.c.id == first.id)
+            .values(created_at=sa.func.now() + sa.text("interval '1 day'"))
+        )
+    second = store(workspace, V2)
+    with workspace.engine.connect() as connection:
+        versions = list_versions(connection, workspace.tenant_id, workspace.source_id)
+    assert [item.id for item in versions] == [first.id, second.id]
 
 
 def test_failure_after_the_file_is_written_leaves_no_partial_version(
@@ -160,6 +212,8 @@ def test_failure_after_the_file_is_written_leaves_no_partial_version(
     [
         (b"It shall \xff", InvalidDocumentError),
         (b"x" * (MAX_TEXT_BYTES + 1), DocumentTooLargeError),
+        (b"", EmptyDocumentError),
+        (b"\xef\xbb\xbf \r\n---\n", EmptyDocumentError),
     ],
 )
 def test_rejected_documents_leave_nothing_behind(

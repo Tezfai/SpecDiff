@@ -3,23 +3,24 @@
 import re
 from bisect import bisect_left, bisect_right
 from dataclasses import asdict, dataclass
+from datetime import datetime, timedelta
 from uuid import UUID
 
 import sqlalchemy as sa
-from sqlalchemy.dialects import postgresql
 
 from specdiff.ingest.formats import SourceFormat, check_size
 from specdiff.ingest.requirements import (
     Issue,
     ParsedDocument,
     Requirement,
+    check_not_empty,
     parse_requirements,
     parser_version,
     read_source,
 )
 from specdiff.storage.files import CorruptFileError, FileStore
 from specdiff.storage.ownership import NotFoundError, require_source
-from specdiff.storage.schema import requirement_version, source_version
+from specdiff.storage.schema import requirement_version, source, source_version
 
 CONTEXT_LINES = 3
 
@@ -30,7 +31,7 @@ _LINE = re.compile(r"[^\r\n]*(?:\r\n|\r|\n|\Z)")
 class StoredVersion:
     id: UUID
     content_sha256: str
-    created: bool  # False when this exact document was already stored.
+    created: bool  # False when this exact document was the newest version already.
 
 
 def store_document(
@@ -45,41 +46,63 @@ def store_document(
 ) -> StoredVersion:
     """Store the original bytes and the requirements found in them.
 
-    Safe to repeat and to run at the same time: equal input always leads to the same version. The
-    file is written before the database rows, because an unused file is harmless and a version
-    without its file is not. A repeated upload keeps the first file name.
+    Safe to repeat and to run at the same time: a document that equals the newest version is not
+    stored again and keeps its file name. If it equals an earlier version, the document went back to
+    that text, so it becomes the newest version. The file is written before the database rows,
+    because an unused file is harmless and a version without its file is not.
     """
     check_size(len(data), source_format)
     document = parse_requirements(data, source_format)
+    check_not_empty(document, data, source_format)
 
     with engine.connect() as connection:
         require_source(connection, tenant_id, source_id, "document")
 
     sha256 = files.write(tenant_id, data)
-    identity = {
-        "tenant_id": tenant_id,
-        "source_id": source_id,
-        "content_sha256": sha256,
-        "source_format": source_format,
-        "parser_version": parser_version(source_format),
-    }
+    identity = (sha256, source_format, parser_version(source_format))
+    version = source_version.c
     with engine.begin() as connection:
-        # If an equal upload is in progress, this waits for it to finish and then inserts nothing.
-        version_id = connection.scalar(
-            postgresql.insert(source_version)
+        # Uploads to one document wait for each other here, so that the newest version stays known.
+        connection.execute(
+            sa.select(source.c.id)
+            .where(source.c.tenant_id == tenant_id, source.c.id == source_id)
+            .with_for_update(key_share=True)
+        )
+        newest = connection.execute(
+            sa.select(
+                version.id,
+                version.created_at,
+                version.content_sha256,
+                version.source_format,
+                version.parser_version,
+            )
+            .where(version.tenant_id == tenant_id, version.source_id == source_id)
+            .order_by(version.created_at.desc(), version.id.desc())
+            .limit(1)
+        ).first()
+        if newest is not None and tuple(newest[2:]) == identity:
+            return StoredVersion(newest.id, sha256, created=False)
+
+        # The order of versions is that of their times, so the time must be later than the last one,
+        # even if this waited or the clock was set back.
+        stored_at: sa.ColumnElement[datetime] = sa.func.clock_timestamp()
+        if newest is not None:
+            stored_at = sa.func.greatest(stored_at, newest.created_at + timedelta(microseconds=1))
+        version_id = connection.execute(
+            sa.insert(source_version)
             .values(
-                **identity,
+                tenant_id=tenant_id,
+                source_id=source_id,
+                content_sha256=sha256,
+                source_format=source_format,
+                parser_version=parser_version(source_format),
                 size_bytes=len(data),
                 issues=[asdict(issue) for issue in document.issues],
                 filename=filename,
+                created_at=stored_at,
             )
-            .on_conflict_do_nothing(constraint="uq_source_version_content")
-            .returning(source_version.c.id)
-        )
-        if version_id is None:
-            existing = sa.select(source_version.c.id).filter_by(**identity)
-            return StoredVersion(connection.execute(existing).scalar_one(), sha256, created=False)
-
+            .returning(version.id)
+        ).scalar_one()
         if document.requirements:
             rows = [
                 {

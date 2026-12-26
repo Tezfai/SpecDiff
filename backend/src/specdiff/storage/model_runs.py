@@ -185,6 +185,16 @@ def find_answers(
     return {input_sha256: output for input_sha256, output in rows}
 
 
+def find_answered_run(connection: sa.Connection, tenant_id: UUID, input_sha256: str) -> UUID | None:
+    """The call whose output `find_answers` returns."""
+    run = model_run.c
+    return connection.scalars(
+        sa.select(run.id)
+        .where(run.tenant_id == tenant_id, run.input_sha256 == input_sha256, run.status == "valid")
+        .order_by(run.created_at.desc())
+    ).first()
+
+
 def calls_used(connection: sa.Connection, tenant_id: UUID, old: UUID, new: UUID, task: str) -> int:
     run = model_run.c
     return (

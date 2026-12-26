@@ -3,7 +3,8 @@ import time
 
 import pytest
 
-from specdiff.compare.changes import Assessment, Difference, Quote, assess_change
+from specdiff.compare.changes import Assessment, Difference, assess_change
+from specdiff.compare.quotes import Quote
 from specdiff.ingest.requirements import Requirement, parse_requirements
 
 Shown = tuple[str, str | None, str | None, str | None]

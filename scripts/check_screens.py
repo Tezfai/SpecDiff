@@ -1,0 +1,115 @@
+"""Use the built screens in a real browser, with a server and a database of their own.
+
+Needs PostgreSQL, `npm run check --prefix frontend` first, and Chrome or Edge. Models are simulated,
+so nothing is sent anywhere. The steps are in `frontend/tests/screens.test.ts`.
+
+Usage: uv run --project backend python scripts/check_screens.py
+"""
+
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from dev import BACKEND, FRONTEND, ROOT, stop
+
+sys.path.append(str(BACKEND / "tests"))
+from conftest import migrate, temporary_database
+
+LEDGERLITE = ROOT / "examples" / "ledgerlite"
+WAIT_SECONDS = 60
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port: int = probe.getsockname()[1]
+        return port
+
+
+def wait_for(url: str, server: subprocess.Popen[bytes]) -> None:
+    end = time.monotonic() + WAIT_SECONDS
+    while time.monotonic() < end:
+        if server.poll() is not None:
+            break
+        try:
+            urllib.request.urlopen(url, timeout=5).close()  # noqa: S310 - always http://127.0.0.1
+        except (urllib.error.URLError, OSError):
+            time.sleep(0.2)
+        else:
+            return
+    raise RuntimeError(f"{url} did not answer")
+
+
+def commit_example(folder: Path) -> Path:
+    """The example code as a Git repository, because SpecDiff only reads what is committed."""
+    repository = folder / "ledgerlite"
+    shutil.copytree(LEDGERLITE / "repo", repository)
+    identity = ["-c", "user.name=Example", "-c", "user.email=example@example.com"]
+    identity += ["-c", "commit.gpgsign=false"]
+    for arguments in (["init", "-q"], ["add", "."], [*identity, "commit", "-q", "-m", "Example"]):
+        subprocess.run(["git", *arguments], cwd=repository, check=True)  # noqa: S603, S607
+    return repository
+
+
+def main() -> int:
+    node = shutil.which("node")
+    next_command = FRONTEND / "node_modules" / "next" / "dist" / "bin" / "next"
+    if node is None or not (FRONTEND / ".next" / "BUILD_ID").is_file():
+        print("Install Node.js and run `npm run check --prefix frontend` first.")
+        return 1
+    api_port, screen_port = free_port(), free_port()
+    screens = f"http://127.0.0.1:{screen_port}"
+    servers: list[subprocess.Popen[bytes]] = []
+    # On Windows a server that was just stopped can hold a file for another moment.
+    with temporary_database() as engine, TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        with engine.begin() as connection:
+            migrate(connection)
+        environment = {
+            # The settings of the person who runs this must not reach a paid service.
+            **{name: x for name, x in os.environ.items() if not name.startswith("SPECDIFF_")},
+            "SPECDIFF_ENVIRONMENT": "local",
+            "SPECDIFF_LOG_LEVEL": "WARNING",
+            "SPECDIFF_DATABASE_URL": engine.url.render_as_string(hide_password=False),
+            "SPECDIFF_STORAGE_DIR": str(Path(folder) / "storage"),
+            "SPECDIFF_CLASSIFIER": "simulated",
+            "SPECDIFF_CHECKER": "simulated",
+            "NEXT_TELEMETRY_DISABLED": "1",
+            "SCREENS_URL": screens,
+            # The built screens know only the usual address of the API, where the SpecDiff of the
+            # person who runs this may be. So the test sends every call to this address instead.
+            "API_URL": f"http://127.0.0.1:{api_port}",
+            "SPECS": str(LEDGERLITE / "specs"),
+        }
+        add = [str(ROOT / "scripts" / "add_repository.py"), str(commit_example(Path(folder)))]
+        api = ["-m", "uvicorn", "--factory", "specdiff.main:create_app", "--log-level", "warning"]
+        screen = [str(next_command), "start", "--hostname", "127.0.0.1", "--port", str(screen_port)]
+        try:
+            subprocess.run([sys.executable, *add], env=environment, check=True)  # noqa: S603
+            for command, directory, url in (
+                (
+                    [sys.executable, *api, "--port", str(api_port)],
+                    BACKEND,
+                    f"http://127.0.0.1:{api_port}/healthz",
+                ),
+                ([node, *screen], FRONTEND, screens),
+            ):
+                server = subprocess.Popen(command, cwd=directory, env=environment)  # noqa: S603
+                servers.append(server)
+                wait_for(url, server)
+            tests = [node, "--test", "--test-reporter=spec", "tests/screens.test.ts"]
+            return subprocess.run(tests, cwd=FRONTEND, env=environment, check=False).returncode  # noqa: S603
+        finally:
+            for server in servers:
+                stop(server)
+                server.wait(timeout=20)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

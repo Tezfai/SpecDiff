@@ -1,0 +1,97 @@
+/* Controls */
+
+label {
+  font-weight: 600;
+}
+
+input,
+select,
+button,
+.button {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.375rem;
+  padding: 0.4375rem 0.75rem;
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+}
+
+input[type="radio"] {
+  flex: none;
+  width: 1rem;
+  min-height: 1rem;
+  height: 1rem;
+  margin: 0.21875rem 0 0;
+}
+
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4375rem;
+  cursor: pointer;
+  font-weight: 550;
+  text-decoration: none;
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out;
+}
+
+button:hover,
+.button:hover {
+  border-color: var(--ink);
+  background: var(--raised);
+}
+
+button.primary {
+  border-color: var(--action);
+  background: var(--action);
+  color: var(--on-action);
+}
+
+button.primary:hover {
+  border-color: var(--action-hover);
+  background: var(--action-hover);
+}
+
+button[aria-disabled="true"] {
+  cursor: progress;
+  opacity: 0.65;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: var(--selected);
+  overflow-wrap: anywhere;
+}
+
+.notice.error {
+  background: var(--error);
+  color: var(--error-ink);
+}
+
+.notice.warning {
+  display: block;
+  background: var(--warning);
+}
+
+.notice summary {
+  cursor: pointer;
+}
+
+.notice ul {
+  max-height: 16rem;
+  margin-top: 0.5rem;
+  overflow: auto;
+}

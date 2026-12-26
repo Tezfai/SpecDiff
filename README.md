@@ -43,7 +43,7 @@ SpecDiff does not edit code or certify compliance.
 
 ## Setup
 
-Requires Python 3.13, Node.js 22, Git, [uv](https://docs.astral.sh/uv/) and Docker (for PostgreSQL). Commands are for
+Requires Python 3.13, Node.js 22.18 or newer, Git, [uv](https://docs.astral.sh/uv/) and Docker (for PostgreSQL). Commands are for
 PowerShell, from the repository root.
 
 ```powershell
@@ -74,6 +74,8 @@ python -m uv run --project backend python scripts/dev.py
 
 To try it, upload `examples/ledgerlite/specs/security-v1.md`, save it, and then upload `security-v2.md`.
 For Word, do the same with `retention-v1.docx` and `retention-v2.docx` in `backend/tests/word`.
+To go back to an earlier version, upload that file again.
+
 To find affected code, add a Git repository from your computer, and again after new commits. Only committed text files are read, and
 nothing in it is changed. Then press "Find affected code" beside a change:
 
@@ -81,7 +83,10 @@ nothing in it is changed. Then press "Find affected code" beside a change:
 python -m uv run --project backend python scripts/add_repository.py C:/path/to/repository
 ```
 
-Press "Related" or "Not related" beside a result to keep your decision.
+Beside each result, two decisions are yours, and both are kept:
+
+- **This change:** "Needs work" or "Not affected". It holds for this change only. "Undo" takes it back.
+- **This file:** "Related" or "Not related" to the requirement. SpecDiff asks you to check it again when either changes.
 
 **"Ask AI" beside a result** asks a model whether that part of the file really needs work, and shows the lines it points to. It is off by
 default. Put `SPECDIFF_CHECKER=simulated` in `.env` to try the button with made-up answers. `openai` costs money and sends the change and up to
@@ -102,7 +107,8 @@ keys are left out, but check the list yourself.
 
 API documentation is at http://127.0.0.1:8000/docs. After changing backend code, stop the script and start it again.
 
-Run every check. PostgreSQL must be running; the tests create and remove their own databases:
+Run every check. PostgreSQL must be running, and Chrome or Edge installed to test the screens. The tests create and remove their own
+databases:
 
 ```powershell
 docker compose up -d --wait

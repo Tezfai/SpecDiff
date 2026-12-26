@@ -9,11 +9,14 @@ import sqlalchemy as sa
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from specdiff.api import EXCEPTION_HANDLERS, create_router
+from specdiff.api import router
+from specdiff.api.access import Services
+from specdiff.api.errors import EXCEPTION_HANDLERS
 from specdiff.checking import Checker
 from specdiff.compare import impact, judgement
 from specdiff.config import Settings
 from specdiff.judging import Judge
+from specdiff.library import Library
 from specdiff.meaning import Meaning
 from specdiff.models.embedding import LocalEmbedder, OpenAIEmbedder, SimulatedEmbedder
 from specdiff.models.openai import OpenAIProvider
@@ -63,24 +66,36 @@ def create_meaning(settings: Settings) -> Meaning | None:
     return None
 
 
+def create_services(settings: Settings) -> Services | None:
+    """None without a database. Every route then says what is missing."""
+    if not settings.database_url or not settings.storage_dir:
+        return None
+    engine = sa.create_engine(
+        settings.database_url.get_secret_value(),
+        pool_pre_ping=True,
+        connect_args={"connect_timeout": 5},
+    )
+    files = FileStore(settings.storage_dir)
+    return Services(
+        engine=engine,
+        files=files,
+        library=Library(engine, files),
+        judge=create_judge(settings),
+        meaning=create_meaning(settings),
+        checker=create_checker(settings),
+    )
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     logging.basicConfig(level=settings.log_level)
-
-    engine, files = None, None
-    if settings.database_url and settings.storage_dir:
-        engine = sa.create_engine(
-            settings.database_url.get_secret_value(),
-            pool_pre_ping=True,
-            connect_args={"connect_timeout": 5},
-        )
-        files = FileStore(settings.storage_dir)
+    services = create_services(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
-        if engine is not None:
-            engine.dispose()
+        if services is not None:
+            services.engine.dispose()
 
     is_production = settings.environment == "production"
     app = FastAPI(
@@ -90,14 +105,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url=None if is_production else "/openapi.json",
         lifespan=lifespan,
     )
+    app.state.services = services
     # The API has no sign-in yet, so it is never served anywhere else.
     if settings.environment == "local":
-        judge, meaning, checker = (
-            create_judge(settings),
-            create_meaning(settings),
-            create_checker(settings),
-        )
-        app.include_router(create_router(engine, files, judge, meaning, checker))
+        app.include_router(router)
         for error, handler in EXCEPTION_HANDLERS.items():
             app.add_exception_handler(error, handler)
 

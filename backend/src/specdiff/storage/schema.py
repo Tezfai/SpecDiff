@@ -112,17 +112,11 @@ source_version = sa.Table(
     sa.Column("filename", sa.Text),  # Shown to people. Not part of the identity.
     sa.ForeignKeyConstraint(["tenant_id", "source_id"], ["source.tenant_id", "source.id"]),
     sa.UniqueConstraint("tenant_id", "id"),
-    sa.UniqueConstraint(
-        "tenant_id",
-        "source_id",
-        "content_sha256",
-        "source_format",
-        "parser_version",
-        name="uq_source_version_content",
-    ),
     sa.CheckConstraint("content_sha256 ~ '^[0-9a-f]{64}$'", name="content_sha256"),
     sa.CheckConstraint("size_bytes >= 0", name="size_bytes"),
     sa.CheckConstraint("source_format IN ('markdown', 'text', 'word')", name="source_format"),
+    # Finds the versions of a document in their order.
+    sa.Index("ix_source_version_source", "tenant_id", "source_id", "created_at"),
 )
 
 requirement_version = sa.Table(
@@ -362,4 +356,46 @@ model_run = sa.Table(
     ),
     sa.Index("ix_model_run_input", "tenant_id", "input_sha256"),
     sa.Index("ix_model_run_created_at", "tenant_id", "created_at"),
+)
+
+# What a person decided about one change and one piece of a file. Rows are only added: the newest
+# one counts. The hash covers the words of the change, so equal changes share a decision. The
+# versions say where it was made.
+review_decision = sa.Table(
+    "review_decision",
+    metadata,
+    _id(),
+    _tenant_id(),
+    sa.Column("old_version_id", sa.Uuid, nullable=False),
+    sa.Column("new_version_id", sa.Uuid, nullable=False),
+    sa.Column("change_sha256", sa.Text, nullable=False),
+    sa.Column("chunk_id", sa.Uuid, nullable=False),
+    sa.Column("model_run_id", sa.Uuid),  # The answer that was there. None without one.
+    sa.Column("verdict", sa.Text, nullable=False),
+    sa.Column("position", sa.BigInteger, sa.Identity(always=True), nullable=False),  # Their order.
+    _created_at(),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "old_version_id"],
+        ["source_version.tenant_id", "source_version.id"],
+        name="fk_review_decision_old_version",
+    ),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "new_version_id"],
+        ["source_version.tenant_id", "source_version.id"],
+        name="fk_review_decision_new_version",
+    ),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "chunk_id"],
+        ["artifact_chunk.tenant_id", "artifact_chunk.id"],
+        name="fk_review_decision_chunk",
+    ),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "model_run_id"],
+        ["model_run.tenant_id", "model_run.id"],
+        name="fk_review_decision_model_run",
+    ),
+    sa.UniqueConstraint("tenant_id", "id"),
+    sa.Index("ix_review_decision_change", "tenant_id", "change_sha256"),
+    sa.CheckConstraint("verdict IN ('needs_work', 'not_affected', 'withdrawn')", name="verdict"),
+    sa.CheckConstraint("change_sha256 ~ '^[0-9a-f]{64}$'", name="change_sha256"),
 )

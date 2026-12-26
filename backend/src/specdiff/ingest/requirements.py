@@ -15,7 +15,12 @@ from typing import Literal
 from markdown_it import MarkdownIt
 from markdown_it.tree import SyntaxTreeNode
 
-from specdiff.ingest.formats import InvalidDocumentError, IssueKind, SourceFormat
+from specdiff.ingest.formats import (
+    EmptyDocumentError,
+    InvalidDocumentError,
+    IssueKind,
+    SourceFormat,
+)
 from specdiff.ingest.word import WORD_VERSION, WordText, read_word
 
 # Store with every parsed document. Change it whenever the same bytes could give a different result.
@@ -99,6 +104,12 @@ def find_other_text(
     Every line with a letter or digit is in a requirement, in the heading that names one, or here.
     """
     return _parser(data, source_format).other_text(requirements)
+
+
+def check_not_empty(document: ParsedDocument, data: bytes, source_format: SourceFormat) -> None:
+    """Refuse a file without a word. As a new version it would look as if all text was removed."""
+    if not document.requirements and not _WORD.search(read_source(data, source_format)):
+        raise EmptyDocumentError("There is no text in this file.")
 
 
 def read_source(data: bytes, source_format: SourceFormat) -> str:

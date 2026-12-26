@@ -1,0 +1,361 @@
+/* Comparison */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem 1rem;
+}
+
+.toolbar > label {
+  display: grid;
+  flex: 0 1 22rem;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: 0.8125rem;
+}
+
+.toolbar select {
+  font-size: 0.9375rem;
+}
+
+.toolbar .button {
+  margin-left: auto;
+}
+
+.summary {
+  display: grid;
+  gap: 0.875rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--panel);
+  background: var(--surface);
+}
+
+.summary h2 {
+  font-size: 1.375rem;
+}
+
+.summary h2::first-letter {
+  text-transform: uppercase;
+}
+
+.summary .changes-bar {
+  height: 0.75rem;
+}
+
+.limits {
+  max-width: 120ch;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.filters button {
+  min-height: 2rem;
+  padding: 0.25rem 0.625rem;
+  border-color: var(--line);
+  font-size: 0.875rem;
+  font-weight: 450;
+}
+
+.filters button:hover {
+  border-color: var(--control);
+}
+
+.filters button[aria-pressed="true"] {
+  border-color: var(--action);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--action);
+}
+
+.number {
+  color: var(--quiet);
+}
+
+.columns,
+.row {
+  display: grid;
+  grid-template-columns: 11.5rem minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.columns {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin-bottom: -1.25rem;
+  background: var(--ground);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.columns > span {
+  padding: 0.625rem 1.25rem;
+}
+
+.columns .swatch {
+  margin-right: 0.125rem;
+}
+
+.rows {
+  border: 1px solid var(--line);
+  border-radius: var(--panel);
+  background: var(--surface);
+  overflow: clip;
+}
+
+.rows > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.section {
+  padding: 0.625rem 1.25rem;
+  background: var(--raised);
+}
+
+.section h2 {
+  font-size: 0.875rem;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+.gap button {
+  width: 100%;
+  min-height: 2rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--quiet);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.gap button:hover {
+  background: var(--raised);
+  color: var(--ink);
+}
+
+.gap button:focus-visible {
+  outline-offset: -2px;
+}
+
+.row > * {
+  min-width: 0;
+  padding: 1rem 1.25rem;
+}
+
+.relation {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.5rem;
+}
+
+.relation button,
+button.small {
+  min-height: 1.625rem;
+  padding: 0.0625rem 0.5rem;
+  border-color: var(--line);
+  font-size: 0.8125rem;
+  font-weight: 450;
+}
+
+.relation button:hover,
+button.small:hover {
+  border-color: var(--control);
+}
+
+.kind {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 620;
+}
+
+.passage + .passage {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.side {
+  border-left: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.side h3 {
+  font-size: 0.8125rem;
+}
+
+.side h3 span {
+  font-weight: 400;
+}
+
+.side .text,
+.changes del,
+.changes ins,
+.changes .same-words {
+  font-family: var(--document);
+  font-variant-numeric: lining-nums; /* The usual figures here are small, and numbers matter most. */
+}
+
+.side .text {
+  max-width: 70ch;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.title .text {
+  font-weight: 600;
+}
+
+.side .quiet {
+  margin-top: 0.375rem;
+}
+
+.row.removed .side:not(.missing) {
+  background: color-mix(in oklch, var(--old) 45%, var(--surface));
+}
+
+.row.added .side:not(.missing) {
+  background: color-mix(in oklch, var(--new) 45%, var(--surface));
+}
+
+.missing {
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+
+.which {
+  display: none;
+}
+
+del,
+ins {
+  padding: 0.0625rem 0.1875rem;
+  border-radius: 3px;
+  box-decoration-break: clone;
+}
+
+del {
+  background: var(--old);
+  color: var(--old-ink);
+  text-decoration-thickness: 1px;
+}
+
+ins {
+  background: var(--new);
+  color: var(--new-ink);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.row .detail {
+  grid-column: 2 / -1;
+  padding-top: 0;
+}
+
+/* The text of these rows has a color, so it needs a distance to the first button. */
+.row.added .side + .detail,
+.row.removed .side + .detail {
+  padding-top: 0.875rem;
+}
+
+.row .detail + .detail {
+  margin-top: -0.25rem;
+}
+
+.changes {
+  display: grid;
+  gap: 0.3125rem;
+  overflow-wrap: anywhere;
+}
+
+.changes li {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: 0.125rem 0.75rem;
+}
+
+.change {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+/* An answer is a mix of texts, lists and messages, so space them the same way. */
+.detail > .notice,
+.ai-answer .changes,
+.changes + .quiet {
+  margin-top: 0.5rem;
+}
+
+.sources {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(28rem, 100%), 1fr));
+  gap: 1rem 1.5rem;
+  border-top: 1px solid var(--line);
+  background: var(--ground);
+}
+
+.sources[hidden] {
+  display: none;
+}
+
+.sources > div {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+@media (max-width: 52rem) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .columns {
+    display: none;
+  }
+
+  .toolbar > label,
+  .toolbar .button {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+
+  .row > * {
+    padding: 0.75rem 1rem;
+  }
+
+  .relation {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 0;
+  }
+
+  .side {
+    border-left: 0;
+  }
+
+  .which {
+    display: block;
+    color: var(--quiet);
+    font-size: 0.8125rem;
+  }
+
+  .row .detail {
+    grid-column: auto;
+  }
+
+  .changes li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

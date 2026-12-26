@@ -2,17 +2,12 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  type ComparedVersion,
-  type Comparison,
-  type Issue,
-  type Source,
-  type Version,
-} from "@/lib/api";
+
 import { count, formatDate, placeName, visible } from "@/lib/text";
+import type { ComparedVersion, Comparison, Issue, Source, Version } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 
-import { Failure } from "../failure";
+import { DocumentMissing, Failure } from "../failure";
 import { Formats } from "./quoted";
 import { Rows } from "./rows";
 
@@ -68,17 +63,7 @@ export function CompareScreen() {
       </div>
     );
   }
-  if (source.error) {
-    return (
-      <div className="page">
-        <h1>Document not available</h1>
-        <Failure message={source.error} retry={source.reload} />
-        <p>
-          <Link href="/">Back to all documents</Link>
-        </p>
-      </div>
-    );
-  }
+  if (source.error) return <DocumentMissing source={source} />;
   if (!source.data) {
     return (
       <div className="page">

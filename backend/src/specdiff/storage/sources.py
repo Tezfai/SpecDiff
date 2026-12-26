@@ -8,7 +8,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from specdiff.ingest.formats import SourceFormat
-from specdiff.storage.ownership import NotFoundError, SourceKind
+from specdiff.storage.ownership import NotFoundError, SourceKind, require_source
 from specdiff.storage.schema import project, requirement_version, source, source_version, tenant
 
 # Used until sign-in exists. Fixed, so that every start of a local server finds the same data.
@@ -95,6 +95,20 @@ def create_source(
     if source_id is None:
         raise NameTakenError("this name is already in use")
     return source_id
+
+
+def rename_source(engine: sa.Engine, tenant_id: UUID, source_id: UUID, name: str) -> None:
+    """Change what a document is called. Its versions stay as they are."""
+    try:
+        with engine.begin() as connection:
+            require_source(connection, tenant_id, source_id, "document")
+            connection.execute(
+                sa.update(source)
+                .where(source.c.tenant_id == tenant_id, source.c.id == source_id)
+                .values(name=name)
+            )
+    except sa.exc.IntegrityError as error:
+        raise NameTakenError("this name is already in use") from error
 
 
 def list_sources(connection: sa.Connection, tenant_id: UUID) -> list[SourceSummary]:
@@ -224,3 +238,13 @@ def list_versions(
         .order_by(version.created_at, version.id)
     )
     return [VersionSummary(*row) for row in rows]
+
+
+def find_versions(
+    connection: sa.Connection, tenant_id: UUID, source_id: UUID, *wanted: UUID
+) -> dict[UUID, VersionSummary]:
+    """All versions of a document, oldest first, if the wanted ones are among them."""
+    versions = {item.id: item for item in list_versions(connection, tenant_id, source_id)}
+    if not versions.keys() >= set(wanted):
+        raise NotFoundError("version not found")
+    return versions

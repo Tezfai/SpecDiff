@@ -27,6 +27,10 @@ class InvalidDocumentError(ValueError):
     """The bytes are not UTF-8 text."""
 
 
+class EmptyDocumentError(InvalidDocumentError):
+    """There are no words in the file. The message is for people."""
+
+
 class InvalidWordFileError(InvalidDocumentError):
     """The bytes are not a Word file that can be read. The message is for people."""
 

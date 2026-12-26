@@ -1,5 +1,5 @@
-import type { Outcome, Outcomes, Row } from "./api";
 import { count } from "./text";
+import type { Outcome, Outcomes, Row } from "./types";
 
 /** Outcomes that ask the same of a reader. The order is that of the bars and the filters. */
 export const GROUPS = {
@@ -7,7 +7,7 @@ export const GROUPS = {
   check: { label: "To check", outcomes: ["uncertain", "unclear", "split", "merge"] },
   added: { label: "Added", outcomes: ["added"] },
   removed: { label: "Removed", outcomes: ["removed"] },
-  minor: { label: "Minor edits", outcomes: ["reworded", "details"] },
+  minor: { label: "Minor edits", outcomes: ["reworded", "version", "details"] },
   same: { label: "Unchanged", outcomes: ["same"] },
 } as const satisfies Record<string, { label: string; outcomes: readonly Outcome[] }>;
 

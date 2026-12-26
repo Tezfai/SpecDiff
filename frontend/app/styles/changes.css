@@ -1,0 +1,99 @@
+/* Colors that mean a kind of change or a method */
+
+.meaning {
+  --kind: var(--meaning);
+}
+
+.check {
+  --kind: var(--check);
+}
+
+.added {
+  --kind: var(--added);
+}
+
+.removed {
+  --kind: var(--removed);
+}
+
+.minor {
+  --kind: var(--minor);
+}
+
+.same {
+  --kind: var(--same);
+}
+
+.baseline {
+  --kind: var(--minor);
+}
+
+.rules {
+  --kind: var(--meaning);
+}
+
+.ai {
+  --kind: var(--added);
+}
+
+.fill,
+.swatch {
+  background: var(--kind);
+}
+
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 3px;
+}
+
+.swatch.target {
+  width: 2px;
+  height: 0.875rem;
+  border-radius: 0;
+  background: var(--ink);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  color: var(--quiet);
+  font-size: 0.8125rem;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.4375rem;
+}
+
+.changes-bar {
+  display: block;
+  height: 0.5rem;
+}
+
+.changes-bar > span {
+  display: flex;
+  gap: 2px;
+  height: 100%;
+}
+
+.changes-bar .fill {
+  flex-basis: 0;
+  min-width: 4px;
+}
+
+.changes-bar .fill:first-child {
+  border-radius: 3px 0 0 3px;
+}
+
+.changes-bar .fill:last-child {
+  border-radius: 0 3px 3px 0;
+}
+
+.changes-bar .fill:only-child {
+  border-radius: 3px;
+}

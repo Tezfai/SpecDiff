@@ -24,7 +24,7 @@ from specdiff.compare.impact import (
 )
 from specdiff.ingest.secrets import may_hold_secret
 from specdiff.models.provider import InvalidAnswerError, Provider, fingerprint
-from specdiff.storage.model_runs import CheckedPiece, Limits, find_answers
+from specdiff.storage.model_runs import CheckedPiece, Limits, find_answered_run, find_answers
 from specdiff.storage.snapshots import load_piece
 
 
@@ -69,6 +69,20 @@ class Checker:
             build_request(change, piece),
             lambda text: check_answer(text, piece),
         )
+
+    def find_run(
+        self,
+        connection: sa.Connection,
+        tenant_id: UUID,
+        change: Change,
+        piece_id: UUID,
+        piece: Piece,
+    ) -> UUID | None:
+        """The call that gave the answer that `recall` returns, if there is one."""
+        if not self.recall(connection, tenant_id, change, {piece_id: piece}):
+            return None
+        key = fingerprint(self.provider, build_request(change, piece))
+        return find_answered_run(connection, tenant_id, key)
 
     def recall(
         self,

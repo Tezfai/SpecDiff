@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from gitrepo import GitRepo
 from pydantic import SecretStr
 
-from specdiff.api import read_body
+from specdiff.api.documents import read_body
 from specdiff.config import Settings
 from specdiff.ingest.formats import MAX_TEXT_BYTES, DocumentTooLargeError
 from specdiff.ingest.requirements import read_source
@@ -81,7 +81,7 @@ def test_upload_two_versions_and_compare(client: TestClient) -> None:
     other = rows.pop(("Version 1", "Version 2"))
     assert [item["kind"] for item in other["old"] + other["new"]] == ["text", "text"]
     assert other["old"][0]["position"] is None
-    assert not other["can_ask"]
+    assert (other["outcome"], other["assessment"], other["can_ask"]) == ("version", None, False)
     heading = rows.pop(("", "4 Session management"))
     assert (heading["relation"], heading["new"][0]["kind"]) == ("added", "heading")
     assert {labels: row["relation"] for labels, row in rows.items()} == {
@@ -228,6 +228,50 @@ def test_equal_upload_returns_the_existing_version(client: TestClient) -> None:
     assert len(client.get(f"/api/sources/{source}").json()["versions"]) == 1
 
 
+def test_an_earlier_text_can_become_the_current_version_again(client: TestClient) -> None:
+    source = create(client)
+    ids = [upload(client, source, data, "v.md").json()["id"] for data in (V1, V2)]
+    headers = {"Content-Type": "application/octet-stream"}
+
+    def copies() -> list[bool]:
+        address = "/api/recognitions?filename=v.md"
+        found = client.post(address, content=V1, headers=headers).json()["copies"]
+        return [item["is_current"] for item in found if item["source_id"] == source]
+
+    assert copies() == [False]
+    back = upload(client, source, V1, "v.md")
+    assert back.status_code == 201
+    assert copies() == [True, False]
+    versions = client.get(f"/api/sources/{source}").json()["versions"]
+    assert [item["id"] for item in versions] == [*ids, back.json()["id"]]
+    rows = compare(client, source, ids[0], back.json()["id"])["rows"]
+    assert {row["outcome"] for row in rows} == {"same"}
+
+
+def test_a_document_can_be_renamed(client: TestClient, stranger: Workspace) -> None:
+    source, other = create(client), create(client)
+    taken = client.get(f"/api/sources/{other}").json()["name"]
+    version = upload(client, source, V1).json()["id"]
+    name = f"Access rules {uuid.uuid4()}"
+
+    def rename(value: str, target: str = source) -> int:
+        return client.patch(f"/api/sources/{target}", json={"name": value}).status_code
+
+    assert rename(f"  {name} ") == 204
+    assert rename(name) == 204, "its own name is not taken"
+    details = client.get(f"/api/sources/{source}").json()
+    assert (details["name"], [x["id"] for x in details["versions"]]) == (name, [version])
+    assert rename(taken) == 409
+    for unusable in ("", "  ", "x" * 201, "a\nb"):
+        assert rename(unusable) == 422
+    for unknown in (uuid.uuid4(), stranger.source_id, stranger.repository_id):
+        assert rename("Mine now", str(unknown)) == 404
+    page = {"Origin": "https://evil.example"}
+    answer = client.patch(f"/api/sources/{source}", json={"name": "x"}, headers=page)
+    assert answer.status_code == 403
+    assert client.get(f"/api/sources/{source}").json()["name"] == name
+
+
 def test_document_warnings_are_reported(client: TestClient) -> None:
     source = create(client)
     version = upload(client, source, b"### SEC-1\n\nIt shall a.\n\n### SEC-1\n\nIt shall b.\n")
@@ -246,6 +290,8 @@ def test_document_warnings_are_reported(client: TestClient) -> None:
         (b"It shall run.", "", 422),
         (b"It shall run.", "a\0b.md", 422),
         (b"It shall run.", "a" * 300 + ".md", 422),
+        (b"", "spec.md", 422),
+        (b" \n\n", "spec.txt", 422),
     ],
 )
 def test_unusable_uploads_are_refused(

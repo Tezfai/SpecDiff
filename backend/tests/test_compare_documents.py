@@ -247,3 +247,26 @@ def test_no_edited_line_goes_unseen(seed: int) -> None:
     for number, line in enumerate(new, 1):
         if line in edited:
             assert number in shown, line
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "outcome"),
+    [
+        ("Version 1", "Version 2", "version"),
+        ("Document version: 1.4", "Document version: 2.0.", "version"),
+        ("Rev. 3 (2025-01-31)", "Rev. 4 (2026-02-01)", "version"),
+        ("Last updated: 3 May 2025", "Last updated: 12 June 2026", "version"),
+        ("Last modified on May 3, 2025", "Last modified on June 12, 2026", "version"),
+        # These change what applies, or say more than which version this is.
+        ("Effective date: 3 May 2025", "Effective date: 12 June 2026", "material"),
+        ("Version 1 applies to 10 sites", "Version 2 applies to 10 sites", "material"),
+        ("Keep 2 copies", "Keep 3 copies", "material"),
+        ("Version 1 shall be used", "Version 2 shall be used", "material"),
+    ],
+)
+def test_a_new_version_number_is_not_a_changed_rule(old: str, new: str, outcome: str) -> None:
+    body = "\n\nStaff must report a breach.\n"
+    result = compare_documents(read(f"# Policy\n\n{old}{body}"), read(f"# Policy\n\n{new}{body}"))
+    (row,) = [row for row in result.rows if row.outcome != "same"]
+    assert row.outcome == outcome
+    assert row.old_parts is not None, "the words that differ are marked in any case"

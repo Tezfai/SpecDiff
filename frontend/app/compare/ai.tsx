@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { ApiError, askModel, type ChangeType, type Judgement, messageOf, type Model } from "@/lib/api";
+import { ApiError, askModel } from "@/lib/api";
 import { count } from "@/lib/text";
+import type { ChangeType, Judgement, Model } from "@/lib/types";
+import { useAction } from "@/lib/use-action";
 
 import { Quoted } from "./quoted";
 
@@ -56,8 +58,7 @@ export function AiAnswer(props: {
   onLimit: () => void;
 }) {
   const { model, answer, question } = props;
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, problem, run } = useAction();
   const [asked, setAsked] = useState(false);
   const result = useRef<HTMLDivElement>(null);
 
@@ -66,20 +67,16 @@ export function AiAnswer(props: {
     if (asked && answer) result.current?.focus();
   }, [asked, answer]);
 
-  async function ask() {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      props.onAnswer(question.old_position, await askModel(props.sourceId, question));
-      setAsked(true);
-    } catch (failure) {
-      if (failure instanceof ApiError && failure.status === 429) props.onLimit();
-      setError(messageOf(failure));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const ask = () =>
+    run(async () => {
+      try {
+        props.onAnswer(question.old_position, await askModel(props.sourceId, question));
+        setAsked(true);
+      } catch (failure) {
+        if (failure instanceof ApiError && failure.status === 429) props.onLimit();
+        throw failure;
+      }
+    });
 
   if (!answer) {
     return (
@@ -87,9 +84,9 @@ export function AiAnswer(props: {
         <button type="button" aria-disabled={busy} aria-label={`Ask AI about ${props.name}`} onClick={ask}>
           {busy ? "Asking AI…" : "Ask AI"}
         </button>
-        {error && (
+        {problem && (
           <p className="notice error" role="alert">
-            {error}
+            {problem}
           </p>
         )}
       </div>

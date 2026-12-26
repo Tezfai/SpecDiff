@@ -1,0 +1,122 @@
+/* Tables */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 0.75rem 1.25rem 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  text-align: left;
+  vertical-align: top;
+}
+
+.table thead th {
+  padding-block: 0.375rem;
+  color: var(--quiet);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.table tbody th {
+  font-weight: 600;
+}
+
+.table .numeric {
+  padding-right: 0;
+  padding-left: 1.25rem;
+  text-align: right;
+}
+
+.table .numeric + td:not(.numeric),
+.table .numeric + th:not(.numeric) {
+  padding-left: 2.5rem;
+}
+
+.table td .quiet,
+.table th .quiet {
+  display: block;
+  font-weight: 400;
+}
+
+.documents th:first-child {
+  width: 28%;
+}
+
+.documents th:nth-child(2) {
+  width: 22%;
+}
+
+.documents th:nth-child(3) {
+  width: 40%;
+}
+
+.history th:first-child {
+  width: 24%;
+}
+
+.history th:nth-child(2) {
+  width: 42%;
+}
+
+.change-link {
+  display: grid;
+  gap: 0.3125rem;
+  max-width: 28rem;
+}
+
+@media (max-width: 52rem) {
+  /* Each table row becomes a short list, and every value keeps its name. */
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table,
+  .table tbody,
+  .table tr,
+  .table th,
+  .table td {
+    display: block;
+    width: auto;
+  }
+
+  .table.table tbody th {
+    width: auto;
+  }
+
+  .table tr {
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .table tbody th,
+  .table tbody td,
+  .table tbody .numeric,
+  .table .numeric + td:not(.numeric) {
+    padding: 0.125rem 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .table td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--quiet);
+    font-size: 0.8125rem;
+  }
+
+  .table td .quiet {
+    display: inline;
+    margin-left: 0.375rem;
+  }
+
+  .change-link {
+    margin-top: 0.25rem;
+  }
+}

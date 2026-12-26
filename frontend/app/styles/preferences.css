@@ -1,0 +1,14 @@
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .fill,
+  .swatch,
+  .track,
+  .track .target {
+    forced-color-adjust: none;
+  }
+}
