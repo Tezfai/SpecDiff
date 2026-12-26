@@ -106,7 +106,7 @@ def test_an_answer_is_recorded_with_its_piece_and_reused(case: Case) -> None:
     assert (run.status, run.task, run.chunk_id) == ("valid", "impact_checker", piece_id)
     assert (run.old_version_id, run.new_version_id) == case.versions
     assert (run.old_position, run.new_position) == (None, None)
-    assert (run.prompt_version, run.schema_version) == ("impact-prompt-v1", "impact-schema-v1")
+    assert (run.prompt_version, run.schema_version) == ("impact-prompt-v2", "impact-schema-v1")
 
 
 def test_only_one_file_is_sent(case: Case) -> None:

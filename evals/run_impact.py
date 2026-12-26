@@ -8,8 +8,8 @@ Without a model, this measures the two simpler methods and says what asking woul
 With one it COSTS MONEY and sends those results to OpenAI. All of these texts are synthetic or
 public. Answers are kept in evals/runs/model-calls.jsonl, so equal questions are paid for once.
 
-Usage: uv run --project backend python evals/run_impact.py dev|heldout|heldout-2|ledgerlite
-       [--model gpt-6-luna --max-total-usd 1] [--details]
+Usage: uv run --project backend python evals/run_impact.py
+       dev|heldout|heldout-2|heldout-3|ledgerlite [--model gpt-6-luna --max-total-usd 1] [--details]
 
 The limit covers all runs ever recorded in that file, not only this one. Never use --details on a
 held-out set.

@@ -1,0 +1,320 @@
+=== README.md
+# Kennelbook
+
+Software for an animal shelter: intake, health, adoptions, donations and volunteers.
+=== shelter/intake/stray.py
+"""Animals that somebody found and brought in."""
+
+from datetime import date, timedelta
+
+STRAY_HOLD = timedelta(days=14)
+
+
+def may_be_adopted(animal, today: date) -> bool:
+    """A found animal waits here in case its owner is looking for it."""
+    if animal.origin != "stray":
+        return True
+    return today - animal.arrived >= STRAY_HOLD
+
+
+def register(animal, finder, store):
+    if not finder.phone:
+        raise ValueError("ask the finder for a telephone number")
+    animal.finder = finder
+    store.save(animal)
+=== shelter/intake/chip.py
+"""Microchips."""
+
+
+def read_chip(animal, scanner):
+    number = scanner.read()
+    if number and len(number) != 15:
+        raise ValueError("a chip number has 15 digits")
+    animal.chip = number
+
+
+def ask_registry(animal, registry):
+    if animal.chip is None:
+        return None
+    return registry.owner_of(animal.chip)
+=== shelter/intake/photos.py
+MAX_PHOTOS = 6
+MAX_BYTES = 5_000_000
+
+
+def add_photo(animal, photo):
+    if len(animal.photos) >= MAX_PHOTOS:
+        raise ValueError("too many photos")
+    if len(photo) > MAX_BYTES:
+        raise ValueError("photo is too large")
+    animal.photos.append(photo)
+=== shelter/health/quarantine.py
+"""New animals stay apart until a vet has seen them."""
+
+QUARANTINE_DAYS = 10
+
+
+def leave_quarantine(animal, today):
+    days = (today - animal.arrived).days
+    return days >= QUARANTINE_DAYS and animal.vet_check is not None
+=== shelter/health/weight.py
+WEIGH_EVERY_DAYS = 7
+
+
+def is_due(animal, today):
+    return (today - animal.last_weighed).days >= WEIGH_EVERY_DAYS
+
+
+def lost_too_much(animal):
+    before, now = animal.weights[-2:]
+    return now < before * 0.9
+=== shelter/health/medicine.py
+"""Medicine for animals. Every dose is written down with two names."""
+
+
+def give(dose, first, second, store):
+    if second is None or first == second:
+        raise PermissionError("a second person must confirm the dose")
+    store.add_dose(dose, given_by=first, confirmed_by=second)
+
+
+def low_stock(medicine):
+    return medicine.doses_left < 14
+=== shelter/adoption/apply.py
+from shelter.adoption.rules import MIN_AGE
+
+
+def apply(person, animal, store):
+    if person.age < MIN_AGE:
+        raise ValueError("too young to adopt")
+    if not person.references:
+        raise ValueError("name two people who know you")
+    return store.new_application(person, animal, state="waiting")
+=== shelter/adoption/rules.py
+MIN_AGE = 21
+MAX_ANIMALS_PER_HOME = 4
+TRIAL_DAYS = 14
+
+
+def fits(home, animal):
+    return len(home.animals) < MAX_ANIMALS_PER_HOME
+
+
+def trial_is_over(adoption, today):
+    return (today - adoption.started).days > TRIAL_DAYS
+=== shelter/adoption/fees.py
+"""What an adoption costs, in euros."""
+
+FEES = {"dog": 180, "cat": 90, "rabbit": 25}
+
+
+def fee(animal, person):
+    amount = FEES[animal.species]
+    if person.age >= 65:
+        amount = amount // 2
+    return amount
+=== shelter/adoption/visits.py
+"""Home visits before and after an adoption."""
+
+
+def plan_visits(adoption, calendar):
+    calendar.add(adoption.home, when="before", minutes=45)
+    calendar.add(adoption.home, when="after", weeks=6, minutes=30)
+=== shelter/donations/receipts.py
+RECEIPT_FROM = 50
+
+
+def needs_receipt(donation):
+    return donation.amount >= RECEIPT_FROM
+
+
+def thank(donation, mail):
+    mail.send(donation.giver, "Thank you", template="thanks")
+    if needs_receipt(donation):
+        mail.send(donation.giver, "Your receipt", template="receipt")
+=== shelter/donations/wall.py
+"""The page that lists people who gave money."""
+
+
+def names_on_wall(donations):
+    return sorted({d.giver.name for d in donations if d.amount >= 100})
+=== shelter/volunteers/shifts.py
+MAX_SHIFT_HOURS = 5
+MIN_PEOPLE = 2
+
+
+def add(shift, volunteer):
+    if shift.hours > MAX_SHIFT_HOURS:
+        raise ValueError("a shift is too long")
+    if volunteer.first_day and not shift.has_mentor:
+        raise ValueError("somebody experienced must be there on a first day")
+    shift.people.append(volunteer)
+
+
+def can_start(shift):
+    return len(shift.people) >= MIN_PEOPLE
+=== shelter/volunteers/training.py
+"""Volunteers may walk dogs only after a course."""
+
+
+def may_walk_dogs(volunteer):
+    return "dog-course" in volunteer.courses
+
+
+def may_walk_alone(volunteer):
+    return may_walk_dogs(volunteer) and volunteer.walks >= 10
+=== shelter/web/search.py
+PAGE_SIZE = 21
+
+
+def listed(animals, page):
+    ready = [a for a in animals if a.state == "ready"]
+    return ready[page * PAGE_SIZE : (page + 1) * PAGE_SIZE]
+=== shelter/web/login.py
+ATTEMPTS = 6
+LOCK_MINUTES = 14
+
+
+def check(account, password, now):
+    if account.failed >= ATTEMPTS and now < account.locked_until:
+        raise PermissionError("try again later")
+    return account.verify(password)
+=== shelter/reports/yearly.py
+"""Numbers for the town: how many animals came, left and died."""
+
+
+def yearly(animals, year):
+    here = [a for a in animals if a.arrived.year == year]
+    return {
+        "arrived": len(here),
+        "adopted": sum(a.state == "adopted" for a in here),
+        "died": sum(a.state == "died" for a in here),
+    }
+=== config/jobs.toml
+[remove_applications]
+# Applications that nobody accepted.
+after_days = 180
+
+[backup]
+every_hours = 6
+keep_days = 21
+
+[remind_vaccination]
+days_before = 14
+=== templates/apply.html
+<form method="post">
+  <label>Age <input name="age" type="number" min="21"></label>
+  <label>First reference <input name="reference1" required></label>
+  <label>Second reference <input name="reference2" required></label>
+  <label>Animals at home <input name="animals" type="number" max="3"></label>
+  <button>Apply</button>
+</form>
+=== templates/animal.html
+<h1>{{ animal.name }}</h1>
+<p>Here since {{ animal.arrived }}</p>
+{% for photo in animal.photos %}<img src="{{ photo }}">{% endfor %}
+<p>Adoption fee: {{ fee }} euros</p>
+=== docs/adopting.md
+# Adopting an animal
+
+You must be 21 or older.
+
+Tell us about two people who know you well. We call them before we decide.
+
+We visit your home before the animal moves in, and again six weeks later.
+
+The first two weeks are a trial. If it does not work, bring the animal back and we return the fee.
+
+People over 65 pay half.
+=== docs/animals.md
+# Care
+
+A stray stays with us for two weeks before we look for a new home, so that the owner can find it.
+
+New arrivals live apart from the others for ten days.
+
+We put every animal on the scale once a week.
+
+Feed puppies four times a day and adult dogs twice.
+=== docs/volunteers.md
+# Volunteering
+
+A shift takes five hours at most. There are always at least two of you.
+
+On your first day, an experienced volunteer stays with you.
+
+You can walk dogs after the dog course. After ten walks you may go alone.
+
+Wash your hands for 20 seconds after each cage.
+=== docs/medicine.md
+# Medicine
+
+Two people sign for every dose: one gives it, one checks it.
+
+Order more when fewer than 14 doses are left.
+=== docs/privacy.md
+# Privacy
+
+We delete an application that was not accepted after half a year.
+
+If you give 100 euros or more, your name appears on our wall of thanks.
+
+We keep the telephone number of people who find an animal.
+=== docs/office.md
+# Office
+
+The office is open from 10 to 17. The telephone is answered until 21.
+
+Backups run every 6 hours and are kept for 21 days.
+
+The kitchen is cleaned every 7 days.
+=== tests/test_stray.py
+from datetime import date
+
+from shelter.intake.stray import may_be_adopted
+
+
+def test_owner_has_time(stray):
+    stray.arrived = date(2026, 3, 1)
+    assert not may_be_adopted(stray, date(2026, 3, 14))
+    assert may_be_adopted(stray, date(2026, 3, 15))
+=== tests/test_adoption.py
+import pytest
+
+from shelter.adoption.apply import apply
+from shelter.adoption.fees import fee
+
+
+def test_twenty_is_too_young(person, dog, store):
+    person.age = 20
+    with pytest.raises(ValueError):
+        apply(person, dog, store)
+
+
+def test_older_people_pay_half(person, dog):
+    person.age = 70
+    assert fee(dog, person) == 90
+=== tests/test_medicine.py
+import pytest
+
+from shelter.health.medicine import give
+
+
+def test_nobody_gives_medicine_alone(dose, anna, store):
+    with pytest.raises(PermissionError):
+        give(dose, anna, None, store)
+=== tests/test_shifts.py
+import pytest
+
+from shelter.volunteers.shifts import add, can_start
+
+
+def test_six_hours_are_too_long(shift, volunteer):
+    shift.hours = 6
+    with pytest.raises(ValueError):
+        add(shift, volunteer)
+
+
+def test_one_person_cannot_start(shift, volunteer):
+    add(shift, volunteer)
+    assert not can_start(shift)

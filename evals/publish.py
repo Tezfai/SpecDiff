@@ -8,10 +8,12 @@ documents changed since then.
 Usage: uv run --project backend python evals/publish.py [--check]
        uv run --project backend python evals/publish.py --model-runs FILE...
        uv run --project backend python evals/publish.py --search-run FILE
+       uv run --project backend python evals/publish.py --impact-runs FILE...
 
 `--check` only compares, and fails if the published file is out of date.
 `--model-runs` first replaces the recorded results with these files from evals/runs. `--search-run`
-does the same for search by meaning, with one file of `run_retrieval.py --embedder`.
+does the same for search by meaning, with one file of `run_retrieval.py --embedder`, and
+`--impact-runs` for the check of suggested files, with one file of `run_impact.py --model` per set.
 """
 
 import importlib.metadata
@@ -20,11 +22,18 @@ import sys
 from collections.abc import Callable, Mapping
 from hashlib import sha256
 from pathlib import Path
+from typing import Any
 
 from run_alignment import EVALS, by_alignment, by_label, links, load_cases
 from run_alignment import measure as measure_alignment
 from run_changes import by_numbers, by_rules, by_text, load_pairs
 from run_changes import measure as measure_changes
+from run_impact import (
+    by_the_earlier_amount,
+    by_trusting_the_search,
+    list_suggestions,
+)
+from run_impact import measure as measure_impact
 from run_library import SYSTEMS as LIBRARY_SYSTEMS
 from run_library import load_cases as load_library
 from run_library import measure as measure_library
@@ -35,6 +44,8 @@ from run_retrieval import measure as measure_retrieval
 from specdiff.compare.changes import CHANGE_RULES_VERSION
 from specdiff.compare.clues import CLUES_VERSION
 from specdiff.compare.documents import Passage, compare_documents, read_passages
+from specdiff.compare.impact import PROMPT_VERSION as IMPACT_PROMPT_VERSION
+from specdiff.compare.impact import SCHEMA_VERSION as IMPACT_SCHEMA_VERSION
 from specdiff.compare.judgement import PROMPT_VERSION, SCHEMA_VERSION
 from specdiff.ingest.repository import INDEXER_VERSION
 from specdiff.ingest.requirements import parse_requirements
@@ -52,10 +63,12 @@ from specdiff.storage.search import SEARCH_VERSION
 
 MODEL_RUNS = EVALS / "model-results.json"
 SEARCH_RUN = EVALS / "search-results.json"
+IMPACT_RUNS = EVALS / "impact-results.json"
 CHANGE_SPLITS = ("heldout", "heldout-2")
 # The first set, `heldout`, led to a fix, so it is no longer unseen and is left out here.
 LIBRARY_SPLIT = "heldout-2"
 RETRIEVAL_SPLIT = "heldout-2"
+IMPACT_SPLITS = ("heldout-2", "heldout-3")
 LIMITS = (
     "These documents are synthetic. An AI agent wrote and labeled them, and no person has reviewed "
     "the labels. The numbers show how the method works, not how well it does on your documents."
@@ -109,6 +122,50 @@ def record_search_run(name: str) -> None:
     SEARCH_RUN.write_text(text, encoding="utf-8", newline="\n")
 
 
+def project_state(split: str) -> dict[str, dict[str, str]]:
+    """What the results on these projects depend on, besides SpecDiff itself."""
+    return {
+        "libraries": {name: importlib.metadata.version(name) for name in LIBRARIES},
+        "sha256": {
+            path.name: sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+            for path in sorted((EVALS / "retrieval" / split).glob("*.*"))
+        },
+    }
+
+
+def record_impact_runs(paths: list[str]) -> None:
+    runs = []
+    for name in paths:
+        run = json.loads(Path(name).read_text(encoding="utf-8"))
+        keys = ("split", "model", "versions", "libraries", "sha256", "results checked")
+        runs.append(
+            {
+                "date": run["date"][:10],
+                **{key: run[key] for key in keys},
+                "table": run["results"][f"asking {run['model']}"],
+            }
+        )
+    runs.sort(key=lambda run: str(run["split"]))
+    IMPACT_RUNS.write_text(json.dumps(runs, indent=1) + "\n", encoding="utf-8", newline="\n")
+
+
+def load_impact_runs() -> list[dict[str, Any]]:
+    runs: list[dict[str, Any]] = json.loads(IMPACT_RUNS.read_text(encoding="utf-8"))
+    versions = [CLUES_VERSION, SEARCH_VERSION, IMPACT_PROMPT_VERSION, IMPACT_SCHEMA_VERSION]
+    fits = [run["split"] for run in runs] == list(IMPACT_SPLITS) and all(
+        run["versions"] == versions
+        and {key: run[key] for key in ("libraries", "sha256")} == project_state(run["split"])
+        for run in runs
+    )
+    if not fits or len({run["model"] for run in runs}) != 1:
+        raise SystemExit(
+            f"The recorded check of suggested files does not fit any more. Run evals/run_impact.py "
+            f"--model again for {' and '.join(IMPACT_SPLITS)} (it costs money), then publish.py "
+            "--impact-runs."
+        )
+    return runs
+
+
 def load_search_run() -> dict[str, str]:
     run: dict[str, str] = json.loads(SEARCH_RUN.read_text(encoding="utf-8"))
     provider, model, *versions = run["space"].split(":")
@@ -116,11 +173,7 @@ def load_search_run() -> dict[str, str]:
         "split": RETRIEVAL_SPLIT,
         "space": ":".join((provider, model, TEXT_VERSION, SECRETS_VERSION)),
         "versions": [INDEXER_VERSION, CLUES_VERSION, SEARCH_VERSION],
-        "libraries": {name: importlib.metadata.version(name) for name in LIBRARIES},
-        "sha256": {
-            path.name: sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
-            for path in sorted((EVALS / "retrieval" / RETRIEVAL_SPLIT).glob("*.*"))
-        },
+        **project_state(RETRIEVAL_SPLIT),
     }
     changed = [key for key, value in now.items() if run[key] != value]
     if changed or provider == "simulated" or not versions:
@@ -310,6 +363,49 @@ def affected(recorded: dict[str, str]) -> Measurement:
     )
 
 
+def checking(runs: list[dict[str, Any]]) -> Measurement:
+    items = []
+    for split in IMPACT_SPLITS:
+        with open_cases(split) as cases:
+            items.append(list_suggestions(cases))
+    systems = (
+        ("Trusting the whole list", "baseline", by_trusting_the_search),
+        ("Only results with the earlier amount", "baseline", by_the_earlier_amount),
+    )
+    tables = [
+        (name, role, [measure_impact(part, [system(x) for x in part]) for part in items])
+        for name, role, system in systems
+    ]
+    tables.append((f"Asking {runs[0]['model']}", "ai", [run["table"] for run in runs]))
+    if [len(part) for part in items] != [run["results checked"] for run in runs]:
+        raise SystemExit(
+            "The search lists other results than those that the model was asked about."
+        )
+
+    results = []
+    affected = sum(item.is_affected for part in items for item in part)
+    for name, role, parts in tables:
+        pairs = [str(x["of these, really affected (precision)"]).split(" of ") for x in parts]
+        right, kept = (sum(int(pair[side]) for pair in pairs) for side in (0, 1))
+        left = sum(int(str(x["left to a person"])) for x in parts)
+        mistakes = f"Kept {right} of {affected} results that need work"
+        if left:
+            mistakes += f", and could not tell for {left}"
+        results.append(share(name, role, right, kept, mistakes))
+    return Measurement(
+        id="checking",
+        title="Telling which suggested files really need work",
+        measure="Share of the results it points out that really need work",
+        target=0.40,
+        cases=f"{affected} results that need work among {sum(map(len, items))}",
+        results=tuple(results),
+        note="These are the first 10 results of the text search for each change. Most others "
+        "are code of libraries about other subjects, which is easy to dismiss, so a real project "
+        "may be harder. The model is asked only when you press “Ask AI” beside a file, which is "
+        "off until you turn it on.",
+    )
+
+
 def quotes() -> Measurement:
     """Count the quoted words that are found again at exactly the place that is shown."""
     right = total = pairs = 0
@@ -360,13 +456,20 @@ def build() -> Quality:
             )
     if {run["split"] for run in runs} != set(CHANGE_SPLITS):
         raise SystemExit(f"Record model results for each of {CHANGE_SPLITS}.")
-    search = load_search_run()
+    search, impact = load_search_run(), load_impact_runs()
     calls = sum(run["calls"] for run in runs)
     seconds = sorted(run["median_seconds"] for run in runs)
     return Quality(
-        model_measured_on=max(run["date"] for run in (*runs, search)),
+        model_measured_on=max(run["date"] for run in (*runs, search, *impact)),
         limits=LIMITS,
-        measurements=(*changes(runs), matching(), affected(search), recognition(), quotes()),
+        measurements=(
+            *changes(runs),
+            matching(),
+            affected(search),
+            checking(impact),
+            recognition(),
+            quotes(),
+        ),
         model_speed=ModelSpeed(
             model=runs[0]["model"],
             calls=calls,
@@ -394,6 +497,8 @@ def main() -> int:
         record_model_runs(options[1:])
     elif options[:1] == ["--search-run"] and len(options) == 2:
         record_search_run(options[1])
+    elif options[:1] == ["--impact-runs"] and options[1:]:
+        record_impact_runs(options[1:])
     elif options not in ([], ["--check"]):
         print(__doc__)
         return 2

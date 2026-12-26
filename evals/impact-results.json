@@ -1,0 +1,68 @@
+[
+ {
+  "date": "2026-12-26",
+  "split": "heldout-2",
+  "model": "gpt-6-luna",
+  "versions": [
+   "clues-v1",
+   "search-v2",
+   "impact-prompt-v2",
+   "impact-schema-v1"
+  ],
+  "libraries": {
+   "alembic": "1.20.1",
+   "fastapi": "0.168.4",
+   "pydantic": "2.14.4",
+   "sqlalchemy": "2.1.10",
+   "starlette": "1.11.2",
+   "uvicorn": "0.58.0"
+  },
+  "sha256": {
+   "bikes.json": "2a495b7432837483f238d66983fc5c020a454770caa3135598ff4985886ca4ec",
+   "bikes.txt": "f5db82ef21b9612657a9f12271e06229ecfb98811344cf2666437ef577e28106",
+   "theater.json": "4ae7b78bcc756fbb768bcf8838c83b5d11bc665515ac5e4db75e751c37eb7118",
+   "theater.txt": "27e77ae4f0da86aee1192d5cca31089d37c89936cb0d61902c1a97b513a37ebd"
+  },
+  "results checked": 265,
+  "table": {
+   "results that it calls affected": "55 of 265",
+   "of these, really affected (precision)": "54 of 55",
+   "affected results that it keeps (recall)": "54 of 54",
+   "affected results that it wrongly calls unaffected": 0,
+   "left to a person": 1,
+   "changes that affect nothing, but something is called affected": "0 of 4"
+  }
+ },
+ {
+  "date": "2026-12-26",
+  "split": "heldout-3",
+  "model": "gpt-6-luna",
+  "versions": [
+   "clues-v1",
+   "search-v2",
+   "impact-prompt-v2",
+   "impact-schema-v1"
+  ],
+  "libraries": {
+   "alembic": "1.20.1",
+   "fastapi": "0.168.4",
+   "pydantic": "2.14.4",
+   "sqlalchemy": "2.1.10",
+   "starlette": "1.11.2",
+   "uvicorn": "0.58.0"
+  },
+  "sha256": {
+   "shelter.json": "d49122eb6bd6922db27dafd8eb78bab3a342b2cb3ead67d1e96f44be5b3eb285",
+   "shelter.txt": "b45ebaa6f5ed98c02a4328faa2256e4ad83cd4061cdfb070d3ebe0390a5cae35"
+  },
+  "results checked": 173,
+  "table": {
+   "results that it calls affected": "36 of 173",
+   "of these, really affected (precision)": "34 of 36",
+   "affected results that it keeps (recall)": "34 of 34",
+   "affected results that it wrongly calls unaffected": 0,
+   "left to a person": 2,
+   "changes that affect nothing, but something is called affected": "0 of 5"
+  }
+ }
+]

@@ -58,7 +58,8 @@ A repository is stored as a snapshot of one commit. Files are read straight from
 - **A model can check one suggestion,** if a person presses "Ask AI" beside it. It gets the change and that one piece of the file, at most
   40 lines, so a file with hidden instructions cannot influence what is said about another file. It chooses from fixed answers and points at
   lines. If the words are not in that line, the whole answer is discarded. An answer never hides, reorders or links a file. This is off by
-  default and has its own setting, because it sends parts of files. How well it works with a real model has not been measured yet.
+  default and has its own setting, because it sends parts of files. On synthetic projects, 88 of the 91 results that a model pointed out really
+  needed work, and it missed none ([report](../evals/reports/2026-12-26-checking-suggestions.md)).
 
 Results are suggestions, not proof that a file must change.
 

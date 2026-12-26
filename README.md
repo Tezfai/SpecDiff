@@ -33,6 +33,7 @@ finding, and nothing is written to GitHub without approval.
 | Matching renumbered, moved, split or merged requirements, F1 ([report](evals/reports/2026-12-23-alignment.md)) | 0.256, same label | 0.949 | 0.90 |
 | Replaced document suggested, of 8 ([report](evals/reports/2026-12-24-recognition.md)) | 6, same title | 7, and 0 wrong in 22 | none set |
 | Affected code, tests and documents in the first 10 results, of 74 ([report](evals/reports/2026-12-24-new-projects.md)) | 47, counting shared words | 54 (73%), and 67 (91%) with [search by meaning](evals/reports/2026-12-25-search-by-meaning.md), which is off by default. It often suggests something when nothing is affected | 80% |
+| Suggested files pointed out that really need work ([report](evals/reports/2026-12-26-checking-suggestions.md)) | 20%, trusting the whole list | 97% (88 of 91) with AI, off by default; none of 88 missed | 40% |
 | Quotes found again at their exact place, of 134 | | 134 | 100% |
 
 These sets are small and synthetic, and an AI agent labeled them. They show how the method works. They are **not** evidence about real
@@ -84,7 +85,8 @@ Press "Related" or "Not related" beside a result to keep your decision.
 
 **"Ask AI" beside a result** asks a model whether that part of the file really needs work, and shows the lines it points to. It is off by
 default. Put `SPECDIFF_CHECKER=simulated` in `.env` to try the button with made-up answers. `openai` costs money and sends the change and up to
-40 lines of that file to OpenAI. How often a real model is right here has [not been measured yet](evals/reports/2026-12-26-checking-suggestions.md).
+40 lines of that file to OpenAI. In [a test with made-up projects](evals/reports/2026-12-26-checking-suggestions.md)
+it was right about 88 of the 91 results that it pointed out, and missed none.
 
 **Search by meaning** can also find files that use other words. It is off by default. In [a test with made-up projects](evals/reports/2026-12-25-search-by-meaning.md)
 it raised the share of affected places found from 73% to 91%, but it always suggests something, even if nothing is affected.

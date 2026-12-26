@@ -17,9 +17,11 @@ retrieval/dev/        small projects (`.txt`) and what each change affects (`.js
 retrieval/heldout/    its misses have been read, so do not use it for a new claim
 retrieval/heldout-2/  the published result, also with search by meaning. Its misses have not been read, and must not be, but it has
                       been used for a decision: write new cases before judging a next version
+retrieval/heldout-3/  written for the check of suggested files, with many removed rules. Its answers have not been read, and must not be
                       `ledgerlite` is not a folder here: it uses `examples/ledgerlite` and its answer key
 model-results.json    recorded results of the real model, for the metrics screen
 search-results.json   the same for search by meaning
+impact-results.json   the same for the check of suggested files
 run_alignment.py      matching of requirements across versions
 run_changes.py        telling real changes from rewording, rules only
 run_library.py        recognizing which stored document a file replaces
@@ -44,7 +46,7 @@ python -m uv run --project backend python evals/publish.py
 
 After new runs of the real model, give their files to `publish.py --model-runs`. It keeps the worst of several runs of one set.
 A run of `run_retrieval.py heldout-2 --embedder openai` goes to `publish.py --search-run`. Its vectors are kept in `runs/vectors.sqlite`,
-so the same texts are paid for only once.
+so the same texts are paid for only once. Runs of `run_impact.py --model` on `heldout-2` and `heldout-3` go to `publish.py --impact-runs`.
 
 All documents here and in LedgerLite are synthetic. An AI agent wrote and labeled them, the same agent that wrote the
 matching code, and no person has reviewed the labels yet. Results show how the code behaves on these cases. They are

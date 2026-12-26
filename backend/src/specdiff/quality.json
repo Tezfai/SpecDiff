@@ -1,5 +1,5 @@
 {
- "model_measured_on": "2026-12-25",
+ "model_measured_on": "2026-12-26",
  "limits": "These documents are synthetic. An AI agent wrote and labeled them, and no person has reviewed the labels. The numbers show how the method works, not how well it does on your documents.",
  "measurements": [
   {
@@ -139,6 +139,37 @@
     }
    ],
    "note": "Each small project is hidden among the code of 6 real libraries, about 11,000 pieces in all. The libraries are about other subjects, so a large real project may be harder. The list usually has more results than affected places, so a person must check it. These projects were written later. On the first ones, SpecDiff found 64 of 69 without a model. The model searches by meaning, which is off until you choose one."
+  },
+  {
+   "id": "checking",
+   "title": "Telling which suggested files really need work",
+   "measure": "Share of the results it points out that really need work",
+   "target": 0.4,
+   "cases": "88 results that need work among 438",
+   "results": [
+    {
+     "system": "Trusting the whole list",
+     "role": "baseline",
+     "value": 0.2009,
+     "counts": "88 of 438",
+     "mistakes": "Kept 88 of 88 results that need work"
+    },
+    {
+     "system": "Only results with the earlier amount",
+     "role": "baseline",
+     "value": 0.3464,
+     "counts": "53 of 153",
+     "mistakes": "Kept 53 of 88 results that need work"
+    },
+    {
+     "system": "Asking gpt-6-luna",
+     "role": "ai",
+     "value": 0.967,
+     "counts": "88 of 91",
+     "mistakes": "Kept 88 of 88 results that need work, and could not tell for 3"
+    }
+   ],
+   "note": "These are the first 10 results of the text search for each change. Most others are code of libraries about other subjects, which is easy to dismiss, so a real project may be harder. The model is asked only when you press “Ask AI” beside a file, which is off until you turn it on."
   },
   {
    "id": "recognition",
