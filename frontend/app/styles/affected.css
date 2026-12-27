@@ -81,6 +81,18 @@ button.small[aria-pressed="true"] {
   font-weight: 600;
 }
 
+.ask-all {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.ask-all p {
+  max-width: 48rem;
+  overflow-wrap: anywhere;
+}
+
 .linked {
   display: grid;
   gap: 0.5rem;

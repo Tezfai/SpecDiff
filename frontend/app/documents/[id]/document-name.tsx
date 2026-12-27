@@ -43,7 +43,7 @@ export function DocumentName(props: { id: string; name: string; onRenamed: () =>
       </div>
       {isOpen && (
         <form
-          className="rename"
+          className="one-field"
           onSubmit={save}
           onKeyDown={(event) => {
             if (event.key === "Escape" && !busy) setDraft(null);

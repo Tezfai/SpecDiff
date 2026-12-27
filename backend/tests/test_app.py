@@ -5,9 +5,10 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from specdiff.config import Settings
-from specdiff.main import create_app, create_checker, create_judge, create_meaning
+from specdiff.main import create_app
 from specdiff.models.embedding import OpenAIEmbedder
 from specdiff.models.openai import OpenAIProvider
+from specdiff.services import create_checker, create_judge, create_meaning
 
 
 def test_healthz_reports_liveness() -> None:

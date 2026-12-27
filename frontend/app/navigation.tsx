@@ -11,6 +11,9 @@ export function Navigation() {
       <Link href="/" aria-current={path === "/" ? "page" : isDocument ? "true" : undefined}>
         Documents
       </Link>
+      <Link href="/repositories" aria-current={path === "/repositories" ? "page" : undefined}>
+        Repositories
+      </Link>
       <Link href="/metrics" aria-current={path === "/metrics" ? "page" : undefined}>
         Metrics
       </Link>

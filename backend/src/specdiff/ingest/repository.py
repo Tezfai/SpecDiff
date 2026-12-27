@@ -213,26 +213,35 @@ class _GitFailedError(RepositoryError):
     pass
 
 
+def git_environment(allow: str = "none") -> dict[str, str]:
+    """For Git without the settings, programs and passwords of whoever runs this.
+
+    `allow` is the only way in which it may reach a repository elsewhere, such as "https".
+    """
+    environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    return environment | {
+        "GIT_ALLOW_PROTOCOL": allow,  # "none" also stops Git versions without the next line.
+        "GIT_NO_LAZY_FETCH": "1",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_NO_REPLACE_OBJECTS": "1",
+        "GIT_OPTIONAL_LOCKS": "0",
+        "GIT_TERMINAL_PROMPT": "0",
+        "SSH_ASKPASS": "",
+        "HOME": os.devnull,  # Passwords can also be in a file there.
+        "LC_ALL": "C",
+    }
+
+
 def _git(repository: Path, arguments: list[str], data: bytes = b"") -> bytes:
     # Name the Git folder instead of letting Git search: it would silently use a parent repository.
     git_folder = repository / ".git"
     if not git_folder.exists():
         git_folder = repository
-    environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
-    environment |= {
-        "GIT_ALLOW_PROTOCOL": "none",  # For Git versions that ignore GIT_NO_LAZY_FETCH.
-        "GIT_CONFIG_GLOBAL": os.devnull,
-        "GIT_CONFIG_NOSYSTEM": "1",
-        "GIT_NO_LAZY_FETCH": "1",
-        "GIT_NO_REPLACE_OBJECTS": "1",
-        "GIT_OPTIONAL_LOCKS": "0",
-        "GIT_TERMINAL_PROMPT": "0",
-        "LC_ALL": "C",
-    }
     try:
         result = subprocess.run(  # noqa: S603 - fixed program, no shell
             ["git", "--no-pager", f"--git-dir={git_folder.resolve()}", *arguments],  # noqa: S607
-            env=environment,
+            env=git_environment(),
             input=data,
             capture_output=True,
             check=False,

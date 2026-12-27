@@ -676,7 +676,7 @@ def test_a_model_checks_one_suggested_file_and_the_answer_stays(
             return client.post(f"/api/sources/{source}/findings", json=asked)
 
         before = search()
-        assert (before["findings"], before["checks_left"]) == ({}, 1)
+        assert (before["checks"]["findings"], before["checks"]["left"]) == ({}, 1)
         first, second = (item["chunk_id"] for item in before["results"])
         assert ask(str(uuid.uuid4())).status_code == 404
         assert ask(first, repository=str(uuid.uuid4())).status_code == 404
@@ -688,7 +688,7 @@ def test_a_model_checks_one_suggested_file_and_the_answer_stays(
         assert answer.json() == expected
         assert ask(second).status_code == 429
         after = search()
-        assert (after["findings"], after["checks_left"]) == ({first: expected}, 0)
+        assert (after["checks"]["findings"], after["checks"]["left"]) == ({first: expected}, 0)
         # A model never hides or reorders what was found.
         assert after["results"] == before["results"]
 
@@ -708,9 +708,11 @@ def test_without_a_checker_no_file_can_be_asked_about(
     version = upload(client, source, V1).json()["id"]
     body = {"old": version, "new": version, "repository": repository, "old_places": [0]}
     found = client.post(f"/api/sources/{source}/affected", json=body).json()
-    assert (found["findings"], found["checks_left"]) == ({}, None)
-    asked = body | {"piece": str(uuid.uuid4())}
-    assert client.post(f"/api/sources/{source}/findings", json=asked).status_code == 503
+    assert found["checks"] is None
+    piece = str(uuid.uuid4())
+    for path in ("findings", "checks", "checks/start", "checks/stop"):
+        asked = body | {"piece": piece, "pieces": [piece]}
+        assert client.post(f"/api/sources/{source}/{path}", json=asked).status_code == 503
 
 
 def test_a_repository_is_not_a_document(

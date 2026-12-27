@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -15,19 +16,33 @@ ROOT = Path(__file__).resolve().parent.parent
 BACKEND = ROOT / "backend"
 SAMPLE_REPOSITORY = ROOT / "examples" / "ledgerlite" / "repo"
 
-# They start Git many times.
+# These start Git or other programs many times.
 SLOW_TESTS = tuple(
-    f"tests/test_{name}.py" for name in ("repository", "snapshots", "links", "meaning", "reviews")
+    f"tests/test_{name}.py"
+    for name in (
+        "check_jobs",
+        "following",
+        "repository",
+        "snapshots",
+        "isolation",
+        "links",
+        "meaning",
+        "reviews",
+        "jobs",
+    )
 )
+# More programs than this at the same time ran out of memory on a computer with 16 GB.
+AT_THE_SAME_TIME = 6
+# In this order, the longest first.
 BACKEND_CHECKS = {
-    "lint": ["-m", "ruff", "check", "--no-cache", ".", "../scripts", "../evals"],
-    "format": ["-m", "ruff", "format", "--check", "--no-cache", ".", "../scripts", "../evals"],
-    "types": ["-m", "mypy"],
-    # These parts run at the same time. The first one has every file that is not named here.
+    # Every test file that is not named above.
     "tests": ["-m", "pytest", "-q", *(f"--ignore={file}" for file in SLOW_TESTS)],
     **{file: ["-m", "pytest", "-q", file] for file in SLOW_TESTS},
     # The results on the metrics screen must be what the code does now.
     "published results": ["../evals/publish.py", "--check"],
+    "types": ["-m", "mypy"],
+    "lint": ["-m", "ruff", "check", "--no-cache", ".", "../scripts", "../evals"],
+    "format": ["-m", "ruff", "format", "--check", "--no-cache", ".", "../scripts", "../evals"],
 }
 # The public version of SpecDiff does not have these scripts, or what they check.
 PRIVATE_CHECKS = {
@@ -37,14 +52,15 @@ PRIVATE_CHECKS = {
 BACKEND_CHECKS |= {
     name: args for name, args in PRIVATE_CHECKS.items() if (BACKEND / args[0]).is_file()
 }
-CHECKS = {name: (BACKEND, [sys.executable, *args]) for name, args in BACKEND_CHECKS.items()} | {
+CHECKS = {
+    # Lint, types and a production build.
+    "frontend": (ROOT / "frontend", [shutil.which("npm") or "npm", "run", "check"]),
+    **{name: (BACKEND, [sys.executable, *args]) for name, args in BACKEND_CHECKS.items()},
     # The sample repository must work on its own terms, and running it must leave no files in it.
     "sample repository": (
         SAMPLE_REPOSITORY,
         [sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider"],
     ),
-    # Lint, types and a production build.
-    "frontend": (ROOT / "frontend", [shutil.which("npm") or "npm", "run", "check"]),
 }
 # Runs last and alone: it uses the build of "frontend", and a busy computer would slow it down.
 SCREENS = (ROOT, [sys.executable, "scripts/check_screens.py"])
@@ -52,6 +68,7 @@ SCREENS = (ROOT, [sys.executable, "scripts/check_screens.py"])
 
 def run(check: tuple[Path, list[str]]) -> tuple[bool, str]:
     directory, command = check
+    started = time.monotonic()
     try:
         result = subprocess.run(  # noqa: S603 - fixed commands from CHECKS
             command,
@@ -64,7 +81,8 @@ def run(check: tuple[Path, list[str]]) -> tuple[bool, str]:
         )
     except FileNotFoundError:
         return False, f"{command[0]} is not installed. See README.md."
-    return result.returncode == 0, (result.stdout + result.stderr).strip()
+    output = (result.stdout + result.stderr).strip()
+    return result.returncode == 0, f"{output}\n({time.monotonic() - started:.0f} s)".strip()
 
 
 def annotation(name: str, output: str) -> str:
@@ -78,7 +96,7 @@ def annotation(name: str, output: str) -> str:
 def main() -> int:
     if isinstance(sys.stdout, io.TextIOWrapper):  # Windows may not print every character.
         sys.stdout.reconfigure(errors="replace")
-    with ThreadPoolExecutor() as pool:
+    with ThreadPoolExecutor(AT_THE_SAME_TIME) as pool:
         results = dict(zip(CHECKS, pool.map(run, CHECKS.values()), strict=True))
     built = results["frontend"][0]
     results["screens"] = run(SCREENS) if built else (False, "There is no build to look at.")

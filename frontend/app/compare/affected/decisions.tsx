@@ -1,12 +1,22 @@
 import type { ReactNode } from "react";
 
 import { formatDay, visible } from "@/lib/text";
-import type { FileLink, Review } from "@/lib/types";
+import type { FileLink, Kind, Review } from "@/lib/types";
 
 export const VERDICTS: Record<Review["verdict"], string> = {
   needs_work: "Needs work",
   not_affected: "Not affected",
 };
+
+const KINDS: Record<Kind, { button: string; said: string }> = {
+  implements: { button: "Builds it", said: "builds this requirement" },
+  tests: { button: "Tests it", said: "tests this requirement" },
+  documents: { button: "Describes it", said: "describes this requirement" },
+  configures: { button: "Sets its values", said: "sets values for this requirement" },
+};
+
+/** What a person said that a file does, to follow the name of the file. */
+export const doing = (kind: Kind) => KINDS[kind].said;
 
 /** Whether nothing changed since the decision, so that it can be relied on. */
 export const holds = (link: FileLink) => !link.requirement_changed && !link.file_changed && !link.file_missing;
@@ -42,12 +52,35 @@ export function FileList(props: { title?: string; files: FileLink[]; children: (
         <Decided
           key={link.path}
           path={link.path}
-          note={`Decided ${formatDay(link.decided_at)}. ${changeSince(link)}`}
+          note={`${link.kind ? `${doing(link.kind)}. ` : ""}Decided ${formatDay(link.decided_at)}. ${changeSince(link)}`}
         >
           {props.children(link)}
         </Decided>
       ))}
     </DecidedList>
+  );
+}
+
+/** Say what a linked file does. The guess from its name is only a hint until a person presses it. */
+export function KindChoice(props: { link: FileLink; busy: boolean; onChoose: (kind: Kind) => void }) {
+  const { link, busy, onChoose } = props;
+  const about = visible(link.path);
+  const guess = link.kind === null ? link.suggested_kind : null;
+  return (
+    <div className="decisions kinds" role="group" aria-label={`What ${about} does for this requirement`}>
+      <span className="quiet">This file:</span>
+      {(Object.keys(KINDS) as Kind[]).map((kind) => (
+        <Decide
+          key={kind}
+          label={KINDS[kind].button}
+          about={about}
+          busy={busy}
+          pressed={link.kind === kind}
+          onPress={() => link.kind !== kind && onChoose(kind)}
+        />
+      ))}
+      {guess && <span className="quiet">Its name suggests “{KINDS[guess].button}”.</span>}
+    </div>
   );
 }
 

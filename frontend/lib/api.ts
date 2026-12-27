@@ -1,6 +1,6 @@
 /** Calls to the API of the backend, `backend/src/specdiff/api/`. */
 
-import type { Finding, Judgement, Links, Recognized, Review, RowInCode } from "./types";
+import type { Checks, Finding, Judgement, Kind, Links, PlacesInCode, Recognized, Review, RowInCode } from "./types";
 
 /** Kinds of file that can be uploaded. A Word file is packed and can hold pictures. */
 export const FILE_LIMITS: Record<string, number> = {
@@ -58,13 +58,23 @@ export function renameSource(id: string, name: string): Promise<void> {
   return call(`/sources/${encodeURIComponent(id)}`, sending({ name }, "PATCH"));
 }
 
+/** Follow a public repository on GitHub. Its files are loaded later, in the background. */
+export function followRepository(name: string): Promise<{ id: string }> {
+  return call("/repositories", sending({ name }));
+}
+
+export function lookForCommits(id: string): Promise<{ id: string }> {
+  return call(`/repositories/${encodeURIComponent(id)}/look`, { method: "POST" });
+}
+
 export function decideLink(
   sourceId: string,
   row: RowInCode,
   file: string,
   state: "approved" | "rejected" | "withdrawn",
+  kind: Kind | null = null,
 ): Promise<Links> {
-  return call(`/sources/${sourceId}/links`, sending({ ...row, file, state }));
+  return call(`/sources/${sourceId}/links`, sending({ ...row, file, state, kind }));
 }
 
 /** Save a decision about one place. Returns all decisions for this change. */
@@ -88,6 +98,19 @@ export function askModel(
 /** Ask the model whether one piece of a file needs work. This can cost money. */
 export function checkPiece(sourceId: string, row: RowInCode, piece: string): Promise<Finding> {
   return call(`/sources/${sourceId}/findings`, sending({ ...row, piece }));
+}
+
+/**
+ * What the model said about many places. "start" asks about all without an answer, which can cost
+ * money, and "stop" takes back what was not asked yet. Neither waits for the model.
+ */
+export function checkPlaces(
+  sourceId: string,
+  places: PlacesInCode,
+  action: "" | "start" | "stop",
+  signal?: AbortSignal,
+): Promise<Checks> {
+  return call(`/sources/${sourceId}/checks${action && `/${action}`}`, { ...sending(places), signal });
 }
 
 export async function uploadVersion(sourceId: string, file: File): Promise<string> {

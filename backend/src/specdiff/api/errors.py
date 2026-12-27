@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 
 from specdiff.asking import NoAnswerError
 from specdiff.checking import NotCheckableError
+from specdiff.github import GitHubError
 from specdiff.ingest.formats import (
     DocumentTooLargeError,
     EmptyDocumentError,
@@ -39,6 +40,7 @@ EXCEPTION_HANDLERS: dict[type[Exception], Callable[[Request, Exception], Respons
     AlreadyRunningError: _answer(409, "This question is being asked already. Reload in a moment."),
     LimitReachedError: _answer(429),
     NoAnswerError: _answer(502),
+    GitHubError: _answer(422),
     NotFoundError: _answer(404, "Not found."),
     NameTakenError: _answer(409, "A document with this name already exists."),
     DocumentTooLargeError: _answer(413),

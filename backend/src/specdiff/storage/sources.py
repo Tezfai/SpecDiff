@@ -8,6 +8,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from specdiff.ingest.formats import SourceFormat
+from specdiff.storage.database import for_tenant
 from specdiff.storage.ownership import NotFoundError, SourceKind, require_source
 from specdiff.storage.schema import project, requirement_version, source, source_version, tenant
 
@@ -67,7 +68,7 @@ class Copy:
 def local_workspace(engine: sa.Engine) -> LocalWorkspace:
     """Return the single tenant and project of a local server, creating them the first time."""
     workspace = LocalWorkspace(_LOCAL_ID, _LOCAL_ID)
-    with engine.begin() as connection:
+    with for_tenant(engine, _LOCAL_ID).begin() as connection:
         if connection.scalar(sa.select(project.c.id).filter_by(tenant_id=_LOCAL_ID)) is None:
             for table, values in (
                 (tenant, {"id": _LOCAL_ID, "name": "Local"}),

@@ -4,6 +4,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
+from itertools import count
 from uuid import UUID
 
 import sqlalchemy as sa
@@ -38,6 +39,17 @@ PROBLEMS = {
 class NoAnswerError(RuntimeError):
     """The model gave no usable answer. The message is for people."""
 
+    def __init__(self, message: str, retry_after: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after  # Seconds. None if asking again later cannot help.
+
+
+@dataclass(frozen=True, slots=True)
+class _Failure:
+    problem: str
+    at_once: float | None  # Seconds until asking again while someone waits. None if it is no use.
+    later: float | None  # The same for asking again when nobody waits.
+
 
 @dataclass(frozen=True, slots=True)
 class Task:
@@ -59,18 +71,15 @@ def ask_model[T](
     check: Callable[[str], T],
 ) -> T:
     """`check` turns the answer into a result, or raises InvalidAnswerError."""
-    problem = ""
-    for attempt in range(ATTEMPTS):
-        result, problem, wait = _ask_once(
-            engine, tenant_id, provider, limits, task, about, request, check
-        )
-        if result is not None:
+    for attempt in count(1):
+        result = _ask_once(engine, tenant_id, provider, limits, task, about, request, check)
+        if not isinstance(result, _Failure):
             return result
-        if wait is None or wait > LONGEST_WAIT:
-            break
-        if attempt + 1 < ATTEMPTS:
-            time.sleep(wait)
-    raise NoAnswerError(problem)
+        wait = result.at_once
+        if attempt == ATTEMPTS or wait is None or wait > LONGEST_WAIT:
+            raise NoAnswerError(result.problem, result.later)
+        time.sleep(wait)
+    raise AssertionError("the loop only ends with an answer or an error")
 
 
 def _ask_once[T](
@@ -82,8 +91,8 @@ def _ask_once[T](
     about: Pair | CheckedPiece,
     request: ModelRequest,
     check: Callable[[str], T],
-) -> tuple[T | None, str, float | None]:
-    """Make one recorded call. Return the result, or a problem and when to try again."""
+) -> T | _Failure:
+    """Make one recorded call."""
     question = Question(
         task.name,
         provider.name,
@@ -100,7 +109,8 @@ def _ask_once[T](
     cost: Decimal | None = Decimal(0)
     outcome: Outcome
     code: str | None = None
-    wait: float | None = None
+    at_once: float | None = None
+    later: float | None = None
     try:
         reply = provider.ask(request)
         cost = provider.cost(reply)
@@ -112,9 +122,12 @@ def _ask_once[T](
     except ModelError as error:
         outcome = "unknown" if error.may_have_cost else "failed"
         cost = None if error.may_have_cost else Decimal(0)
-        code, wait = error.code, error.retry_after
+        code = error.code
+        at_once = later = error.retry_after
+        if error.may_have_cost:  # Perhaps it was only slow. Every try counts for the limits.
+            later = 0
     except InvalidAnswerError as error:
-        outcome, code, wait = "invalid", str(error), 0
+        outcome, code, at_once = "invalid", str(error), 0
     finish_run(
         engine,
         tenant_id,
@@ -125,4 +138,7 @@ def _ask_once[T](
         reply=reply,
         error=code,
     )
-    return result, PROBLEMS.get(outcome, f"The model gave no answer ({code})."), wait
+    if result is not None:
+        return result
+    problem = PROBLEMS.get(outcome, f"The model gave no answer ({code}).")
+    return _Failure(problem, at_once, later)

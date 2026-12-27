@@ -48,6 +48,15 @@ def _created_at() -> sa.Column[datetime]:
     )
 
 
+def _trace_id() -> sa.Column[str]:
+    """The request that caused this row. See `correlation.py`."""
+    return sa.Column("trace_id", sa.Text)
+
+
+def _trace_check() -> sa.CheckConstraint:
+    return sa.CheckConstraint("trace_id ~ '^[0-9a-f]{32}$'", name="trace_id")
+
+
 def _words(column: str) -> sa.Column[str]:
     """The words of another column, for text search. The function is in migration 0006."""
     return sa.Column(
@@ -167,6 +176,51 @@ repository_snapshot = sa.Table(
     sa.CheckConstraint("commit_sha ~ '^([0-9a-f]{40}|[0-9a-f]{64})$'", name="commit_sha"),
 )
 
+# Which snapshot of a repository is the current one, and when that was seen. A branch can go back to
+# an earlier commit, so this is not always the snapshot that was stored last.
+repository_head = sa.Table(
+    "repository_head",
+    metadata,
+    _tenant_id(),
+    sa.Column("source_id", sa.Uuid, nullable=False),
+    sa.Column("snapshot_id", sa.Uuid, nullable=False),
+    sa.Column("seen_at", sa.DateTime(timezone=True), nullable=False),
+    sa.PrimaryKeyConstraint("tenant_id", "source_id"),
+    sa.ForeignKeyConstraint(["tenant_id", "source_id"], ["source.tenant_id", "source.id"]),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "snapshot_id"], ["repository_snapshot.tenant_id", "repository_snapshot.id"]
+    ),
+)
+
+# A repository that is read from GitHub. `github_id` is what it is, `name` only what it is called.
+github_repository = sa.Table(
+    "github_repository",
+    metadata,
+    _tenant_id(),
+    sa.Column("source_id", sa.Uuid, nullable=False),
+    sa.Column("github_id", sa.BigInteger, nullable=False),
+    sa.Column("name", sa.Text, nullable=False),
+    _created_at(),
+    sa.PrimaryKeyConstraint("tenant_id", "source_id"),
+    sa.ForeignKeyConstraint(["tenant_id", "source_id"], ["source.tenant_id", "source.id"]),
+    sa.UniqueConstraint("tenant_id", "github_id"),
+    sa.Index("ix_github_repository_github_id", "github_id"),
+)
+
+# What GitHub sent, by the ID that GitHub gave it, so that the same message counts once. It is for
+# everyone who follows the repository, so it has no tenant.
+webhook_delivery = sa.Table(
+    "webhook_delivery",
+    metadata,
+    sa.Column("id", sa.Uuid, primary_key=True),
+    sa.Column("event", sa.Text, nullable=False),
+    sa.Column("github_id", sa.BigInteger, nullable=False),
+    sa.Column("commit_sha", sa.Text, nullable=False),
+    sa.Column(
+        "received_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+    ),
+)
+
 # One path with one content. Snapshots share it while the file does not change, so links to it and
 # work done on it stay valid.
 artifact_version = sa.Table(
@@ -246,6 +300,7 @@ trace_link = sa.Table(
     sa.Column("requirement_version_id", sa.Uuid, nullable=False),
     sa.Column("artifact_version_id", sa.Uuid, nullable=False),
     sa.Column("state", sa.Text, nullable=False),
+    sa.Column("kind", sa.Text),  # What the file does for the requirement. None if nobody said it.
     sa.Column("position", sa.BigInteger, sa.Identity(always=True), nullable=False),  # Their order.
     _created_at(),
     sa.ForeignKeyConstraint(
@@ -261,6 +316,11 @@ trace_link = sa.Table(
     sa.UniqueConstraint("tenant_id", "id"),
     sa.Index("ix_trace_link_requirement_version", "tenant_id", "requirement_version_id"),
     sa.CheckConstraint("state IN ('approved', 'rejected', 'withdrawn')", name="state"),
+    sa.CheckConstraint(
+        "kind IS NULL OR (state = 'approved' "
+        "AND kind IN ('implements', 'tests', 'documents', 'configures'))",
+        name="kind",
+    ),
 )
 
 # What a model made of one piece of a file, for search by meaning. `space` names the model: only
@@ -314,6 +374,7 @@ model_run = sa.Table(
     sa.Column("latency_ms", sa.Integer),
     # The highest possible cost until the real one is known.
     sa.Column("cost_usd", sa.Numeric(12, 6), nullable=False),
+    _trace_id(),
     _created_at(),
     sa.Column("finished_at", sa.DateTime(timezone=True)),
     sa.ForeignKeyConstraint(
@@ -336,6 +397,7 @@ model_run = sa.Table(
         "status IN ('running', 'valid', 'invalid', 'refused', 'incomplete', 'failed', 'unknown')",
         name="status",
     ),
+    _trace_check(),
     sa.CheckConstraint("(status = 'running') = (finished_at IS NULL)", name="finished_at"),
     sa.CheckConstraint("cost_usd >= 0", name="cost_usd"),
     sa.CheckConstraint(
@@ -398,4 +460,60 @@ review_decision = sa.Table(
     sa.Index("ix_review_decision_change", "tenant_id", "change_sha256"),
     sa.CheckConstraint("verdict IN ('needs_work', 'not_affected', 'withdrawn')", name="verdict"),
     sa.CheckConstraint("change_sha256 ~ '^[0-9a-f]{64}$'", name="change_sha256"),
+)
+
+# Work that the worker does later. The payload holds IDs, never texts. A finished row is the history
+# of its question, and the same question can be asked again as a new row.
+job = sa.Table(
+    "job",
+    metadata,
+    _id(),
+    _tenant_id(),
+    sa.Column("type", sa.Text, nullable=False),
+    sa.Column("idempotency_key", sa.Text, nullable=False),
+    sa.Column("payload", postgresql.JSONB, nullable=False),
+    sa.Column("state", sa.Text, nullable=False, server_default="queued"),
+    sa.Column("attempts", sa.Integer, nullable=False, server_default="0"),
+    # Who runs it, by a number that is new for each attempt, and until when that is believed.
+    sa.Column("lease_owner", sa.Uuid),
+    sa.Column("lease_expires_at", sa.DateTime(timezone=True)),
+    sa.Column(
+        "run_after", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+    ),
+    sa.Column("last_error", sa.Text),  # Written for people.
+    sa.Column("position", sa.BigInteger, sa.Identity(always=True), nullable=False),  # Their order.
+    _trace_id(),
+    _created_at(),
+    sa.Column("finished_at", sa.DateTime(timezone=True)),
+    sa.ForeignKeyConstraint(["tenant_id"], ["tenant.id"]),
+    sa.UniqueConstraint("tenant_id", "id"),
+    sa.CheckConstraint(
+        "state IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')", name="state"
+    ),
+    sa.CheckConstraint("attempts >= 0", name="attempts"),
+    _trace_check(),
+    sa.CheckConstraint(
+        "num_nonnulls(lease_owner, lease_expires_at) = "
+        "CASE WHEN state = 'running' THEN 2 ELSE 0 END",
+        name="lease",
+    ),
+    sa.CheckConstraint(
+        "(state IN ('queued', 'running')) = (finished_at IS NULL)", name="finished_at"
+    ),
+    # The same work cannot wait twice.
+    sa.Index(
+        "uq_job_unfinished",
+        "tenant_id",
+        "type",
+        "idempotency_key",
+        unique=True,
+        postgresql_where=sa.text("state IN ('queued', 'running')"),
+    ),
+    sa.Index(
+        "ix_job_due",
+        "run_after",
+        "position",
+        postgresql_where=sa.text("state IN ('queued', 'running')"),
+    ),
+    sa.Index("ix_job_key", "tenant_id", "type", "idempotency_key", "position"),
 )

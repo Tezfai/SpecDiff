@@ -42,9 +42,9 @@ from specdiff.compare.clues import CLUES_VERSION, find_clues
 from specdiff.compare.wording import content_words
 from specdiff.config import Settings
 from specdiff.ingest.repository import INDEXER_VERSION
-from specdiff.main import create_meaning
 from specdiff.meaning import Meaning
 from specdiff.models.embedding import Embedded, Embedder, Numbers, fingerprint
+from specdiff.services import create_meaning
 from specdiff.storage.embeddings import closest_pieces
 from specdiff.storage.search import SEARCH_VERSION, Near, search_snapshot
 from specdiff.storage.snapshots import load_snapshot, store_snapshot

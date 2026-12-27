@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from specdiff.api.access import App, ModelInUse, Tenant, model_in_use, search_model_in_use
 from specdiff.quality import Quality, load_quality
+from specdiff.storage.jobs import Queue, count_jobs
 from specdiff.storage.model_runs import Usage, list_usage, spent_this_month
 from specdiff.storage.reviews import Agreement, count_agreement
 from specdiff.storage.sources import list_sources
@@ -25,6 +26,7 @@ class Metrics(BaseModel):
     spent_this_month_usd: Decimal
     usage: list[Usage]  # Every model that was ever called.
     agreement: Agreement  # Between a person and the model that checks files.
+    jobs: Queue  # What the worker has to do.
     quality: Quality
 
 
@@ -35,6 +37,7 @@ def get_metrics(app: App, tenant_id: Tenant) -> Metrics:
         usage = list_usage(connection, tenant_id)
         spent = spent_this_month(connection, tenant_id)
         agreement = count_agreement(connection, tenant_id)
+        jobs = count_jobs(connection, tenant_id)
     limits = (
         app.judge and app.judge.limits.monthly_usd,
         app.meaning and app.meaning.monthly_usd,
@@ -51,5 +54,6 @@ def get_metrics(app: App, tenant_id: Tenant) -> Metrics:
         spent_this_month_usd=spent,
         usage=usage,
         agreement=agreement,
+        jobs=jobs,
         quality=load_quality(),
     )

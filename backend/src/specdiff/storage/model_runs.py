@@ -14,6 +14,7 @@ from uuid import UUID
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
+from specdiff.correlation import current_trace
 from specdiff.models.provider import Reply
 from specdiff.storage.schema import model_run, tenant
 
@@ -119,6 +120,7 @@ def start_run(
                 **asdict(question),
                 status="running",
                 cost_usd=_round_up(highest_cost),
+                trace_id=current_trace(),
             )
             .on_conflict_do_nothing(
                 index_elements=["tenant_id", "input_sha256"],

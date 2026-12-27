@@ -62,6 +62,30 @@
   width: 42%;
 }
 
+.repositories th:first-child {
+  width: 34%;
+}
+
+.repositories th:nth-child(2) {
+  width: 26%;
+}
+
+.freshness {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem 1rem;
+}
+
+.freshness p {
+  flex: 1 1 12rem;
+}
+
+.freshness .trouble {
+  color: var(--error-ink);
+}
+
 .change-link {
   display: grid;
   gap: 0.3125rem;

@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { count, visible } from "@/lib/text";
 import type { ModelInUse, Repository } from "@/lib/types";
 
@@ -20,11 +22,8 @@ export function CodeSummary(props: {
     return (
       <div className="notice">
         <p>
-          SpecDiff can also look for code, tests and documents that a change may affect. Add a Git repository
-          once, from the SpecDiff folder:
-        </p>
-        <p>
-          <code className="command">python -m uv run --project backend python scripts/add_repository.py FOLDER</code>
+          SpecDiff can also look for code, tests and documents that a change may affect. First{" "}
+          <Link href="/repositories">add a Git repository</Link>.
         </p>
       </div>
     );
@@ -50,7 +49,7 @@ export function CodeSummary(props: {
       <p className="quiet">
         Commit {chosen.commit_sha.slice(0, 10)}, {count(chosen.file_count, "file")}
         {chosen.skipped_count > 0 && `, ${chosen.skipped_count.toLocaleString("en")} more could not be read as text`}.
-        Newer commits are searched after you add them.
+        <Link href="/repositories">Look for newer commits</Link>
       </p>
       {model && !model.is_local && (
         <p className="quiet">

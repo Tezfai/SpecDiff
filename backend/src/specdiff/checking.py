@@ -27,6 +27,8 @@ from specdiff.models.provider import InvalidAnswerError, Provider, fingerprint
 from specdiff.storage.model_runs import CheckedPiece, Limits, find_answered_run, find_answers
 from specdiff.storage.snapshots import load_piece
 
+TOO_LONG = "This change is too long for the model. Check it yourself."
+
 
 class NotCheckableError(ValueError):
     """No model may see this. The message is for people."""
@@ -48,7 +50,7 @@ class Checker:
     ) -> Finding:
         """`versions` are those of the document. The piece must be in this snapshot."""
         if not can_check(change):
-            raise NotCheckableError("This change is too long for the model. Check it yourself.")
+            raise NotCheckableError(TOO_LONG)
         with engine.connect() as connection:
             stored = load_piece(connection, tenant_id, snapshot_id, piece_id)
             piece = Piece(stored.path, stored.line_start, stored.text)
@@ -81,8 +83,11 @@ class Checker:
         """The call that gave the answer that `recall` returns, if there is one."""
         if not self.recall(connection, tenant_id, change, {piece_id: piece}):
             return None
-        key = fingerprint(self.provider, build_request(change, piece))
-        return find_answered_run(connection, tenant_id, key)
+        return find_answered_run(connection, tenant_id, self.key(change, piece))
+
+    def key(self, change: Change, piece: Piece) -> str:
+        """Names one question: its words, the instructions, the model and the model's settings."""
+        return fingerprint(self.provider, build_request(change, piece))
 
     def recall(
         self,
@@ -94,10 +99,7 @@ class Checker:
         """Return the answers that are stored already, checked again."""
         if not can_check(change) or not pieces:
             return {}
-        hashes = {
-            piece_id: fingerprint(self.provider, build_request(change, piece))
-            for piece_id, piece in pieces.items()
-        }
+        hashes = {piece_id: self.key(change, piece) for piece_id, piece in pieces.items()}
         answers = find_answers(connection, tenant_id, set(hashes.values()))
         found = {}
         for piece_id, key in hashes.items():

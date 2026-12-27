@@ -6,7 +6,7 @@
 > document it replaces and shows what changed, even if text was moved or renumbered, with exact source lines. Rules show
 > changes such as 60 to 15 minutes or "should" to "shall", and say when they cannot tell. An AI model can be asked about some of
 > those; this is off by default. For each change, SpecDiff can also list the code, tests and documents in a Git repository that may still
-> follow the earlier version. You mark which files belong to the requirement, and it tells you when either changed since. Reads Word (`.docx`), Markdown and plain text; no PDF yet. See [how it works](docs/architecture.md).
+> follow the earlier version, also in a public repository on GitHub. You mark which files belong to the requirement, and it tells you when either changed since. Reads Word (`.docx`), Markdown and plain text; no PDF yet. See [how it works](docs/architecture.md).
 
 ## The problem
 
@@ -65,8 +65,8 @@ python -m uv sync --project backend
 npm ci --prefix frontend
 ```
 
-Start everything (database, migrations, API and screens), then open http://127.0.0.1:3000. Ctrl+C stops the API and
-screens:
+Start everything (database, migrations, API, worker and screens), then open http://127.0.0.1:3000. Ctrl+C stops all but the
+database:
 
 ```powershell
 python -m uv run --project backend python scripts/dev.py
@@ -76,8 +76,10 @@ To try it, upload `examples/ledgerlite/specs/security-v1.md`, save it, and then 
 For Word, do the same with `retention-v1.docx` and `retention-v2.docx` in `backend/tests/word`.
 To go back to an earlier version, upload that file again.
 
-To find affected code, add a Git repository from your computer, and again after new commits. Only committed text files are read, and
-nothing in it is changed. Then press "Find affected code" beside a change:
+To find affected code, open "Repositories" and add a public repository on GitHub by its name, such as `owner/name`. SpecDiff loads it in the background,
+without signing in, and never changes anything in it. "Check now" looks for new commits. Then press "Find affected code" beside a change.
+
+A Git repository on your computer, also a private one, is added with a command. Run it again after new commits. Only committed text files are read:
 
 ```powershell
 python -m uv run --project backend python scripts/add_repository.py C:/path/to/repository
@@ -86,12 +88,25 @@ python -m uv run --project backend python scripts/add_repository.py C:/path/to/r
 Beside each result, two decisions are yours, and both are kept:
 
 - **This change:** "Needs work" or "Not affected". It holds for this change only. "Undo" takes it back.
-- **This file:** "Related" or "Not related" to the requirement. SpecDiff asks you to check it again when either changes.
+- **This file:** "Related" or "Not related" to the requirement. SpecDiff asks you to check it again when either changes. For a related file you can
+  also say whether it builds, tests or describes the requirement, or sets its values.
 
 **"Ask AI" beside a result** asks a model whether that part of the file really needs work, and shows the lines it points to. It is off by
 default. Put `SPECDIFF_CHECKER=simulated` in `.env` to try the button with made-up answers. `openai` costs money and sends the change and up to
 40 lines of that file to OpenAI. In [a test with made-up projects](evals/reports/2026-12-26-checking-suggestions.md)
 it was right about 88 of the 91 results that it pointed out, and missed none.
+
+**"Ask AI about all"** does the same for every result with one press, and shows before what it can cost at most. The questions are asked in the background by a second program,
+the worker, so you can leave the page, and they go on after a restart. `scripts/dev.py` starts the worker too. To start it alone, set the same variables as
+for the API and run this in the `backend` folder:
+
+```powershell
+python -m uv run python -m specdiff.worker
+```
+
+**GitHub can tell SpecDiff about new commits** if SpecDiff has an address that GitHub can reach. Put at least 20 random characters in
+`SPECDIFF_GITHUB_WEBHOOK_SECRET`. In the settings of the repository, add a webhook for push events with the address `/api/github/webhook`, the content type
+`application/json` and the same secret. This was tested only with messages made up for the tests.
 
 **Search by meaning** can also find files that use other words. It is off by default. In [a test with made-up projects](evals/reports/2026-12-25-search-by-meaning.md)
 it raised the share of affected places found from 73% to 91%, but it always suggests something, even if nothing is affected.
@@ -134,7 +149,7 @@ are made up.
 `SPECDIFF_OPENAI_API_KEY` and `SPECDIFF_OPENAI_MONTHLY_LIMIT_USD`.
 
 Settings are environment variables; [.env.example](.env.example) lists them. `scripts/dev.py` supplies local defaults and gives
-`.env` to the API. Variables set in the terminal win over that file. Started in another way, such as for evaluations, SpecDiff
+`.env` to the API and the worker. Variables set in the terminal win over that file. Started in another way, such as for evaluations, SpecDiff
 reads only real environment variables. There is no sign-in
 yet, so the API runs only in the `local` environment and answers only pages on the same computer.
 
@@ -150,6 +165,7 @@ None are required. PostgreSQL runs locally in Docker; a hosted database is neede
 | Service | First needed | Setup |
 |---|---|---|
 | OpenAI | to use either "Ask AI" button or search by meaning for real | a key, a monthly limit here, and the same limit in the OpenAI dashboard |
+| GitHub | to add a public repository by its name | none |
 | Local embedding model, such as Ollama | instead of OpenAI for search by meaning | install it yourself; nothing leaves the computer |
 
 ## Documentation

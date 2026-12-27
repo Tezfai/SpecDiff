@@ -1,7 +1,7 @@
 """Use the built screens in a real browser, with a server and a database of their own.
 
-Needs PostgreSQL, `npm run check --prefix frontend` first, and Chrome or Edge. Models are simulated,
-so nothing is sent anywhere. The steps are in `frontend/tests/screens.test.ts`.
+Needs PostgreSQL, `npm run check --prefix frontend` first, and Chrome or Edge. Models and GitHub are
+simulated, so nothing is sent anywhere. The steps are in `frontend/tests/screens.test.ts`.
 
 Usage: uv run --project backend python scripts/check_screens.py
 """
@@ -21,6 +21,7 @@ from dev import BACKEND, FRONTEND, ROOT, stop
 
 sys.path.append(str(BACKEND / "tests"))
 from conftest import migrate, temporary_database
+from githubfake import fake_github
 
 LEDGERLITE = ROOT / "examples" / "ledgerlite"
 WAIT_SECONDS = 60
@@ -68,9 +69,14 @@ def main() -> int:
     screens = f"http://127.0.0.1:{screen_port}"
     servers: list[subprocess.Popen[bytes]] = []
     # On Windows a server that was just stopped can hold a file for another moment.
-    with temporary_database() as engine, TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+    with (
+        temporary_database() as engine,
+        TemporaryDirectory(ignore_cleanup_errors=True) as folder,
+        fake_github(Path(folder) / "github") as github,
+    ):
         with engine.begin() as connection:
             migrate(connection)
+        shop = github.add("acme/shop", 4711, {"session.py": b"SESSION_MINUTES = 60\n"})
         environment = {
             # The settings of the person who runs this must not reach a paid service.
             **{name: x for name, x in os.environ.items() if not name.startswith("SPECDIFF_")},
@@ -80,6 +86,9 @@ def main() -> int:
             "SPECDIFF_STORAGE_DIR": str(Path(folder) / "storage"),
             "SPECDIFF_CLASSIFIER": "simulated",
             "SPECDIFF_CHECKER": "simulated",
+            "SPECDIFF_GITHUB_API_URL": github.client.api,
+            "SPECDIFF_GITHUB_URL": github.client.web,
+            "SHOP": str(shop.path),  # So that a step can add a commit.
             "NEXT_TELEMETRY_DISABLED": "1",
             "SCREENS_URL": screens,
             # The built screens know only the usual address of the API, where the SpecDiff of the
@@ -103,6 +112,8 @@ def main() -> int:
                 server = subprocess.Popen(command, cwd=directory, env=environment)  # noqa: S603
                 servers.append(server)
                 wait_for(url, server)
+            worker = [sys.executable, "-m", "specdiff.worker"]
+            servers.append(subprocess.Popen(worker, cwd=BACKEND, env=environment))  # noqa: S603
             tests = [node, "--test", "--test-reporter=spec", "tests/screens.test.ts"]
             return subprocess.run(tests, cwd=FRONTEND, env=environment, check=False).returncode  # noqa: S603
         finally:

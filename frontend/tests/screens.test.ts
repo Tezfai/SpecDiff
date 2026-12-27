@@ -4,7 +4,8 @@
  */
 
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { after, before, test as step } from "node:test";
@@ -13,7 +14,7 @@ import type { AxeResults } from "axe-core";
 import { type Browser, chromium, type Locator, type Page } from "playwright-core";
 
 // With SCREENSHOTS, a folder, every inspected screen is saved there as a picture.
-const { API_URL = "", SCREENS_URL = "", SPECS = "", SCREENSHOTS } = process.env;
+const { API_URL = "", SCREENS_URL = "", SPECS = "", SHOP = "", SCREENSHOTS } = process.env;
 const WIDTHS = [1440, 1024, 375];
 const TIMEOUT = 10_000;
 const axe = await readFile(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
@@ -182,8 +183,50 @@ test("affected code is found, checked and decided about", async () => {
 
   await button(/^Related/, place).click();
   await shown(change.getByRole("heading", { name: "Linked files" }));
+  const kinds = change.getByRole("group", { name: /^What app\/auth\/session\.py does/ });
+  await shown(kinds.getByText("Its name suggests “Builds it”."));
+  await button(/^Builds it/, kinds).click();
+  await gone(kinds.getByText("Its name suggests"));
+  assert.equal(await button(/^Builds it/, kinds).getAttribute("aria-pressed"), "true");
   await needsWork.click();
   await shown(change.getByText("You decided about 1 of"));
+});
+
+test("questions that wait are shown and can be taken back", async () => {
+  const change = row("15 minutes of inactivity");
+  const total = await change.locator("ol > li").count();
+  assert.ok(total > 2);
+  await shown(change.getByText(`AI has answered 1 of ${total}`));
+  // The made-up model answers at once, so here the server seems to have no worker.
+  const note = "Nothing is being asked right now.";
+  const places = /\/checks(\/start)?$/;
+  await page.route(places, async (route) => {
+    const { pathname } = new URL(route.request().url());
+    const answer = await route.fetch({ url: API_URL + pathname.replace("/start", "") });
+    const known = (await answer.json()) as { findings: Record<string, unknown> };
+    const { pieces } = route.request().postDataJSON() as { pieces: string[] };
+    const waiting = pieces.filter((piece) => !(piece in known.findings));
+    await route.fulfill({ response: answer, json: { ...known, waiting, note } });
+  });
+  await button(`Ask AI about the other ${total - 1}`, change).click();
+  await shown(change.getByText(`${total - 1} still to come.`));
+  await shown(change.getByText(note));
+  assert.equal(await change.getByText("Waiting for AI…").count(), total - 1);
+  await eventually(() => hasFocus(change.getByText(/still to come/)), "the keyboard continues from the status");
+  await inspect("waiting for answers");
+  await button("Stop asking", change).click();
+  await shown(button(`Ask AI about the other ${total - 1}`, change));
+  await page.unroute(places);
+});
+
+test("the AI is asked about all other places in the background", async () => {
+  const change = row("15 minutes of inactivity");
+  const total = await change.locator("ol > li").count();
+  await button(`Ask AI about the other ${total - 1}`, change).click();
+  await shown(change.getByText(`AI has answered ${total} of ${total}`));
+  assert.equal(await change.getByRole("group", { name: /^AI answer/ }).count(), total);
+  assert.equal(await button(/^Ask AI/, change).count(), 0);
+  await inspect("all places answered");
 });
 
 test("decisions are still there after a reload", async () => {
@@ -191,6 +234,7 @@ test("decisions are still there after a reload", async () => {
   const change = row("15 minutes of inactivity");
   await button(/^Find affected code/, change).click();
   await shown(change.getByRole("heading", { name: "Linked files" }));
+  await shown(change.getByText("builds this requirement."));
   await shown(change.getByText("You decided about 1 of"));
 });
 
@@ -253,6 +297,45 @@ test("a name that is in use is refused", async () => {
   await inspect("refused name");
   await button("Cancel").click();
   await shown(heading("Travel"));
+});
+
+test("a repository on GitHub is followed", async () => {
+  await page.getByRole("link", { name: "Repositories" }).click();
+  await shown(heading("Repositories"));
+  await shown(page.getByRole("rowheader", { name: "ledgerlite On this computer" }));
+  const name = page.getByLabel("Public repository on GitHub");
+  for (const [wrong, answer] of [
+    ["shop", "Write the repository as owner/name"],
+    ["acme/nothing", "GitHub has no public repository with this name."],
+  ] as const) {
+    await name.fill(wrong);
+    await page.keyboard.press("Enter");
+    await shown(page.getByRole("alert").filter({ hasText: answer }));
+    await eventually(() => hasFocus(name), "the keyboard stays in the name");
+  }
+  await inspect("refused repository");
+
+  await name.fill("acme/shop");
+  await page.keyboard.press("Enter");
+  const shop = page.getByRole("row").filter({ hasText: "acme/shop" });
+  await shown(shop.getByText("Last checked"));
+  await gone(page.getByRole("alert").filter({ hasText: "GitHub" }));
+  await shown(shop.getByText("1 file"));
+  const commit = shop.locator("code");
+  const first = await commit.innerText();
+
+  await writeFile(join(SHOP, "timeout.md"), "Sessions end after 60 minutes.\n");
+  const identity = ["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"];
+  execFileSync("git", ["add", "."], { cwd: SHOP });
+  execFileSync("git", [...identity, "commit", "-q", "-m", "Second"], { cwd: SHOP });
+  const look = button("Check now for new commits in acme/shop");
+  await look.focus();
+  await page.keyboard.press("Enter");
+  await shown(shop.getByText("2 files"));
+  await shown(shop.getByText("Last checked"));
+  assert.notEqual(await commit.innerText(), first);
+  assert.ok(await hasFocus(look), "the keyboard stays at the button");
+  await inspect("repositories");
 });
 
 test("the metrics are shown", async () => {

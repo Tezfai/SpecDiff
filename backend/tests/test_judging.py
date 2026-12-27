@@ -182,18 +182,20 @@ def test_an_invalid_answer_is_asked_again_once(
     assert runs(workspace)[0].output == INVENTED
 
     provider = FakeProvider(reply("x"), reply("y"), reply(), model="m2")
-    with pytest.raises(NoAnswerError, match="discarded"):
+    with pytest.raises(NoAnswerError, match="discarded") as raised:
         judge(provider).judge(workspace.engine, workspace.tenant_id, pair)
+    assert raised.value.retry_after is None
     assert len(provider.requests) == 2
 
 
 @pytest.mark.parametrize(
-    ("error", "calls", "status", "cost"),
+    ("error", "calls", "status", "cost", "later"),
     [
-        (ModelError("rate_limit_exceeded", retry_after=2), 2, "failed", "0"),
-        (ModelError("rate_limit_exceeded", retry_after=60), 1, "failed", "0"),
-        (ModelError("insufficient_quota"), 1, "failed", "0"),
-        (ModelError("connection_lost", may_have_cost=True), 1, "unknown", "0.1"),
+        (ModelError("rate_limit_exceeded", retry_after=2), 2, "failed", "0", 2),
+        (ModelError("rate_limit_exceeded", retry_after=60), 1, "failed", "0", 60),
+        (ModelError("insufficient_quota"), 1, "failed", "0", None),
+        # Nobody is kept waiting for a second try that may cost again. A background job may try.
+        (ModelError("connection_lost", may_have_cost=True), 1, "unknown", "0.1", 0),
     ],
 )
 def test_a_failed_call_is_recorded_with_what_it_may_have_cost(
@@ -204,10 +206,12 @@ def test_a_failed_call_is_recorded_with_what_it_may_have_cost(
     calls: int,
     status: str,
     cost: str,
+    later: float | None,
 ) -> None:
     provider = FakeProvider(error, error, error)
-    with pytest.raises(NoAnswerError, match=error.code):
+    with pytest.raises(NoAnswerError, match=error.code) as raised:
         judge(provider).judge(workspace.engine, workspace.tenant_id, pair)
+    assert raised.value.retry_after == later
 
     found = [(run.status, run.error, run.cost_usd) for run in runs(workspace)]
     assert found == [(status, error.code, Decimal(cost))] * calls

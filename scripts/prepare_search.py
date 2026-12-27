@@ -17,8 +17,9 @@ import sqlalchemy as sa
 from dev import LOCAL_SETTINGS, ROOT
 
 from specdiff.config import Settings
-from specdiff.main import create_meaning
 from specdiff.meaning import MeaningError
+from specdiff.services import create_meaning
+from specdiff.storage.database import for_tenant, open_database
 from specdiff.storage.snapshots import list_repositories
 from specdiff.storage.sources import local_workspace
 
@@ -46,9 +47,10 @@ def main() -> int:
     if meaning is None or settings.database_url is None:
         print("Search by meaning is off. Set SPECDIFF_EMBEDDER in .env, see .env.example.")
         return 1
-    engine = sa.create_engine(settings.database_url.get_secret_value())
+    everything = open_database(settings.database_url.get_secret_value())
     try:
-        tenant_id = local_workspace(engine).tenant_id
+        tenant_id = local_workspace(everything).tenant_id
+        engine = for_tenant(everything, tenant_id)
         with engine.connect() as connection:
             stored = list_repositories(connection, tenant_id)
         chosen = [item for item in stored if options.name in (None, item.name)]
@@ -86,7 +88,7 @@ def main() -> int:
         print("The database is not ready. Start SpecDiff first: scripts/dev.py", file=sys.stderr)
         return 1
     finally:
-        engine.dispose()
+        everything.dispose()
     return 0
 
 

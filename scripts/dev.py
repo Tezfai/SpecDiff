@@ -1,6 +1,7 @@
-"""Start SpecDiff locally: database, migrations, API and frontend. Ctrl+C stops the last two.
+"""Start SpecDiff locally: database, migrations, API, worker and screens. Ctrl+C stops it.
 
-The screens update by themselves. After changing backend code, stop this and start it again.
+The screens update by themselves. After changing backend code, stop this and start it again. The
+database keeps running, and background jobs that were stopped go on after the next start.
 
 Usage: uv run --project backend python scripts/dev.py
 """
@@ -24,7 +25,7 @@ LOCAL_SETTINGS = {
 
 
 def stop(server: subprocess.Popen[bytes]) -> None:
-    """Both servers start children. Windows would leave those running and holding their ports."""
+    """Servers start children. Windows would leave those running and holding their ports."""
     if os.name == "nt":
         command = ["taskkill", "/T", "/F", "/PID", str(server.pid)]
         subprocess.run(command, capture_output=True, check=False)  # noqa: S603
@@ -52,15 +53,19 @@ def main() -> int:
 
     # No --reload: on Windows it can wait forever while the old code keeps answering.
     api = [sys.executable, "-m", "uvicorn", "--factory", "specdiff.main:create_app"]
-    # Only the API reads .env, because only the API needs secrets. Variables set outside it win.
+    api += ["--no-access-log"]  # SpecDiff writes its own line for each request.
+    worker = [sys.executable, "-m", "specdiff.worker"]
+    # The screens never get .env, because they need no secrets. Variables set outside it win.
     if (ROOT / ".env").exists():
-        api += ["--env-file", str(ROOT / ".env")]
+        for program in (api, worker):
+            program += ["--env-file", str(ROOT / ".env")]
     screen = [node, str(next_command), "dev", "--hostname", "127.0.0.1"]
     servers = [
         subprocess.Popen(api, cwd=BACKEND, env=environment),  # noqa: S603
+        subprocess.Popen(worker, cwd=BACKEND, env=environment),  # noqa: S603
         subprocess.Popen(screen, cwd=FRONTEND, env=environment),  # noqa: S603
     ]
-    print("\nOpen http://127.0.0.1:3000 when both servers are ready. Press Ctrl+C to stop.\n")
+    print("\nOpen http://127.0.0.1:3000 when the servers are ready. Press Ctrl+C to stop.\n")
     try:
         while all(server.poll() is None for server in servers):
             time.sleep(0.5)
@@ -69,7 +74,7 @@ def main() -> int:
     finally:
         for server in servers:
             stop(server)
-    print("One of the servers stopped, so the other was stopped too.")
+    print("One of the programs stopped, so the others were stopped too.")
     return 1
 
 

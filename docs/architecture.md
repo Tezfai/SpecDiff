@@ -14,11 +14,16 @@ flowchart LR
     A --> P[(PostgreSQL + pgvector)]
     A --> F[(Original files)]
     A -. off by default .-> M[Language and embedding models]
-    G[Local Git repository] -- script, read only --> P
+    P -- waiting jobs --> W[Worker]
+    W -. off by default .-> M
+    G[Public GitHub repository] -- read only --> W
+    G -. signed message after a push .-> A
+    L[Local Git repository] -- script, read only --> P
 ```
 
-It is one application, not a set of services. PostgreSQL holds the versions, links, search index, vectors and the record of every model
-call, so one transaction covers what belongs together and there is one system to run.
+It is one application, not a set of services. The API and the worker are two programs made of the same code. PostgreSQL holds the versions, links,
+search index, vectors, waiting jobs and the record of every model call, so one transaction covers what belongs together and there is one
+system to run.
 
 | Part of `backend/src/specdiff` | What it does | What it may not do |
 |---|---|---|
@@ -26,8 +31,10 @@ call, so one transaction covers what belongs together and there is one system to
 | `compare/` | matches passages, applies the change rules, prepares and checks a model's answer | use the database or the network |
 | `storage/` | tables, original files, search | decide what a change means |
 | `models/` | calls a model | know what a requirement is |
-| `judging.py`, `checking.py`, `meaning.py`, `tracing.py`, `library.py` | combine the parts above | |
+| `github.py` | reads public repositories, checks what GitHub sends | sign in, write to GitHub, or know what a requirement is |
+| `judging.py`, `checking.py`, `meaning.py`, `tracing.py`, `library.py`, `following.py` | combine the parts above | |
 | `api/` | HTTP routes, one module for each subject | |
+| `worker.py`, `check_jobs.py` | do background jobs | answer a person directly |
 
 ## From two files to a list of changes
 
@@ -47,14 +54,16 @@ Every line that was read ends up in the comparison, so nothing disappears withou
 
 ## From a change to affected files
 
-A repository is stored as a snapshot of one commit. Files are read straight from Git and never checked out or run.
+A repository is stored as a snapshot of one commit. Files are read straight from Git and never checked out or run. It comes from a folder on your
+computer or from GitHub.
 
 - **Text search** looks for the earlier value in the ways code writes it: 60 minutes is also `3600`, `60m` and `1h`. Names such as
   `idleTimeout` are split into words. Rare words count more.
 - **Search by meaning** can be added with an embedding model, from OpenAI or on your own computer. Both lists are combined by
   place (reciprocal rank fusion). If the model fails, text search answers alone and the screen says so.
 - **Links** are decisions of a person: related or not related. They belong to one version of the requirement and one version of the
-  file. When either changes, SpecDiff asks to check the link again.
+  file. When either changes, SpecDiff asks to check the link again. A person can also say what a related file does: build, test or describe the
+  requirement, or set its values. The name of the file suggests one, and nothing is stored until a person says it.
 - **Reviews** are decisions of a person about one place and one change: needs work or not affected. They belong to the exact words of the
   change and to one version of the file. If the file changes, the decision is shown as made before that. Nothing is overwritten: each new
   decision is a new row, with the model's answer that was there at that moment. The metrics page counts how often both agreed.
@@ -64,7 +73,37 @@ A repository is stored as a snapshot of one commit. Files are read straight from
   default and has its own setting, because it sends parts of files. On synthetic projects, 88 of the 91 results that a model pointed out really
   needed work, and it missed none ([report](../evals/reports/2026-12-26-checking-suggestions.md)).
 
+- **All suggestions can be checked with one button.** The highest possible cost is shown before. Each place is its own background job, so the page can be
+  closed, and one failure does not touch the others. Every place then shows an answer, that it still waits, or why there is none.
+
 Results are suggestions, not proof that a file must change.
+
+## Background jobs
+
+Work that takes long is a row in a table, and a separate program, the worker, does it. If the worker crashes, nothing is lost:
+
+- **A worker holds a job for one minute** and renews that while it works. If it dies, another worker takes the job. A worker that was only slow
+  cannot save anything about a job that it lost.
+- **The same work waits only once,** however often the button is pressed, and an answer that is known already is never paid for again.
+- **What may work later is tried again,** at most five times and with growing pauses. What cannot work, such as a reached limit, fails at once and says why.
+- **A question is only sent to the model that it was asked for.** If the settings changed in between, the job fails instead.
+- **Jobs and logs hold no text** from documents or code, only the places where it is stored.
+
+The tests stop a real worker in the middle of a call and let another one finish its job.
+
+## Following a repository on GitHub
+
+A public repository is added by its name. The worker loads the newest commit, without history, and stores it as a snapshot.
+
+- **A message from GitHub only says that something changed.** The worker then asks GitHub which commit is the newest. So a message that is late, repeated, lost
+  or in the wrong order cannot store anything wrong. If no message can reach SpecDiff, "Check now" does the same.
+- **Messages are checked before they are read.** The signature must fit the exact bytes. The message and its jobs are saved together, and the same message
+  twice does nothing.
+- **A repository is known by its number on GitHub,** so a new name changes nothing, and another repository with the old name is not mistaken for it.
+- **The branch may go back.** The commit that is searched is the newest one on the branch, not the one that was stored last.
+- **Nothing signs in.** SpecDiff has no access to private repositories, and the passwords that Git knows on the same computer are shut out.
+
+This was tested against a stand-in for GitHub. Reading public repositories was also tried with the real one, and receiving messages was not.
 
 ## Data
 
@@ -72,6 +111,10 @@ Results are suggestions, not proof that a file must change.
   earlier text, that is a new version, because it is what became valid then.
 - **The version of each method is recorded** beside its result, so an old result is never mistaken for a new one.
 - **Every row belongs to a tenant.** Links between rows include the tenant, so the database itself refuses a link across tenants.
+- **The database shows each request only the rows of its tenant** (row-level security), even if a query forgets to ask for them. The queue of jobs has a role of its own, which
+  sees the jobs of all tenants but no text. A test tries to read, add, change and delete rows of another tenant in every table.
+- **One ID connects a request with its jobs and model calls.** It is in the log, in the database and in the answer. An unexpected error shows it as a reference. The log has no words
+  from documents or code.
 
 ## Security
 
@@ -80,7 +123,8 @@ Results are suggestions, not proof that a file must change.
 - **Models get no tools and no credentials.** They cannot write anywhere, and their answers are checked before they are shown.
 - **Models are off by default.** Each call is recorded with its highest possible cost before it is made, and stops at a monthly limit.
 - **Files that seem to hold passwords or keys are never sent.** These are simple rules, not a complete scanner.
-- **There is no sign-in yet.** The API runs only on your own computer and refuses requests from other websites. Do not put it on a server.
+- **There is no sign-in yet.** The API runs only on your own computer and refuses requests from other websites. Do not put it on a server. The only address that would work there
+  is the one for signed messages from GitHub.
 
 ## Quality
 
@@ -96,10 +140,10 @@ quality on real documents.
 
 ## Not built yet
 
-- Checking all suggested files at once. A person asks about one at a time, and the search often suggests something when nothing is affected.
+- A search that knows when nothing is affected. It often suggests something anyway.
 - A record of who decided. Decisions are kept with their time, but without sign-in there is no person to name.
-- The kind of a link, such as "implements" or "tests".
-- PDF files, sign-in, background jobs, and hosted use.
+- PDF files, sign-in, and hosted use.
+- Private repositories on GitHub. A copy on your computer can be added with a script.
 - Creating GitHub issues. When this comes, nothing will be written without approval.
 
 SpecDiff does not change source code and does not say whether something complies with a rule or law.

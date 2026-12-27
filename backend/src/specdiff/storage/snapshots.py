@@ -2,14 +2,17 @@
 
 import hashlib
 from collections import defaultdict
+from collections.abc import Collection
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 from uuid import UUID
 
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
+from specdiff.compare.impact import Piece
 from specdiff.ingest.chunks import Chunk, chunk_text
 from specdiff.ingest.repository import (
     INDEXER_VERSION,
@@ -23,6 +26,7 @@ from specdiff.storage.ownership import NotFoundError, require_source
 from specdiff.storage.schema import (
     artifact_chunk,
     artifact_version,
+    repository_head,
     repository_snapshot,
     snapshot_artifact,
     source,
@@ -64,13 +68,14 @@ class StoredPiece:
 
 @dataclass(frozen=True, slots=True)
 class Repository:
-    """A repository and its snapshot that was stored last."""
+    """A repository and its current snapshot."""
 
     id: UUID
     name: str
     snapshot_id: UUID
     commit_sha: str
-    created_at: datetime
+    created_at: datetime  # When this commit was stored.
+    seen_at: datetime  # When this commit was last seen to be the newest.
     file_count: int
     skipped_count: int  # Files that were left out, such as pictures.
 
@@ -114,17 +119,27 @@ def list_repositories(connection: sa.Connection, tenant_id: UUID) -> list[Reposi
             snapshot.id,
             snapshot.commit_sha,
             snapshot.created_at,
+            repository_head.c.seen_at,
             files,
             sa.func.jsonb_array_length(snapshot.skipped),
         )
         .join_from(
             source,
+            repository_head,
+            sa.and_(
+                repository_head.c.tenant_id == source.c.tenant_id,
+                repository_head.c.source_id == source.c.id,
+            ),
+        )
+        .join(
             repository_snapshot,
-            sa.and_(snapshot.tenant_id == source.c.tenant_id, snapshot.source_id == source.c.id),
+            sa.and_(
+                snapshot.tenant_id == repository_head.c.tenant_id,
+                snapshot.id == repository_head.c.snapshot_id,
+            ),
         )
         .where(source.c.tenant_id == tenant_id)
-        .ext(postgresql.distinct_on(source.c.name, source.c.id))
-        .order_by(source.c.name, source.c.id, snapshot.created_at.desc(), snapshot.id)
+        .order_by(source.c.name, source.c.id)
     )
     return [Repository(*row) for row in rows]
 
@@ -137,26 +152,22 @@ def store_snapshot(
     source_id: UUID,
     repository: Path,
     revision: str,
+    seen_at: datetime | None = None,
 ) -> StoredSnapshot:
-    """Store the commit that `revision` names right now.
+    """Store the commit that `revision` names right now, and make it the current one.
 
     Safe to repeat and to run at the same time. `repository` is a folder on this machine: never take
-    it from a user without checking that they may read it.
+    it from a user without checking that they may read it. `seen_at` says when the folder had this
+    commit, by the clock of the database. Of several at the same time, the latest becomes current.
     """
     with engine.connect() as connection:
         require_source(connection, tenant_id, source_id, "repository")
+        seen_at = seen_at or connection.execute(sa.select(sa.func.clock_timestamp())).scalar_one()
 
     commit_sha = resolve_commit(repository, revision)
-    identity = {
-        "tenant_id": tenant_id,
-        "source_id": source_id,
-        "commit_sha": commit_sha,
-        "indexer_version": INDEXER_VERSION,
-    }
-    existing = sa.select(repository_snapshot.c.id).filter_by(**identity)
-    with engine.connect() as connection:
-        if (snapshot_id := connection.scalar(existing)) is not None:
-            return StoredSnapshot(snapshot_id, commit_sha, created=False)
+    if stored := use_stored_snapshot(engine, tenant_id, source_id, commit_sha, seen_at):
+        return stored
+    identity = _identity(tenant_id, source_id, commit_sha)
 
     contents = read_files(repository, commit_sha)
     for file in contents.files:
@@ -172,9 +183,11 @@ def store_snapshot(
             .returning(repository_snapshot.c.id)
         )
         if snapshot_id is None:
-            return StoredSnapshot(
-                connection.execute(existing).scalar_one(), commit_sha, created=False
-            )
+            existing = sa.select(repository_snapshot.c.id).filter_by(**identity)
+            snapshot_id = connection.execute(existing).scalar_one()
+            _set_head(connection, tenant_id, source_id, snapshot_id, seen_at)
+            return StoredSnapshot(snapshot_id, commit_sha, created=False)
+        _set_head(connection, tenant_id, source_id, snapshot_id, seen_at)
         if indexed:
             version_ids = _store_files(connection, tenant_id, source_id, indexed)
             connection.execute(
@@ -189,6 +202,48 @@ def store_snapshot(
                 ],
             )
     return StoredSnapshot(snapshot_id, commit_sha, created=True)
+
+
+def use_stored_snapshot(
+    engine: sa.Engine, tenant_id: UUID, source_id: UUID, commit_sha: str, seen_at: datetime
+) -> StoredSnapshot | None:
+    """Make this commit the current one if it is stored already. None if it is not."""
+    known = sa.select(repository_snapshot.c.id).filter_by(
+        **_identity(tenant_id, source_id, commit_sha)
+    )
+    with engine.begin() as connection:
+        if (snapshot_id := connection.scalar(known)) is None:
+            return None
+        _set_head(connection, tenant_id, source_id, snapshot_id, seen_at)
+    return StoredSnapshot(snapshot_id, commit_sha, created=False)
+
+
+def _identity(tenant_id: UUID, source_id: UUID, commit_sha: str) -> dict[str, Any]:
+    return {
+        "tenant_id": tenant_id,
+        "source_id": source_id,
+        "commit_sha": commit_sha,
+        "indexer_version": INDEXER_VERSION,
+    }
+
+
+def _set_head(
+    connection: sa.Connection,
+    tenant_id: UUID,
+    source_id: UUID,
+    snapshot_id: UUID,
+    seen_at: datetime,
+) -> None:
+    head = postgresql.insert(repository_head).values(
+        tenant_id=tenant_id, source_id=source_id, snapshot_id=snapshot_id, seen_at=seen_at
+    )
+    connection.execute(
+        head.on_conflict_do_update(
+            index_elements=["tenant_id", "source_id"],
+            set_={"snapshot_id": head.excluded.snapshot_id, "seen_at": head.excluded.seen_at},
+            where=repository_head.c.seen_at < head.excluded.seen_at,
+        )
+    )
 
 
 def load_snapshot(
@@ -282,6 +337,34 @@ def load_piece(
         if row.id == piece_id:
             return StoredPiece(row.path, row.line_start, row.text, "".join(x.text for x in rows))
     raise NotFoundError("piece not found")
+
+
+def load_pieces(
+    connection: sa.Connection, tenant_id: UUID, snapshot_id: UUID, piece_ids: Collection[UUID]
+) -> dict[UUID, Piece]:
+    """Like `load_piece` for many, in the order of `piece_ids` and without their whole files."""
+    piece, file, included = artifact_chunk.c, artifact_version.c, snapshot_artifact.c
+    rows = connection.execute(
+        sa.select(piece.id, file.path, piece.line_start, piece.text)
+        .join_from(
+            snapshot_artifact,
+            artifact_version,
+            sa.and_(file.tenant_id == included.tenant_id, file.id == included.artifact_version_id),
+        )
+        .join(
+            artifact_chunk,
+            sa.and_(piece.tenant_id == file.tenant_id, piece.artifact_version_id == file.id),
+        )
+        .where(
+            included.tenant_id == tenant_id,
+            included.snapshot_id == snapshot_id,
+            piece.id.in_(piece_ids),
+        )
+    )
+    found = {piece_id: Piece(*rest) for piece_id, *rest in rows}
+    if found.keys() != set(piece_ids):
+        raise NotFoundError("piece not found")
+    return {piece_id: found[piece_id] for piece_id in piece_ids}
 
 
 def _index(file: RepositoryFile) -> IndexedFile:

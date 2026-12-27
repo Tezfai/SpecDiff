@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 import type { Comparison, ModelInUse, Outcome, Repository, Row, RowInCode } from "@/lib/types";
 
@@ -25,13 +25,16 @@ export function AffectedCode(props: {
   const [open, setOpen] = useState(false);
   const id = useId();
   const label = open ? "Hide code" : "Find affected code";
-  const change: RowInCode = {
-    old: comparison.old.id,
-    new: comparison.new.id,
-    old_places: row.old.map((item) => item.place),
-    new_places: row.new.map((item) => item.place),
-    repository: repository.id,
-  };
+  const change: RowInCode = useMemo(
+    () => ({
+      old: comparison.old.id,
+      new: comparison.new.id,
+      old_places: row.old.map((item) => item.place),
+      new_places: row.new.map((item) => item.place),
+      repository: repository.id,
+    }),
+    [comparison, row, repository],
+  );
   return (
     <div className="detail">
       <button

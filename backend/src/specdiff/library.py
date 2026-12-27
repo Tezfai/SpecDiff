@@ -22,6 +22,7 @@ from specdiff.compare.impact import Change
 from specdiff.compare.recognition import Decision, Sheet, read_sheet, recognize
 from specdiff.ingest.formats import SourceFormat
 from specdiff.ingest.requirements import Issue, check_not_empty, parse_requirements
+from specdiff.storage.database import for_tenant
 from specdiff.storage.documents import load_document, load_file
 from specdiff.storage.files import CorruptFileError, FileStore
 from specdiff.storage.ownership import NotFoundError
@@ -81,7 +82,10 @@ class Recognized:
 
 
 class Library:
-    """Stored versions never change, so what is worked out about them can be kept in memory."""
+    """Stored versions never change, so what is worked out about them can be kept in memory.
+
+    What `for_tenant` returns can read the rows of that tenant only.
+    """
 
     def __init__(self, engine: sa.Engine, files: FileStore) -> None:
         self.engine = engine
@@ -90,6 +94,10 @@ class Library:
         self._count = lru_cache(maxsize=10_000)(self._count_outcomes)
         self._steps = lru_cache(maxsize=1_000)(self._matched_places)
         self._places = lru_cache(maxsize=1_000)(self._stored_positions)
+        self.for_tenant = lru_cache(maxsize=100)(self._for_tenant)
+
+    def _for_tenant(self, tenant_id: UUID) -> "Library":
+        return Library(for_tenant(self.engine, tenant_id), self.files)
 
     def compare(self, tenant_id: UUID, old: UUID, new: UUID) -> ComparedVersions:
         with self.engine.connect() as connection:

@@ -38,6 +38,12 @@ class Settings(BaseSettings):
     local_embedding_model: str | None = None
     local_embedding_url: str = "http://127.0.0.1:11434/v1"
 
+    # Where repositories are followed. Change it only for a GitHub server of your own.
+    github_url: str = "https://github.com"
+    github_api_url: str = "https://api.github.com"
+    # GitHub signs with it what it sends to /api/github/webhook. Off if it is not set.
+    github_webhook_secret: Annotated[SecretStr, Field(min_length=20)] | None = None
+
     @model_validator(mode="after")
     def _paid_calls_need_a_limit(self) -> Self:
         key = self.openai_api_key.get_secret_value() if self.openai_api_key else ""

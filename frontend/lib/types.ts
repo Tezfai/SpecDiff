@@ -184,8 +184,19 @@ export type Repository = {
   snapshot_id: string;
   commit_sha: string;
   created_at: string;
+  seen_at: string; // When this commit was last seen to be the newest.
   file_count: number;
   skipped_count: number;
+};
+
+/** A repository on GitHub. It is missing in `items` until its first commit was loaded. */
+export type Followed = {
+  id: string;
+  name: string;
+  address: string;
+  is_waiting: boolean; // SpecDiff is looking for new commits, or will soon.
+  is_overdue: boolean; // It waits, but nothing takes it.
+  problem: string | null; // Why the last look did not work, or why it takes longer.
 };
 
 /** A piece of a file. Its text and lines are exact. That it is affected is only a guess. */
@@ -206,13 +217,23 @@ export type Found = {
 /** A model that is set up. If it is not local, it receives words from documents or code. */
 export type ModelInUse = { provider: string; model: string; is_local: boolean };
 
-export type Repositories = { items: Repository[]; meaning: ModelInUse | null; checker: ModelInUse | null };
+export type Repositories = {
+  items: Repository[];
+  followed: Followed[];
+  meaning: ModelInUse | null;
+  checker: ModelInUse | null;
+};
+
+/** What a file does for a requirement. */
+export type Kind = "implements" | "tests" | "documents" | "configures";
 
 /** What a person decided about one file. It holds as long as nothing changed since. */
 export type FileLink = {
   file_id: string;
   path: string;
   state: "approved" | "rejected";
+  kind: Kind | null; // What a person said.
+  suggested_kind: Kind | null; // What the path looks like. A guess.
   decided_at: string;
   requirement_changed: boolean;
   file_changed: boolean;
@@ -240,6 +261,19 @@ export type Finding = {
   evidence: { line: number; before: string; text: string; after: string }[];
 };
 
+/** Places of one search, by piece. */
+export type PlacesInCode = RowInCode & { pieces: string[] };
+
+/** What the model said about places, and what is still open. Amounts of money are text. */
+export type Checks = {
+  findings: Record<string, Finding>;
+  waiting: string[]; // The server asks about these by itself.
+  problems: Record<string, string>; // Why there is no answer.
+  note: string | null; // Why it takes longer.
+  left: number; // Questions that this comparison may still use.
+  highest_cost_usd: string; // Of asking about the others.
+};
+
 /** What a person decided about one place, for this change only. */
 export type Review = {
   chunk_id: string;
@@ -264,8 +298,7 @@ export type Affected = {
         coverage: { pieces: number; prepared: number; left_out: number };
       })
     | null;
-  findings: Record<string, Finding>;
-  checks_left: number | null;
+  checks: Checks | null; // None without a model.
 };
 
 export type Excerpt = { before: string; text: string; after: string; first_line: number };
@@ -310,6 +343,7 @@ export type Metrics = {
     slowest_ms: number | null;
   }[];
   agreement: { agreed: number; decided: number };
+  jobs: { waiting: number; running: number; failed: number; oldest_seconds: number | null };
   quality: {
     model_measured_on: string;
     limits: string;

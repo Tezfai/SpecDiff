@@ -1,16 +1,18 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { checkPiece, decideLink, reviewPlace } from "@/lib/api";
 import { count, visible } from "@/lib/text";
-import type { Affected, Finding, Links, ModelInUse, Repository, Review, RowInCode } from "@/lib/types";
+import type { Affected, Kind, Links, ModelInUse, Repository, Review, RowInCode } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
 import { useApi } from "@/lib/use-api";
 
 import { Failure } from "../../failure";
-import { changeSince, Decide, EarlierReviews, FileList, holds } from "./decisions";
+import { AskAll } from "./ask-all";
+import { changeSince, Decide, doing, EarlierReviews, FileList, holds, KindChoice } from "./decisions";
 import { Place } from "./place";
+import { useChecks } from "./use-checks";
 
 const SHOWN = 10;
 
@@ -32,12 +34,15 @@ export function Results(props: {
   const { sourceId, change, repository, checker } = props;
   const [all, setAll] = useState(false);
   const [saved, setSaved] = useState<{ links: Links; message: string } | null>(null);
-  // Answers since the search, by piece.
-  const [findings, setFindings] = useState<Record<string, Finding>>({});
   const [reviewed, setReviewed] = useState<Review[] | null>(null);
   const { busy, problem, run } = useAction();
   const top = useRef<HTMLParagraphElement>(null);
   const { data, error, reload } = useApi<Affected>(`/sources/${sourceId}/affected`, { body: change, keep: true });
+  const places = useMemo(
+    () => ({ ...change, pieces: data?.results.map((item) => item.chunk_id) ?? [] }),
+    [change, data],
+  );
+  const { checks, unreachable, send, add } = useChecks(sourceId, places, data?.checks ?? null, reload);
 
   if (error) return <Failure message={error} retry={reload} />;
   if (!data) return <p role="status">Searching {visible(repository.name)}…</p>;
@@ -62,11 +67,15 @@ export function Results(props: {
       top.current?.focus();
     });
 
-  const decide = (file: { file_id: string; path: string }, state: State, isGone = false) =>
+  const decide = (
+    file: { file_id: string; path: string },
+    state: State,
+    { isGone = false, kind = null }: { isGone?: boolean; kind?: Kind | null } = {},
+  ) =>
     run(async () => {
       setSaved((before) => before && { ...before, message: "" });
-      const answer = await decideLink(sourceId, change, file.file_id, state);
-      setSaved({ links: answer, message: `${visible(file.path)}: ${SAID[state]}.` });
+      const answer = await decideLink(sourceId, change, file.file_id, state, kind);
+      setSaved({ links: answer, message: `${visible(file.path)}: ${kind ? doing(kind) : SAID[state]}.` });
       // The pressed button disappears, so the keyboard continues from the message.
       if (isGone) top.current?.focus();
       if (state === "withdrawn") reload(); // Places of a hidden file were not in the first answer.
@@ -104,11 +113,6 @@ export function Results(props: {
         {data.clues.length > 0 && <>Looked for: {data.clues.map(visible).join(", ")}. </>}
         {data.meaning && <MeaningNote meaning={data.meaning} />}
       </p>
-      {data.checks_left === 0 && (
-        <p className="quiet">
-          The limit of AI questions about files is reached for this comparison, so check the rest yourself.
-        </p>
-      )}
       {!links.can_link && (
         <p className="quiet">
           Files cannot be linked to this text, because it is not a requirement. A requirement has a word such as “shall”
@@ -119,25 +123,37 @@ export function Results(props: {
         <FileList title="Linked files" files={linked}>
           {(link) => (
             <>
+              {holds(link) && (
+                <KindChoice link={link} busy={busy} onChoose={(kind) => decide(link, "approved", { kind })} />
+              )}
               {!holds(link) && !link.file_missing && (
                 <Decide
                   label="Still related"
                   about={visible(link.path)}
                   busy={busy}
-                  onPress={() => decide(link, "approved", true)}
+                  onPress={() => decide(link, "approved", { isGone: true, kind: link.kind })}
                 />
               )}
               <Decide
                 label="Remove link"
                 about={visible(link.path)}
                 busy={busy}
-                onPress={() => decide(link, "withdrawn", true)}
+                onPress={() => decide(link, "withdrawn", { isGone: true })}
               />
             </>
           )}
         </FileList>
       )}
       {earlier.length > 0 && <EarlierReviews reviews={earlier} busy={busy} onRemove={undo} />}
+      {checks && checker && results.length > 1 && (
+        <AskAll
+          checks={checks}
+          pieces={results.map((item) => item.chunk_id)}
+          checker={checker}
+          unreachable={unreachable}
+          onSend={send}
+        />
+      )}
       <ol>
         {results.slice(0, all ? undefined : SHOWN).map((item) => {
           const link = links.files.find((other) => other.file_id === item.file_id);
@@ -147,16 +163,15 @@ export function Results(props: {
               key={item.chunk_id}
               item={item}
               note={link?.state === "rejected" ? `Marked as not related before. ${changeSince(link)}` : null}
-              finding={findings[item.chunk_id] ?? data.findings[item.chunk_id] ?? null}
+              finding={checks?.findings[item.chunk_id] ?? null}
+              isWaiting={checks?.waiting.includes(item.chunk_id) ?? false}
+              unanswered={checks?.problems[item.chunk_id] ?? null}
               isTest={checker?.is_local ?? false}
               verdict={reviews.find((other) => other.chunk_id === item.chunk_id)?.verdict ?? null}
               onReview={(verdict) => review(item.chunk_id, verdict)}
               onAsk={
                 checker &&
-                (async () => {
-                  const answer = await checkPiece(sourceId, change, item.chunk_id);
-                  setFindings((known) => ({ ...known, [item.chunk_id]: answer }));
-                })
+                (async () => add(item.chunk_id, await checkPiece(sourceId, change, item.chunk_id)))
               }
             >
               {links.can_link && (
@@ -172,7 +187,7 @@ export function Results(props: {
                     label="Not related"
                     about={visible(item.path)}
                     busy={busy}
-                    onPress={() => decide(item, "rejected", true)}
+                    onPress={() => decide(item, "rejected", { isGone: true })}
                   />
                 </div>
               )}
@@ -194,7 +209,7 @@ export function Results(props: {
                 label="Search again"
                 about={visible(link.path)}
                 busy={busy}
-                onPress={() => decide(link, "withdrawn", true)}
+                onPress={() => decide(link, "withdrawn", { isGone: true })}
               />
             )}
           </FileList>

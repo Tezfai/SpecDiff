@@ -1,34 +1,19 @@
 """What every route needs: who asks, and what the server was set up with."""
 
-from dataclasses import dataclass
 from typing import Annotated
 from urllib.parse import urlsplit
 from uuid import UUID
 
-import sqlalchemy as sa
 from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from specdiff.checking import Checker
 from specdiff.judging import Judge
-from specdiff.library import Library
 from specdiff.meaning import Meaning
-from specdiff.storage.files import FileStore
+from specdiff.services import Services
 from specdiff.storage.sources import LocalWorkspace, local_workspace
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
-
-
-@dataclass(frozen=True, slots=True)
-class Services:
-    """Made once by `specdiff.main` and kept in `app.state.services`."""
-
-    engine: sa.Engine
-    files: FileStore
-    library: Library
-    judge: Judge | None  # Asked about single changes.
-    meaning: Meaning | None  # Search by meaning.
-    checker: Checker | None  # Asked about single files.
 
 
 class ModelInUse(BaseModel):
@@ -64,11 +49,11 @@ def _services(request: Request) -> Services:
     return services
 
 
-App = Annotated[Services, Depends(_services)]
+Everything = Annotated[Services, Depends(_services)]
 
 
-def _workspace(app: App) -> LocalWorkspace:
-    return local_workspace(app.engine)
+def _workspace(everything: Everything) -> LocalWorkspace:
+    return local_workspace(everything.engine)
 
 
 Workspace = Annotated[LocalWorkspace, Depends(_workspace)]
@@ -79,6 +64,14 @@ def _tenant(workspace: Workspace) -> UUID:
 
 
 Tenant = Annotated[UUID, Depends(_tenant)]
+
+
+def _app(everything: Everything, tenant_id: Tenant) -> Services:
+    return everything.for_tenant(tenant_id)
+
+
+# What a route works with. Its database shows only the rows of the tenant who asks.
+App = Annotated[Services, Depends(_app)]
 
 
 def model_in_use(asked: Judge | Checker | None) -> ModelInUse | None:

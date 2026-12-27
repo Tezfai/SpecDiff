@@ -16,6 +16,7 @@ import sqlalchemy as sa
 from dev import LOCAL_SETTINGS
 
 from specdiff.ingest.repository import RepositoryError
+from specdiff.storage.database import for_tenant, open_database
 from specdiff.storage.files import FileStore
 from specdiff.storage.snapshots import list_repositories, open_repository, store_snapshot
 from specdiff.storage.sources import NameTakenError, local_workspace
@@ -29,10 +30,11 @@ def main() -> int:
     options = parser.parse_args()
     folder = options.folder.resolve()
     settings = LOCAL_SETTINGS | dict(os.environ)
-    engine = sa.create_engine(settings["SPECDIFF_DATABASE_URL"])
+    everything = open_database(settings["SPECDIFF_DATABASE_URL"])
     files = FileStore(Path(settings["SPECDIFF_STORAGE_DIR"]))
     try:
-        local = local_workspace(engine)
+        local = local_workspace(everything)
+        engine = for_tenant(everything, local.tenant_id)
         name = options.name or folder.name
         source_id = open_repository(engine, local.tenant_id, local.project_id, name)
         stored = store_snapshot(
@@ -52,7 +54,7 @@ def main() -> int:
         print("The database is not ready. Start SpecDiff first: scripts/dev.py", file=sys.stderr)
         return 1
     finally:
-        engine.dispose()
+        everything.dispose()
     if not stored.created:
         print(f"{name}: commit {stored.commit_sha[:10]} was stored already.")
         return 0

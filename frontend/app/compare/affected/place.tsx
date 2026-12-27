@@ -18,13 +18,15 @@ export function Place(props: {
   item: Found;
   note: string | null;
   finding: Finding | null;
+  isWaiting: boolean; // Whether the server will ask, or is asking.
+  unanswered: string | null; // Why asking gave no answer.
   isTest: boolean;
   verdict: Review["verdict"] | null;
   onReview: (verdict: Verdict) => Promise<void>;
   onAsk: (() => Promise<void>) | null;
   children: ReactNode;
 }) {
-  const { item, note, finding, onAsk } = props;
+  const { item, note, finding, isWaiting, unanswered, onAsk } = props;
   const [asked, setAsked] = useState(false);
   const asking = useAction();
   const reviewing = useAction();
@@ -33,10 +35,12 @@ export function Place(props: {
   const place = `${visible(item.path)}, lines ${item.line_start} to ${item.line_end}`;
   const isShared = item.in_text.length > 0 || item.in_path.length > 0;
 
-  // The button that had the focus is gone now, so move the focus to what replaced it.
+  // The button that had the focus is gone now, so move the focus to what replaced it. Only once: the
+  // answers of other places arrive later, and they must not take the focus back.
+  const isAnswered = finding !== null;
   useEffect(() => {
-    if (asked && finding) answer.current?.focus();
-  }, [asked, finding]);
+    if (asked && isAnswered) answer.current?.focus();
+  }, [asked, isAnswered]);
 
   async function decide(verdict: Verdict) {
     if (verdict === props.verdict) return;
@@ -55,7 +59,8 @@ export function Place(props: {
       </p>
       {note && <p className="quiet">{note}</p>}
       <Lines item={item} place={place} isShared={isShared}>
-        {onAsk && !finding && (
+        {isWaiting && !finding && <span className="quiet">Waiting for AI…</span>}
+        {onAsk && !finding && !isWaiting && (
           <button
             type="button"
             className="small"
@@ -76,6 +81,9 @@ export function Place(props: {
         <div className="ai-answer" ref={answer} tabIndex={-1} role="group" aria-label={`AI answer about ${place}`}>
           <FindingText finding={finding} isTest={props.isTest} />
         </div>
+      )}
+      {unanswered && !finding && !isWaiting && !asking.problem && (
+        <p className="quiet">No answer from AI: {unanswered}</p>
       )}
       {asking.problem && (
         <p className="notice error" role="alert">

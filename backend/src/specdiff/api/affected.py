@@ -7,17 +7,31 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, model_validator
 
-from specdiff.api.access import App, ModelInUse, Tenant, model_in_use, search_model_in_use
+from specdiff.api.access import App, ModelInUse, Tenant
+from specdiff.check_jobs import (
+    NO_CHECKER,
+    Batch,
+    Checks,
+    read_checks,
+    start_checks,
+    stop_checks,
+)
+from specdiff.checking import Checker
 from specdiff.compare.clues import find_clues, names_of
-from specdiff.compare.impact import TASK, Change, Finding, Piece
+from specdiff.compare.impact import Change, Finding, Piece
+from specdiff.compare.kinds import Kind
 from specdiff.meaning import Meaning, MeaningError
 from specdiff.storage.embeddings import Coverage
 from specdiff.storage.links import State
-from specdiff.storage.model_runs import calls_used
 from specdiff.storage.ownership import NotFoundError
 from specdiff.storage.reviews import Review, Verdict, add_review, list_reviews
-from specdiff.storage.search import Found, Near, search_snapshot
-from specdiff.storage.snapshots import Repository, list_repositories, load_piece
+from specdiff.storage.search import MAX_RESULTS, Found, Near, search_snapshot
+from specdiff.storage.snapshots import (
+    Repository,
+    list_repositories,
+    load_piece,
+    load_pieces,
+)
 from specdiff.storage.sources import find_versions
 from specdiff.tracing import Links, Subject, decide, find_links
 
@@ -45,21 +59,26 @@ class RowBody(BaseModel):
 class DecisionBody(RowBody):
     file: UUID
     state: State
+    kind: Kind | None = None  # Saved as it is given: without it, an earlier kind counts no more.
+
+    @model_validator(mode="after")
+    def _only_a_link_has_a_kind(self) -> Self:
+        if self.kind is not None and self.state != "approved":
+            raise ValueError("only a related file has a kind")
+        return self
 
 
 class CheckBody(RowBody):
     piece: UUID
 
 
+class PiecesBody(RowBody):
+    pieces: Annotated[list[UUID], Field(min_length=1, max_length=MAX_RESULTS)]
+
+
 class ReviewBody(RowBody):
     piece: UUID
     verdict: Verdict
-
-
-class Repositories(BaseModel):
-    items: list[Repository]
-    meaning: ModelInUse | None  # What "Find affected code" sends the changed text to.
-    checker: ModelInUse | None  # What "Ask AI" beside a file sends the change and the piece to.
 
 
 class MeaningView(ModelInUse):
@@ -80,21 +99,9 @@ class Affected(BaseModel):
     # What a person decided about single places for this change. It never hides a place.
     reviews: tuple[Review, ...]
     meaning: MeaningView | None  # None if no model is set up for it.
-    # What a model said about pieces before. An opinion: it never hides or links anything.
-    findings: dict[UUID, Finding]
-    checks_left: int | None  # For this comparison. None if no model is set up for it.
-
-
-@router.get("/repositories")
-def get_repositories(app: App, tenant_id: Tenant) -> Repositories:
-    """Repositories are added with `scripts/add_repository.py`, never with a path from here."""
-    with app.engine.connect() as connection:
-        items = list_repositories(connection, tenant_id)
-    return Repositories(
-        items=items,
-        meaning=search_model_in_use(app.meaning),
-        checker=model_in_use(app.checker),
-    )
+    # What a model says about these places. An opinion: it never hides or links anything. None if
+    # no model is set up for it.
+    checks: Checks | None
 
 
 @router.post("/sources/{source_id}/affected")
@@ -116,12 +123,11 @@ def post_affected(source_id: UUID, body: RowBody, app: App, tenant_id: Tenant) -
             connection, tenant_id, row.repository.snapshot_id, clues, near=near, without=unrelated
         )
         reviews = list_reviews(connection, tenant_id, row.repository, change.sha256)
-        findings, left = {}, None
+        checks = None
         if app.checker is not None:
             pieces = {x.chunk_id: Piece(x.path, x.line_start, x.text) for x in results}
-            findings = app.checker.recall(connection, tenant_id, change, pieces)
-            used = calls_used(connection, tenant_id, *row.versions, TASK)
-            left = max(0, app.checker.limits.calls_per_comparison - used)
+            batch = Batch(change, row.subject, row.repository.snapshot_id, pieces)
+            checks = read_checks(connection, tenant_id, app.checker, batch)
     return Affected(
         repository=row.repository,
         clues=names_of(clues),
@@ -129,21 +135,41 @@ def post_affected(source_id: UUID, body: RowBody, app: App, tenant_id: Tenant) -
         links=links,
         reviews=reviews,
         meaning=view,
-        findings=findings,
-        checks_left=left,
+        checks=checks,
     )
 
 
 @router.post("/sources/{source_id}/findings")
 def post_finding(source_id: UUID, body: CheckBody, app: App, tenant_id: Tenant) -> Finding:
     """Ask the model whether one piece of a file needs work. This can cost money."""
-    if app.checker is None:
-        raise HTTPException(503, "No model is set up for checking files.")
+    checker = _require_checker(app)
     row = _find_row(app, tenant_id, source_id, body)
     change = _read_change(app, tenant_id, row)
-    return app.checker.check(
+    return checker.check(
         app.engine, tenant_id, change, row.versions, row.repository.snapshot_id, body.piece
     )
+
+
+@router.post("/sources/{source_id}/checks")
+def post_checks(source_id: UUID, body: PiecesBody, app: App, tenant_id: Tenant) -> Checks:
+    """What is known about these places by now. This asks nothing and costs nothing."""
+    checker, batch = _find_batch(app, tenant_id, source_id, body)
+    with app.engine.connect() as connection:
+        return read_checks(connection, tenant_id, checker, batch)
+
+
+@router.post("/sources/{source_id}/checks/start")
+def post_checks_start(source_id: UUID, body: PiecesBody, app: App, tenant_id: Tenant) -> Checks:
+    """Ask the model about each of these places in the background. This can cost money."""
+    checker, batch = _find_batch(app, tenant_id, source_id, body)
+    return start_checks(app.engine, tenant_id, checker, batch)
+
+
+@router.post("/sources/{source_id}/checks/stop")
+def post_checks_stop(source_id: UUID, body: PiecesBody, app: App, tenant_id: Tenant) -> Checks:
+    """Take back the questions that were not asked yet."""
+    checker, batch = _find_batch(app, tenant_id, source_id, body)
+    return stop_checks(app.engine, tenant_id, checker, batch)
 
 
 @router.post("/sources/{source_id}/reviews")
@@ -179,7 +205,7 @@ def post_review(
 def post_link(source_id: UUID, body: DecisionBody, app: App, tenant_id: Tenant) -> Links:
     """Save what a person decided about one file, and return all decisions about this row."""
     row = _find_row(app, tenant_id, source_id, body)
-    decide(app.library, tenant_id, row.subject, row.repository, body.file, body.state)
+    decide(app.library, tenant_id, row.subject, row.repository, body.file, body.state, body.kind)
     return find_links(app.library, tenant_id, row.history, row.subject, row.repository)
 
 
@@ -205,6 +231,24 @@ def _find_row(app: App, tenant_id: UUID, source_id: UUID, body: RowBody) -> _Cho
         raise NotFoundError("repository not found")
     subject = Subject(body.old, body.new, tuple(body.old_places), tuple(body.new_places))
     return _ChosenRow(subject, list(history), repository)
+
+
+def _require_checker(app: App) -> Checker:
+    if app.checker is None:
+        raise HTTPException(503, NO_CHECKER)
+    return app.checker
+
+
+def _find_batch(
+    app: App, tenant_id: UUID, source_id: UUID, body: PiecesBody
+) -> tuple[Checker, Batch]:
+    checker = _require_checker(app)
+    row = _find_row(app, tenant_id, source_id, body)
+    change = _read_change(app, tenant_id, row)
+    snapshot_id = row.repository.snapshot_id
+    with app.engine.connect() as connection:
+        pieces = load_pieces(connection, tenant_id, snapshot_id, body.pieces)
+    return checker, Batch(change, row.subject, snapshot_id, pieces)
 
 
 def _read_change(app: App, tenant_id: UUID, row: _ChosenRow) -> Change:

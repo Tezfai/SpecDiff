@@ -12,6 +12,7 @@ from uuid import UUID
 
 import sqlalchemy as sa
 
+from specdiff.compare.kinds import Kind
 from specdiff.storage.ownership import NotFoundError
 from specdiff.storage.schema import (
     artifact_version,
@@ -36,6 +37,7 @@ class Decision:
     requirement_text: str
     file_id: UUID  # The version of the file that the person saw.
     path: str
+    kind: Kind | None  # Only for an approved link, and only if the person said it.
 
 
 def find_requirements(
@@ -87,6 +89,7 @@ def add_decision(
     file_id: UUID,
     requirement_ids: Sequence[UUID],
     state: State,
+    kind: Kind | None = None,
 ) -> None:
     """Save one decision, for every part if the requirement was split."""
     file = artifact_version.c
@@ -104,6 +107,7 @@ def add_decision(
                     "requirement_version_id": requirement_id,
                     "artifact_version_id": file_id,
                     "state": state,
+                    "kind": kind,
                 }
                 for requirement_id in requirement_ids
             ],
@@ -119,7 +123,7 @@ def list_decisions(
     """The newest decision about each path in this repository, by path. Withdrawn ones too."""
     link, item, file = trace_link.c, requirement_version.c, artifact_version.c
     rows = connection.execute(
-        sa.select(link.state, link.created_at, item.text, file.id, file.path)
+        sa.select(link.state, link.created_at, item.text, file.id, file.path, link.kind)
         .join_from(
             trace_link,
             requirement_version,

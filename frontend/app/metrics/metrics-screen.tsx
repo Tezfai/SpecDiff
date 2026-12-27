@@ -132,7 +132,7 @@ const seconds = (milliseconds: number | null) =>
   milliseconds === null ? "Unknown" : `${(milliseconds / 1000).toFixed(1)} s`;
 
 function UsageSection({ metrics }: { metrics: Metrics }) {
-  const { model, search_model: search, check_model: checker, usage } = metrics;
+  const { model, search_model: search, check_model: checker, usage, jobs } = metrics;
   const spent = Number(metrics.spent_this_month_usd);
   const limit = metrics.monthly_limit_usd ? Number(metrics.monthly_limit_usd) : null;
   const speed = metrics.quality.model_speed;
@@ -226,6 +226,16 @@ function UsageSection({ metrics }: { metrics: Metrics }) {
         <p>
           After the AI gave its opinion, you decided about {count(metrics.agreement.decided, "place")} and agreed with
           it in {metrics.agreement.agreed.toLocaleString("en")}.
+        </p>
+      )}
+      {jobs.waiting + jobs.running + jobs.failed > 0 && (
+        <p>
+          In the background, {count(jobs.waiting + jobs.running, "question")}{" "}
+          {jobs.waiting + jobs.running === 1 ? "is" : "are"} open now
+          {jobs.oldest_seconds !== null && jobs.oldest_seconds >= 60 && (
+            <>, and the oldest waits for {count(Math.floor(jobs.oldest_seconds / 60), "minute")}</>
+          )}
+          . {count(jobs.failed, "question")} got no answer so far.
         </p>
       )}
       <p className="quiet">

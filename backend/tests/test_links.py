@@ -13,8 +13,8 @@ from gitrepo import GitRepo
 from test_api import create, upload
 
 from specdiff.config import Settings
-from specdiff.main import create_meaning
 from specdiff.models.provider import ModelError
+from specdiff.services import create_meaning
 from specdiff.storage.files import FileStore
 from specdiff.storage.schema import trace_link
 from specdiff.storage.snapshots import open_repository, store_snapshot
@@ -76,10 +76,9 @@ class Desk:
         assert answer.status_code == 200, answer.text
         return answer.json()
 
-    def decide(self, row: dict[str, Any], file: str, state: str) -> Any:
-        return self.client.post(
-            f"/api/sources/{self.source}/links", json={**row, "file": file, "state": state}
-        )
+    def decide(self, row: dict[str, Any], file: str, state: str, **more: Any) -> Any:
+        body = {**row, "file": file, "state": state, **more}
+        return self.client.post(f"/api/sources/{self.source}/links", json=body)
 
 
 @pytest.fixture
@@ -126,6 +125,44 @@ def test_a_decision_is_kept_and_can_be_withdrawn(desk: Desk) -> None:
             .order_by(trace_link.c.position)
         ).all()
     assert states == ["approved", "rejected", "withdrawn"]
+
+
+def kinds(links: Any) -> list[tuple[str, str | None, str | None]]:
+    return [(x["path"], x["kind"], x["suggested_kind"]) for x in links["files"]]
+
+
+def test_a_person_says_what_a_linked_file_does(desk: Desk) -> None:
+    row = desk.row()
+    files = {item["path"]: item["file_id"] for item in desk.search(row)["results"]}
+    # The path only suggests a kind. Nothing is saved as said that nobody said.
+    answer = desk.decide(row, files["session.py"], "approved").json()
+    assert kinds(answer) == [("session.py", None, "implements")]
+    answer = desk.decide(row, files["session.py"], "approved", kind="implements").json()
+    assert kinds(answer) == [("session.py", "implements", "implements")]
+    # Correcting it is another decision, and the first one stays in the history.
+    answer = desk.decide(row, files["session.py"], "approved", kind="tests").json()
+    assert kinds(answer) == kinds(desk.search(row)["links"])
+    assert kinds(answer) == [("session.py", "tests", "implements")]
+    with desk.engine.connect() as connection:
+        said = connection.scalars(
+            sa.select(trace_link.c.kind)
+            .where(trace_link.c.artifact_version_id == uuid.UUID(files["session.py"]))
+            .order_by(trace_link.c.position)
+        ).all()
+    assert said == [None, "implements", "tests"]
+
+    # What the file does is still known after a change, with the note that something changed.
+    desk.write(SPEC.format(5, OTHER))
+    (link,) = desk.search(desk.row())["links"]["files"]
+    assert (link["kind"], link["requirement_changed"]) == ("tests", True)
+
+
+def test_only_a_related_file_has_a_kind(desk: Desk) -> None:
+    row = desk.row()
+    file = desk.search(row)["results"][0]["file_id"]
+    for state, kind in (("rejected", "tests"), ("withdrawn", "tests"), ("approved", "breaks")):
+        assert desk.decide(row, file, state, kind=kind).status_code == 422
+    assert desk.search(row)["links"]["files"] == []
 
 
 def test_a_decision_does_not_hold_after_the_requirement_changed(desk: Desk) -> None:
