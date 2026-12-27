@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, StringConstraints
 
-from specdiff.api.access import App, Tenant, Workspace
+from specdiff.api.access import App, Project, Tenant
 from specdiff.compare.documents import Outcome
 from specdiff.ingest.formats import SourceFormat, check_size
 from specdiff.library import Recognized
@@ -75,9 +75,9 @@ def get_sources(app: App, tenant_id: Tenant) -> list[SourceSummary]:
 
 
 @router.post("/sources", status_code=201)
-def post_source(body: NamedSource, app: App, workspace: Workspace) -> Created:
+def post_source(body: NamedSource, app: App, tenant_id: Tenant, project_id: Project) -> Created:
     name = _shown(body.name)
-    return Created(id=create_source(app.engine, workspace.tenant_id, workspace.project_id, name))
+    return Created(id=create_source(app.engine, tenant_id, project_id, name))
 
 
 @router.get("/sources/{source_id}")

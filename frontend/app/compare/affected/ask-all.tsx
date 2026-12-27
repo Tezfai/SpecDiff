@@ -70,6 +70,7 @@ export function AskAll(props: {
               {checker.is_local
                 ? "Test mode: the answers are made up, and nothing is sent."
                 : `This sends each of these places to ${checker.provider}. It costs at most ${money(checks.highest_cost_usd)}, usually far less.`}
+              {checks.may_stop_early && " If that is not enough, each place without an answer says so."}
               {checks.left < open && ` Only ${checks.left} more can be asked about in this comparison.`}
             </p>
           </>

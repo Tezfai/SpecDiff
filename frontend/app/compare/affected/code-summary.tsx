@@ -48,7 +48,7 @@ export function CodeSummary(props: {
       )}
       <p className="quiet">
         Commit {chosen.commit_sha.slice(0, 10)}, {count(chosen.file_count, "file")}
-        {chosen.skipped_count > 0 && `, ${chosen.skipped_count.toLocaleString("en")} more could not be read as text`}.
+        {chosen.skipped_count > 0 && `, ${chosen.skipped_count.toLocaleString("en")} more could not be read as text`}.{" "}
         <Link href="/repositories">Look for newer commits</Link>
       </p>
       {model && !model.is_local && (

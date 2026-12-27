@@ -23,27 +23,41 @@ class Followed:
     id: UUID  # Of the source.
     name: str
     github_id: int
+    is_private: bool  # An admin allowed SpecDiff to read it with the GitHub App.
 
 
 @dataclass(frozen=True, slots=True)
 class FollowedState:
     id: UUID
     name: str
+    is_private: bool
     is_waiting: bool  # SpecDiff is looking for new commits, or will soon.
     is_overdue: bool  # It waits, but no worker takes it.
     problem: str | None  # Why the last look did not work, or why it takes longer.
 
 
 def add_followed(
-    engine: sa.Engine, tenant_id: UUID, project_id: UUID, name: str, github_id: int
+    engine: sa.Engine,
+    tenant_id: UUID,
+    project_id: UUID,
+    name: str,
+    github_id: int,
+    *,
+    is_private: bool = False,
 ) -> UUID:
     """Follow a repository. If this tenant follows it already, that one is returned."""
+    row = github_repository.c
+    allow = sa.update(github_repository).where(
+        row.tenant_id == tenant_id, row.github_id == github_id, sa.not_(row.is_private)
+    )
     known = sa.select(github_repository.c.source_id).filter_by(
         tenant_id=tenant_id, github_id=github_id
     )
     try:
         with engine.begin() as connection:
             if (existing := _one(connection, known)) is not None:
+                if is_private:  # It was public when it was added.
+                    connection.execute(allow.values(is_private=True))
                 return existing
             source_id: UUID = connection.execute(
                 sa.insert(source)
@@ -52,7 +66,11 @@ def add_followed(
             ).scalar_one()
             connection.execute(
                 sa.insert(github_repository).values(
-                    tenant_id=tenant_id, source_id=source_id, github_id=github_id, name=name
+                    tenant_id=tenant_id,
+                    source_id=source_id,
+                    github_id=github_id,
+                    name=name,
+                    is_private=is_private,
                 )
             )
             return source_id
@@ -72,7 +90,7 @@ def _one(connection: sa.Connection, query: sa.Select[Any]) -> UUID | None:
 def find_followed(connection: sa.Connection, tenant_id: UUID, source_id: UUID) -> Followed:
     row = github_repository.c
     found = connection.execute(
-        sa.select(row.source_id, row.name, row.github_id).where(
+        sa.select(row.source_id, row.name, row.github_id, row.is_private).where(
             row.tenant_id == tenant_id, row.source_id == source_id
         )
     ).one_or_none()
@@ -104,6 +122,7 @@ def list_followed(connection: sa.Connection, tenant_id: UUID) -> list[FollowedSt
         sa.select(
             row.source_id,
             row.name,
+            row.is_private,
             sa.func.coalesce(looks.c.is_waiting, False),
             sa.func.coalesce(looks.c.is_overdue, False),
             looks.c.problem,

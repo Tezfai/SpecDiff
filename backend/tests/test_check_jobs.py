@@ -8,25 +8,37 @@ import threading
 import time
 import uuid
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import pytest
 import sqlalchemy as sa
-from conftest import make_client, migrate, record_waits, temporary_database
+from conftest import make_client, make_workspace, migrate, record_waits, temporary_database
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from test_judging import FakeProvider, reply
 from test_links import CODE, OTHER, SPEC, Desk
 
+from specdiff.asking import ATTEMPTS
 from specdiff.check_jobs import ANOTHER_MODEL, NO_WORKER
 from specdiff.checking import Checker
 from specdiff.config import Settings
+from specdiff.correlation import trace
 from specdiff.models.provider import ModelError
-from specdiff.services import Services, create_services
+from specdiff.services import Services, create_checker, create_services
 from specdiff.storage.jobs import MAX_ATTEMPTS
-from specdiff.storage.model_runs import Limits
+from specdiff.storage.model_runs import (
+    AlreadyRunningError,
+    LimitReachedError,
+    Limits,
+    Question,
+    finish_run,
+    start_run,
+)
 from specdiff.storage.schema import job, model_run
 from specdiff.worker import Worker, create_worker
 
@@ -119,10 +131,13 @@ def batch(client: TestClient, database: sa.Engine, tmp_path: Path) -> Batch:
     return Batch(Desk(client, database, tmp_path))
 
 
-def with_model(client: TestClient, provider: Any, calls: int = 20) -> Services:
+def with_model(
+    client: TestClient, provider: Any, calls: int = 20, run_limit: str | None = None
+) -> Services:
     """Let the API and the worker use this model instead."""
     app: Any = client.app
-    checker = Checker(provider, Limits(calls, None))
+    limits = Limits(calls, None, Decimal(run_limit) if run_limit else None)
+    checker = Checker(provider, limits)
     app.state.services = replace(app.state.services, checker=checker)
     found: Services = app.state.services
     return found
@@ -181,6 +196,7 @@ def test_a_job_holds_no_text(batch: Batch, services: Services) -> None:
     for row in jobs(owner(services)):
         places = [row.payload.pop(name) for name in ("old_places", "new_places")]
         assert all(isinstance(place, int) for side in places for place in side)
+        assert Decimal(row.payload.pop("budget_usd")) == 0
         assert row.payload.keys() == {"old", "new", "snapshot", "piece"}
         assert all(uuid.UUID(value) for value in row.payload.values())
         assert len(row.idempotency_key) == 64  # A hash.
@@ -198,7 +214,8 @@ def test_what_was_not_asked_yet_can_be_taken_back(batch: Batch, services: Servic
 
 def test_a_reached_limit_is_shown_at_each_place(client: TestClient, batch: Batch) -> None:
     services = with_model(client, FakeProvider(reply(NOT_AFFECTED)), calls=1)
-    assert batch.look()["highest_cost_usd"] == "0.20"  # Two places, before anything is asked.
+    # Two places, before anything is asked, if every call had to be repeated.
+    assert Decimal(batch.look()["highest_cost_usd"]) == Decimal("0.20") * MAX_ATTEMPTS * ATTEMPTS
     batch.start()
     assert finish(create_worker(services)) == 2
     after = batch.look()
@@ -206,6 +223,63 @@ def test_a_reached_limit_is_shown_at_each_place(client: TestClient, batch: Batch
     [(place, problem)] = after["problems"].items()
     assert place not in after["findings"]
     assert "limit of 1 model calls" in problem
+
+
+def test_one_press_never_costs_more_than_its_limit(client: TestClient, batch: Batch) -> None:
+    fake = FakeProvider(*[reply(NOT_AFFECTED)] * 2, cost="0.10")
+    services = with_model(client, fake, run_limit="0.15")
+    before = batch.look()
+    assert (before["highest_cost_usd"], before["may_stop_early"]) == ("0.15", True)
+    batch.start()
+    assert finish(create_worker(services)) == 2
+    after = batch.look()
+    assert (len(after["findings"]), after["waiting"]) == (1, [])
+    [problem] = after["problems"].values()
+    assert "more than the $0.15 that this run may cost" in problem
+    assert not after["may_stop_early"]
+    batch.start()  # A person decides to go on, which is another run.
+    assert finish(create_worker(services)) == 1
+    assert len(batch.look()["findings"]) == 2
+
+
+def test_jobs_at_the_same_time_stay_below_the_limit_together(
+    database: sa.Engine, tmp_path: Path
+) -> None:
+    tenant_id = make_workspace(database, tmp_path).tenant_id
+    limits = Limits(0, None, Decimal("0.35"))
+
+    def ask(number: int, run: str = "a" * 32) -> uuid.UUID | type[Exception]:
+        question = Question("t", "p", "m", {}, "1", "1", f"{run}{number:032x}")
+        try:
+            with trace(run):
+                return start_run(database, tenant_id, None, question, Decimal("0.10"), limits)
+        except (AlreadyRunningError, LimitReachedError) as error:
+            return type(error)
+
+    def end(run_id: Any, cost: str) -> None:
+        finish_run(database, tenant_id, run_id, "valid", latency_ms=1, cost=Decimal(cost))
+
+    with ThreadPoolExecutor(12) as pool:
+        answers = list(pool.map(ask, range(12)))
+    started = [x for x in answers if isinstance(x, uuid.UUID)]
+    assert len(started) == 3
+    # The others wait, because calls usually cost less than they could.
+    assert answers.count(AlreadyRunningError) == 9
+    assert isinstance(ask(0, "b" * 32), uuid.UUID)  # Another run has its own limit.
+    end(started[0], "0.01")
+    fourth = ask(20)
+    assert isinstance(fourth, uuid.UUID)
+    for run_id in (*started[1:], fourth):
+        end(run_id, "0.10")
+    assert ask(21) is LimitReachedError
+
+
+def test_the_limit_for_a_run_is_a_setting() -> None:
+    settings = Settings(
+        checker="openai", openai_api_key=SecretStr("x"), openai_monthly_limit_usd=Decimal(5)
+    )
+    checker = create_checker(settings)
+    assert checker and checker.limits.run_usd == 1
 
 
 def test_a_busy_model_is_asked_again_later(client: TestClient, batch: Batch) -> None:

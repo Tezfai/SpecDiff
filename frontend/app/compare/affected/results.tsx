@@ -9,6 +9,7 @@ import { useAction } from "@/lib/use-action";
 import { useApi } from "@/lib/use-api";
 
 import { Failure } from "../../failure";
+import { useMayEdit } from "../../session";
 import { AskAll } from "./ask-all";
 import { changeSince, Decide, doing, EarlierReviews, FileList, holds, KindChoice } from "./decisions";
 import { Place } from "./place";
@@ -36,6 +37,7 @@ export function Results(props: {
   const [saved, setSaved] = useState<{ links: Links; message: string } | null>(null);
   const [reviewed, setReviewed] = useState<Review[] | null>(null);
   const { busy, problem, run } = useAction();
+  const mayEdit = useMayEdit();
   const top = useRef<HTMLParagraphElement>(null);
   const { data, error, reload } = useApi<Affected>(`/sources/${sourceId}/affected`, { body: change, keep: true });
   const places = useMemo(
@@ -100,7 +102,7 @@ export function Results(props: {
       </p>
       {decided.length > 0 && (
         <p>
-          You decided about {decided.length} of {results.length}. Needs work: {needWork}. Not affected:{" "}
+          Decided: {decided.length} of {results.length}. Needs work: {needWork}. Not affected:{" "}
           {decided.length - needWork}.
         </p>
       )}
@@ -145,7 +147,7 @@ export function Results(props: {
         </FileList>
       )}
       {earlier.length > 0 && <EarlierReviews reviews={earlier} busy={busy} onRemove={undo} />}
-      {checks && checker && results.length > 1 && (
+      {checks && checker && mayEdit && results.length > 1 && (
         <AskAll
           checks={checks}
           pieces={results.map((item) => item.chunk_id)}
@@ -157,6 +159,7 @@ export function Results(props: {
       <ol>
         {results.slice(0, all ? undefined : SHOWN).map((item) => {
           const link = links.files.find((other) => other.file_id === item.file_id);
+          const decision = reviews.find((other) => other.chunk_id === item.chunk_id);
           const isLinked = link?.state === "approved" && holds(link);
           return (
             <Place
@@ -167,14 +170,16 @@ export function Results(props: {
               isWaiting={checks?.waiting.includes(item.chunk_id) ?? false}
               unanswered={checks?.problems[item.chunk_id] ?? null}
               isTest={checker?.is_local ?? false}
-              verdict={reviews.find((other) => other.chunk_id === item.chunk_id)?.verdict ?? null}
+              verdict={decision?.verdict ?? null}
+              decidedBy={decision?.decided_by ?? null}
               onReview={(verdict) => review(item.chunk_id, verdict)}
               onAsk={
-                checker &&
-                (async () => add(item.chunk_id, await checkPiece(sourceId, change, item.chunk_id)))
+                checker && mayEdit
+                  ? async () => add(item.chunk_id, await checkPiece(sourceId, change, item.chunk_id))
+                  : null
               }
             >
-              {links.can_link && (
+              {links.can_link && mayEdit && (
                 <div className="decisions" role="group" aria-label={`Whether ${visible(item.path)} belongs to this requirement`}>
                   <span className="quiet">This file:</span>
                   <Decide

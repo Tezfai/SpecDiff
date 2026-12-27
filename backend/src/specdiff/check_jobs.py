@@ -5,20 +5,20 @@ is one job, an answer that is known costs nothing, and a job whose model was cha
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from uuid import UUID
 
 import sqlalchemy as sa
 from pydantic import BaseModel
 
-from specdiff.asking import NoAnswerError
+from specdiff.asking import ATTEMPTS, NoAnswerError
 from specdiff.checking import TOO_LONG, Checker, NotCheckableError
 from specdiff.compare.impact import TASK, Change, Finding, Piece, build_request, can_check
 from specdiff.job_results import GiveUp, NotYet, TryLater
 from specdiff.services import Services
-from specdiff.storage.jobs import Job, JobState, add_jobs, cancel_jobs, newest_jobs
-from specdiff.storage.model_runs import AlreadyRunningError, LimitReachedError, calls_used
+from specdiff.storage.jobs import MAX_ATTEMPTS, Job, JobState, add_jobs, cancel_jobs, newest_jobs
+from specdiff.storage.model_runs import AlreadyRunningError, LimitReachedError, calls_used, round_up
 from specdiff.storage.ownership import NotFoundError
 from specdiff.storage.snapshots import load_pieces
 from specdiff.tracing import Subject
@@ -54,7 +54,9 @@ class Checks:
     problems: dict[UUID, str]  # Why there is no answer after asking.
     note: str | None  # Why the waiting ones take longer.
     left: int  # More calls that this comparison may use.
-    highest_cost_usd: Decimal  # Of asking about all others once. The usual cost is far lower.
+    # Asking about all others never costs more, with every repeated call. Usually far less.
+    highest_cost_usd: Decimal
+    may_stop_early: bool  # The limit for a run is lower than asking each once could cost.
 
 
 class _Payload(BaseModel):
@@ -66,6 +68,7 @@ class _Payload(BaseModel):
     new_places: tuple[int, ...]
     snapshot: UUID
     piece: UUID
+    budget_usd: Decimal | None = None  # For all jobs of the same press. None in older jobs.
 
 
 def read_checks(
@@ -79,13 +82,17 @@ def read_checks(
     others = [batch.pieces[piece_id] for piece_id in keys if piece_id not in waiting]
     requests = [build_request(batch.change, piece) for piece in others]
     used = calls_used(connection, tenant_id, *batch.versions, TASK)
+    once = sum((round_up(checker.provider.highest_cost(x)) for x in requests), Decimal(0))
+    highest = once * MAX_ATTEMPTS * ATTEMPTS
+    limit = checker.limits.run_usd
     return Checks(
         findings=findings,
         waiting=tuple(waiting),
         problems={x: job.error for x, job in states.items() if job.state == "failed" and job.error},
         note=_explain([states[piece_id] for piece_id in waiting]),
         left=max(0, checker.limits.calls_per_comparison - used),
-        highest_cost_usd=sum(map(checker.provider.highest_cost, requests), Decimal(0)),
+        highest_cost_usd=highest if limit is None else min(highest, limit),
+        may_stop_early=limit is not None and once > limit,
     )
 
 
@@ -94,7 +101,7 @@ def start_checks(engine: sa.Engine, tenant_id: UUID, checker: Checker, batch: Ba
     if not can_check(batch.change):
         raise NotCheckableError(TOO_LONG)
     with engine.connect() as connection:
-        findings = checker.recall(connection, tenant_id, batch.change, batch.pieces)
+        before = read_checks(connection, tenant_id, checker, batch)
     subject = batch.subject
     payloads = {
         key: _Payload(
@@ -104,8 +111,10 @@ def start_checks(engine: sa.Engine, tenant_id: UUID, checker: Checker, batch: Ba
             new_places=subject.new_places,
             snapshot=batch.snapshot_id,
             piece=piece_id,
+            # What the screen said before the button was pressed.
+            budget_usd=before.highest_cost_usd,
         ).model_dump(mode="json")
-        for piece_id, key in _open_questions(checker, batch, findings).items()
+        for piece_id, key in _open_questions(checker, batch, before.findings).items()
     }
     add_jobs(engine, tenant_id, CHECK_PIECE, payloads)
     with engine.connect() as connection:
@@ -135,6 +144,8 @@ def run_check(services: Services, job: Job) -> None:
         # Whoever asked allowed this model to read the file, and not another one.
         if checker.key(change, pieces[asked.piece]) != job.key:
             raise GiveUp(ANOTHER_MODEL)
+        limits = replace(checker.limits, run_usd=asked.budget_usd)
+        checker = replace(checker, limits=limits)
         checker.check(services.engine, job.tenant_id, change, versions, asked.snapshot, asked.piece)
     except NotFoundError as error:
         raise GiveUp(GONE) from error

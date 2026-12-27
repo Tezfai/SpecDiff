@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, model_validator
 
-from specdiff.api.access import App, ModelInUse, Tenant
+from specdiff.api.access import App, ModelInUse, Tenant, Who, reads_only
 from specdiff.check_jobs import (
     NO_CHECKER,
     Batch,
@@ -105,17 +105,20 @@ class Affected(BaseModel):
 
 
 @router.post("/sources/{source_id}/affected")
-def post_affected(source_id: UUID, body: RowBody, app: App, tenant_id: Tenant) -> Affected:
+@reads_only
+def post_affected(
+    source_id: UUID, body: RowBody, app: App, tenant_id: Tenant, who: Who
+) -> Affected:
     """Suggest code, tests and documents that a changed passage may affect.
 
-    Not a GET, because search by meaning can cost money.
+    Not a GET, because search by meaning can cost money. So viewers get text search alone.
     """
     row = _find_row(app, tenant_id, source_id, body)
     change = _read_change(app, tenant_id, row)
     clues = find_clues(change.old, change.new, change.subjects)
     links = find_links(app.library, tenant_id, row.history, row.subject, row.repository)
     near, view = None, None
-    if app.meaning is not None:
+    if app.meaning is not None and who.role != "viewer":
         near, view = _locate(app, app.meaning, tenant_id, row.repository, change.text)
     unrelated = [x.file_id for x in links.files if x.state == "rejected" and x.holds]
     with app.engine.connect() as connection:
@@ -151,6 +154,7 @@ def post_finding(source_id: UUID, body: CheckBody, app: App, tenant_id: Tenant) 
 
 
 @router.post("/sources/{source_id}/checks")
+@reads_only
 def post_checks(source_id: UUID, body: PiecesBody, app: App, tenant_id: Tenant) -> Checks:
     """What is known about these places by now. This asks nothing and costs nothing."""
     checker, batch = _find_batch(app, tenant_id, source_id, body)
@@ -174,7 +178,7 @@ def post_checks_stop(source_id: UUID, body: PiecesBody, app: App, tenant_id: Ten
 
 @router.post("/sources/{source_id}/reviews")
 def post_review(
-    source_id: UUID, body: ReviewBody, app: App, tenant_id: Tenant
+    source_id: UUID, body: ReviewBody, app: App, tenant_id: Tenant, who: Who
 ) -> tuple[Review, ...]:
     """Save what a person decided about one place, and return all decisions for this change."""
     row = _find_row(app, tenant_id, source_id, body)
@@ -196,16 +200,26 @@ def post_review(
         chunk_id=body.piece,
         model_run_id=run_id,
         verdict=body.verdict,
+        person_id=who.person_id,
     )
     with app.engine.connect() as connection:
         return list_reviews(connection, tenant_id, row.repository, change.sha256)
 
 
 @router.post("/sources/{source_id}/links")
-def post_link(source_id: UUID, body: DecisionBody, app: App, tenant_id: Tenant) -> Links:
+def post_link(source_id: UUID, body: DecisionBody, app: App, tenant_id: Tenant, who: Who) -> Links:
     """Save what a person decided about one file, and return all decisions about this row."""
     row = _find_row(app, tenant_id, source_id, body)
-    decide(app.library, tenant_id, row.subject, row.repository, body.file, body.state, body.kind)
+    decide(
+        app.library,
+        tenant_id,
+        row.subject,
+        row.repository,
+        body.file,
+        body.state,
+        body.kind,
+        who.person_id,
+    )
     return find_links(app.library, tenant_id, row.history, row.subject, row.repository)
 
 

@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { formatDay, visible } from "@/lib/text";
 import type { FileLink, Kind, Review } from "@/lib/types";
 
+import { useMayEdit } from "../../session";
+
 export const VERDICTS: Record<Review["verdict"], string> = {
   needs_work: "Needs work",
   not_affected: "Not affected",
@@ -18,6 +20,10 @@ const KINDS: Record<Kind, { button: string; said: string }> = {
 /** What a person said that a file does, to follow the name of the file. */
 export const doing = (kind: Kind) => KINDS[kind].said;
 
+/** When, and by whom if people sign in. */
+const decision = (item: FileLink | Review) =>
+  `Decided ${formatDay(item.decided_at)}${item.decided_by ? ` by ${visible(item.decided_by)}` : ""}`;
+
 /** Whether nothing changed since the decision, so that it can be relied on. */
 export const holds = (link: FileLink) => !link.requirement_changed && !link.file_changed && !link.file_missing;
 
@@ -30,6 +36,8 @@ export function changeSince(link: FileLink): string {
 
 /** A small button that names what it is about for people who cannot see where it stands. */
 export function Decide(props: { label: string; about: string; busy: boolean; pressed?: boolean; onPress: () => void }) {
+  // Someone who may only look sees what was decided, but no button.
+  if (!useMayEdit()) return props.pressed ? <strong>{props.label}</strong> : null;
   return (
     <button
       type="button"
@@ -52,7 +60,7 @@ export function FileList(props: { title?: string; files: FileLink[]; children: (
         <Decided
           key={link.path}
           path={link.path}
-          note={`${link.kind ? `${doing(link.kind)}. ` : ""}Decided ${formatDay(link.decided_at)}. ${changeSince(link)}`}
+          note={`${link.kind ? `${doing(link.kind)}. ` : ""}${decision(link)}. ${changeSince(link)}`}
         >
           {props.children(link)}
         </Decided>
@@ -64,6 +72,8 @@ export function FileList(props: { title?: string; files: FileLink[]; children: (
 /** Say what a linked file does. The guess from its name is only a hint until a person presses it. */
 export function KindChoice(props: { link: FileLink; busy: boolean; onChoose: (kind: Kind) => void }) {
   const { link, busy, onChoose } = props;
+  const mayEdit = useMayEdit();
+  if (!mayEdit) return null; // What was said already is in the text above.
   const about = visible(link.path);
   const guess = link.kind === null ? link.suggested_kind : null;
   return (
@@ -94,7 +104,7 @@ export function EarlierReviews(props: { reviews: Review[]; busy: boolean; onRemo
           path={item.path}
           note={
             `Lines ${item.line_start} to ${item.line_end}: ${VERDICTS[item.verdict].toLowerCase()}. ` +
-            `Decided ${formatDay(item.decided_at)}. ${item.file_changed ? "The file changed since. Check again." : ""}`
+            `${decision(item)}. ${item.file_changed ? "The file changed since. Check again." : ""}`
           }
         >
           <Decide

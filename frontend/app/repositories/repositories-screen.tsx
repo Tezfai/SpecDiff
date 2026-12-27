@@ -9,6 +9,7 @@ import { useAction } from "@/lib/use-action";
 import { useApi } from "@/lib/use-api";
 
 import { Failure } from "../failure";
+import { useMayEdit } from "../session";
 import { AddRepository } from "./add-repository";
 
 const LOOK_EVERY = 1500; // Milliseconds, while something is being loaded.
@@ -40,6 +41,7 @@ export function RepositoriesScreen() {
     return () => clearTimeout(timer);
   }, [data, reload]);
 
+  const mayEdit = useMayEdit();
   const rows = data ? arrange(data) : [];
   return (
     <div className="page">
@@ -50,9 +52,11 @@ export function RepositoriesScreen() {
           commit and never changes anything.
         </p>
       </header>
-      <div className="block">
-        <AddRepository onAdded={reload} />
-      </div>
+      {mayEdit && (
+        <div className="block">
+          <AddRepository canAddPrivate={data?.can_add_private ?? false} onAdded={reload} />
+        </div>
+      )}
       <section aria-labelledby="stored" className="block">
         <h2 id="stored">Added repositories</h2>
         {error ? (
@@ -66,10 +70,10 @@ export function RepositoriesScreen() {
         )}
       </section>
       <section aria-labelledby="local" className="block">
-        <h2 id="local">Private repositories</h2>
+        <h2 id="local">Repositories on this computer</h2>
         <p>
-          SpecDiff cannot read private repositories from GitHub yet. If you have a copy on this computer, add its
-          folder with this command, and run it again after new commits:
+          Add the folder of a Git repository with this command, and run it again after new commits. This also works for
+          a private one:
         </p>
         <p>
           <code className="command">python -m uv run --project backend python scripts/add_repository.py FOLDER</code>
@@ -94,7 +98,7 @@ function RepositoryTable({ rows, onLook }: { rows: Row[]; onLook: () => void }) 
           <tr key={id}>
             <th scope="row">
               {followed ? <a href={followed.address}>{visible(name)}</a> : visible(name)}
-              <span className="quiet">{followed ? "On GitHub" : "On this computer"}</span>
+              <span className="quiet">{followed ? (followed.is_private ? "Private, on GitHub" : "On GitHub") : "On this computer"}</span>
             </th>
             <td data-label="Searched commit">
               {stored ? (
@@ -133,6 +137,7 @@ function Freshness(props: { followed: Followed; stored: Repository | null; onLoo
   const { followed, stored, onLook } = props;
   const { busy, problem, run } = useAction();
   const isWaiting = followed.is_waiting || busy;
+  const mayEdit = useMayEdit();
   const trouble = problem ?? describeTrouble(followed);
   const calm = isWaiting
     ? stored
@@ -146,20 +151,22 @@ function Freshness(props: { followed: Followed; stored: Repository | null; onLoo
       <p role="status" className={trouble ? "trouble" : "quiet"}>
         {trouble ?? calm}
       </p>
-      <button
-        type="button"
-        aria-disabled={isWaiting}
-        aria-label={`Check now for new commits in ${visible(followed.name)}`}
-        onClick={() => {
-          if (isWaiting) return;
-          void run(async () => {
-            await lookForCommits(followed.id);
-            onLook();
-          });
-        }}
-      >
-        Check now
-      </button>
+      {mayEdit && (
+        <button
+          type="button"
+          aria-disabled={isWaiting}
+          aria-label={`Check now for new commits in ${visible(followed.name)}`}
+          onClick={() => {
+            if (isWaiting) return;
+            void run(async () => {
+              await lookForCommits(followed.id);
+              onLook();
+            });
+          }}
+        >
+          Check now
+        </button>
+      )}
     </div>
   );
 }

@@ -16,7 +16,7 @@ flowchart LR
     A -. off by default .-> M[Language and embedding models]
     P -- waiting jobs --> W[Worker]
     W -. off by default .-> M
-    G[Public GitHub repository] -- read only --> W
+    G[GitHub repository] -- read only --> W
     G -. signed message after a push .-> A
     L[Local Git repository] -- script, read only --> P
 ```
@@ -31,7 +31,8 @@ system to run.
 | `compare/` | matches passages, applies the change rules, prepares and checks a model's answer | use the database or the network |
 | `storage/` | tables, original files, search | decide what a change means |
 | `models/` | calls a model | know what a requirement is |
-| `github.py` | reads public repositories, checks what GitHub sends | sign in, write to GitHub, or know what a requirement is |
+| `github.py`, `github_app.py` | read repositories, prove who SpecDiff is, check what GitHub sends | write to GitHub, or know what a requirement is |
+| `github_sign_in.py` | asks GitHub who someone is | keep GitHub's token, or decide what someone may do |
 | `judging.py`, `checking.py`, `meaning.py`, `tracing.py`, `library.py`, `following.py` | combine the parts above | |
 | `api/` | HTTP routes, one module for each subject | |
 | `worker.py`, `check_jobs.py` | do background jobs | answer a person directly |
@@ -101,9 +102,12 @@ A public repository is added by its name. The worker loads the newest commit, wi
   twice does nothing.
 - **A repository is known by its number on GitHub,** so a new name changes nothing, and another repository with the old name is not mistaken for it.
 - **The branch may go back.** The commit that is searched is the newest one on the branch, not the one that was stored last.
-- **Nothing signs in.** SpecDiff has no access to private repositories, and the passwords that Git knows on the same computer are shut out.
+- **Private repositories need two yeses.** Their owner installs SpecDiff's GitHub App and chooses them, and an admin of SpecDiff adds them. A public repository that becomes private stays closed
+  until an admin adds it again.
+- **Each look gets its own token.** It can only read, only this one repository, and for an hour at most. It is not stored. The passwords that Git knows on the same computer are
+  shut out.
 
-This was tested against a stand-in for GitHub. Reading public repositories was also tried with the real one, and receiving messages was not.
+This was tested against a stand-in for GitHub. Reading public repositories was also tried with the real one. Reading private ones and receiving messages was not.
 
 ## Data
 
@@ -122,9 +126,16 @@ This was tested against a stand-in for GitHub. Reading public repositories was a
   nothing inside them is opened.
 - **Models get no tools and no credentials.** They cannot write anywhere, and their answers are checked before they are shown.
 - **Models are off by default.** Each call is recorded with its highest possible cost before it is made, and stops at a monthly limit.
+  One press that asks about many places has a limit of its own, which holds for all its jobs together, also when calls are repeated.
 - **Files that seem to hold passwords or keys are never sent.** These are simple rules, not a complete scanner.
-- **There is no sign-in yet.** The API runs only on your own computer and refuses requests from other websites. Do not put it on a server. The only address that would work there
-  is the one for signed messages from GitHub.
+- **Without sign-in, SpecDiff answers only your own computer** and refuses requests from other websites.
+- **With sign-in, GitHub says who someone is, and an admin decides who gets in.** A person is known by GitHub's number, because a name can later belong to
+  someone else. GitHub's token is used for that one question and not kept. The database has only a hash of each session.
+- **One place decides about every request.** Viewers may only read. A new route that changes something is closed to them unless it is marked otherwise, and a test fails if a
+  route is missing from the list of who may use it. The role is read again each time, so removing someone works at once.
+- **Another tenant's things look as if they did not exist.** A test asks every address with the IDs of another tenant.
+
+Sign-in was tested against a stand-in for GitHub, and one person has signed in with the real one. SpecDiff has not run on a server yet.
 
 ## Quality
 
@@ -141,9 +152,7 @@ quality on real documents.
 ## Not built yet
 
 - A search that knows when nothing is affected. It often suggests something anyway.
-- A record of who decided. Decisions are kept with their time, but without sign-in there is no person to name.
-- PDF files, sign-in, and hosted use.
-- Private repositories on GitHub. A copy on your computer can be added with a script.
+- PDF files, and hosted use.
 - Creating GitHub issues. When this comes, nothing will be written without approval.
 
 SpecDiff does not change source code and does not say whether something complies with a rule or law.

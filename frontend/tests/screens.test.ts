@@ -14,8 +14,8 @@ import type { AxeResults } from "axe-core";
 import { type Browser, chromium, type Locator, type Page } from "playwright-core";
 
 // With SCREENSHOTS, a folder, every inspected screen is saved there as a picture.
-const { API_URL = "", SCREENS_URL = "", SPECS = "", SHOP = "", SCREENSHOTS } = process.env;
-const WIDTHS = [1440, 1024, 375];
+const { API_URL = "", SCREENS_URL = "", SPECS = "", SHOP = "", SIGN_IN_API_URL = "", SCREENSHOTS } = process.env;
+const WIDTHS = [2560, 1440, 1024, 375];
 const TIMEOUT = 10_000;
 const axe = await readFile(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const spec = (name: string) => join(SPECS, name);
@@ -29,12 +29,17 @@ before(async () => {
   const stored: unknown = await (await fetch(`${API_URL}/api/sources`)).json();
   assert.deepEqual(stored, [], "The steps store documents, so they need an empty library of their own.");
   browser = await launch();
+  await openPage(API_URL);
+});
+
+/** A new window without cookies, whose calls all go to this API. */
+async function openPage(api: string): Promise<void> {
   page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
   await page.route(
     (url) => url.pathname.startsWith("/api/"),
     (route) => {
       const { pathname, search } = new URL(route.request().url());
-      return route.continue({ url: API_URL + pathname + search });
+      return route.continue({ url: api + pathname + search });
     },
   );
   page.setDefaultTimeout(TIMEOUT);
@@ -45,7 +50,7 @@ before(async () => {
       problems.push(message.text());
     }
   });
-});
+}
 
 after(() => browser?.close());
 
@@ -175,11 +180,11 @@ test("affected code is found, checked and decided about", async () => {
 
   const needsWork = button(/^Needs work/, place);
   await needsWork.click();
-  await shown(change.getByText("You decided about 1 of"));
+  await shown(change.getByText("Decided: 1 of"));
   assert.equal(await needsWork.getAttribute("aria-pressed"), "true");
   await inspect("affected code");
   await button(/^Undo/, place).click();
-  await gone(change.getByText("You decided about 1 of"));
+  await gone(change.getByText("Decided: 1 of"));
 
   await button(/^Related/, place).click();
   await shown(change.getByRole("heading", { name: "Linked files" }));
@@ -189,7 +194,7 @@ test("affected code is found, checked and decided about", async () => {
   await gone(kinds.getByText("Its name suggests"));
   assert.equal(await button(/^Builds it/, kinds).getAttribute("aria-pressed"), "true");
   await needsWork.click();
-  await shown(change.getByText("You decided about 1 of"));
+  await shown(change.getByText("Decided: 1 of"));
 });
 
 test("questions that wait are shown and can be taken back", async () => {
@@ -235,7 +240,7 @@ test("decisions are still there after a reload", async () => {
   await button(/^Find affected code/, change).click();
   await shown(change.getByRole("heading", { name: "Linked files" }));
   await shown(change.getByText("builds this requirement."));
-  await shown(change.getByText("You decided about 1 of"));
+  await shown(change.getByText("Decided: 1 of"));
 });
 
 test("a document can go back to an earlier version", async () => {
@@ -356,4 +361,60 @@ test("wrong addresses say so", async () => {
     await shown(heading(title));
     await inspect(path);
   }
+});
+
+const signIn = async (name: string) => {
+  await page.getByRole("link", { name: "Sign in with GitHub" }).click();
+  await page.getByRole("link", { name: `Continue as ${name}` }).click();
+};
+
+test("only invited people can sign in", async () => {
+  await page.close();
+  await openPage(SIGN_IN_API_URL);
+  await page.goto(`${SCREENS_URL}/metrics`);
+  await shown(heading("Sign in"));
+  assert.equal(await page.getByRole("navigation").count(), 0);
+  await inspect("sign in");
+  await signIn("Bob");
+  await shown(page.getByRole("alert").filter({ hasText: "You are not invited" }));
+  await inspect("not invited");
+
+  await page.goto(`${SCREENS_URL}/metrics`);
+  await signIn("Ada");
+  await shown(heading("Metrics")); // The page that was asked for.
+  await page.getByRole("link", { name: "People" }).click();
+  await page.getByLabel("GitHub name").fill("nobody");
+  await button("Add person").click();
+  await shown(page.getByText("GitHub has no person with this name."));
+  await page.getByLabel("GitHub name").fill("bob");
+  await page.getByLabel("Role of the new person").selectOption("viewer");
+  await button("Add person").click();
+  await shown(page.getByRole("rowheader", { name: "Bob" }));
+  await button("Remove Ada").click();
+  await shown(page.getByRole("alert").filter({ hasText: "Someone must stay admin." }));
+  await inspect("people");
+  await page.getByRole("link", { name: "Repositories" }).click();
+  await page.getByLabel("Repository on GitHub", { exact: true }).fill("acme/vault");
+  await button("Add repository").click();
+  await shown(page.getByRole("row", { name: /acme\/vault/ }).getByText("Private, on GitHub"));
+  await inspect("private repository");
+  await button("Sign out").click();
+  await shown(heading("Sign in"));
+});
+
+test("a viewer sees everything and no buttons to change it", async () => {
+  await signIn("Bob");
+  await shown(page.getByRole("link", { name: "Access rules", exact: true }));
+  assert.equal(await page.locator('input[type="file"]').count(), 0);
+  assert.equal(await page.getByRole("link", { name: "People" }).count(), 0);
+  await inspect("library for a viewer");
+  await page.getByRole("link", { name: "Access rules", exact: true }).click();
+  await shown(heading("Access rules"));
+  assert.equal(await button("Rename").count(), 0);
+  assert.equal(await page.locator('input[type="file"]').count(), 0);
+  await inspect("document for a viewer");
+  // The session ends while the page is open.
+  await page.context().clearCookies();
+  await page.getByRole("link", { name: "Metrics" }).click();
+  await shown(heading("Sign in"));
 });

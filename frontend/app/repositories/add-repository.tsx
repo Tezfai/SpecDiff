@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { followRepository } from "@/lib/api";
 import { useAction } from "@/lib/use-action";
 
-export function AddRepository({ onAdded }: { onAdded: () => void }) {
+export function AddRepository({ canAddPrivate, onAdded }: { canAddPrivate: boolean; onAdded: () => void }) {
   const [name, setName] = useState("");
   const field = useRef<HTMLInputElement>(null);
   const { busy, problem, run } = useAction();
@@ -25,7 +25,7 @@ export function AddRepository({ onAdded }: { onAdded: () => void }) {
     <>
       <form className="one-field" onSubmit={(event) => void add(event)}>
         <label>
-          Public repository on GitHub
+          {canAddPrivate ? "Repository on GitHub" : "Public repository on GitHub"}
           <input
             ref={field}
             value={name}
@@ -45,7 +45,9 @@ export function AddRepository({ onAdded }: { onAdded: () => void }) {
         </button>
       </form>
       <p id="repository-help" className="quiet">
-        Its address works too. SpecDiff only reads it, without signing in.
+        Its address works too. SpecDiff only reads it.
+        {canAddPrivate &&
+          " If you add a private one, everyone who is invited here can see its code."}
       </p>
       {problem && (
         <p className="notice error" role="alert">

@@ -33,13 +33,17 @@ from specdiff.storage.jobs import add_jobs, take_job
 from specdiff.storage.links import add_decision
 from specdiff.storage.model_runs import Limits, Question, start_run
 from specdiff.storage.ownership import NotFoundError
+from specdiff.storage.people import remember_person, set_role
 from specdiff.storage.repositories import add_followed, save_push
 from specdiff.storage.reviews import add_review
 from specdiff.storage.schema import (
     artifact_chunk,
     artifact_version,
+    membership,
     metadata,
+    person,
     requirement_version,
+    session,
     source,
     source_version,
     tenant,
@@ -47,7 +51,9 @@ from specdiff.storage.schema import (
 )
 from specdiff.storage.snapshots import store_snapshot
 
-TABLES = [table for table in metadata.sorted_tables if table is not webhook_delivery]
+# These belong to no single tenant, or are needed before the tenant is known. Tested apart.
+APART = (person, session, webhook_delivery)
+TABLES = [table for table in metadata.sorted_tables if table not in APART]
 SPACE = "test"
 
 
@@ -119,6 +125,8 @@ def fill(owner: Workspace, folder: Path) -> None:
     )
     add_jobs(engine, tenant_id, "isolation", {"a": {"snapshot": str(snapshot.id)}})
     add_followed(engine, tenant_id, owner.project_id, "acme/shop", 4711)
+    member = remember_person(engine, secrets.randbelow(2**60) + 1, "someone")
+    set_role(engine, tenant_id, member, "admin", is_new=True)
 
 
 @pytest.fixture
@@ -173,6 +181,7 @@ def test_rows_of_another_tenant_cannot_be_added_changed_or_deleted(
     changeable = {
         "github_repository": ("name", "x"),
         "job": ("last_error", "x"),
+        "membership": ("role", "viewer"),
         "model_run": ("error", "x"),
         "repository_head": ("seen_at", sa.func.now()),
         "source": ("name", sa.func.gen_random_uuid()),  # Two names must differ.
@@ -239,7 +248,7 @@ def test_the_queue_is_for_all_tenants_but_shows_no_texts(program: sa.Engine) -> 
     taken = {x.tenant_id for _ in range(2) if (x := take_job(system, ["isolation"], minute))}
     assert len(taken) == 2
     assert (save_push(system, uuid.uuid4(), 4711, "a" * 40) or 0) >= 2  # Other tests added some.
-    open_to_it = {"github_repository", "job", "webhook_delivery"}
+    open_to_it = {"github_repository", "job", "webhook_delivery", "person", "membership", "session"}
     for table in metadata.sorted_tables:
         if table.name in open_to_it:
             continue
@@ -316,3 +325,22 @@ def test_a_login_that_owns_nothing_is_enough(plain_login: str, tmp_path: Path) -
         connection.execute(sa.text(f"SET ROLE {APP_ROLE}"))
         assert connection.scalars(sa.select(source.c.id)).all() == []
     engine.dispose()
+
+
+@pytest.mark.usefixtures("both")
+def test_people_are_seen_only_in_their_own_tenant(
+    program: sa.Engine, workspace: Workspace, stranger: Workspace
+) -> None:
+    seen = []
+    for owner in (workspace, stranger):
+        mine = for_tenant(program, owner.tenant_id)
+        with mine.connect() as connection:
+            seen.append(set(connection.scalars(sa.select(person.c.id))))
+            assert seen[-1] == set(connection.scalars(sa.select(membership.c.person_id)))
+        # Sessions are looked up before the tenant is known, and by nobody else.
+        with pytest.raises(sa.exc.ProgrammingError, match="denied"), mine.connect() as c:
+            c.execute(sa.select(session))
+        with pytest.raises(sa.exc.ProgrammingError, match="denied"), mine.begin() as c:
+            c.execute(sa.update(person).values(name="x"))
+    assert len(seen[0]) == len(seen[1]) == 1
+    assert not seen[0] & seen[1]

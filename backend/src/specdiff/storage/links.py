@@ -16,6 +16,7 @@ from specdiff.compare.kinds import Kind
 from specdiff.storage.ownership import NotFoundError
 from specdiff.storage.schema import (
     artifact_version,
+    person,
     requirement_version,
     snapshot_artifact,
     trace_link,
@@ -38,6 +39,7 @@ class Decision:
     file_id: UUID  # The version of the file that the person saw.
     path: str
     kind: Kind | None  # Only for an approved link, and only if the person said it.
+    decided_by: str | None  # None if nobody had to sign in.
 
 
 def find_requirements(
@@ -90,6 +92,7 @@ def add_decision(
     requirement_ids: Sequence[UUID],
     state: State,
     kind: Kind | None = None,
+    person_id: UUID | None = None,
 ) -> None:
     """Save one decision, for every part if the requirement was split."""
     file = artifact_version.c
@@ -108,6 +111,7 @@ def add_decision(
                     "artifact_version_id": file_id,
                     "state": state,
                     "kind": kind,
+                    "person_id": person_id,
                 }
                 for requirement_id in requirement_ids
             ],
@@ -123,7 +127,9 @@ def list_decisions(
     """The newest decision about each path in this repository, by path. Withdrawn ones too."""
     link, item, file = trace_link.c, requirement_version.c, artifact_version.c
     rows = connection.execute(
-        sa.select(link.state, link.created_at, item.text, file.id, file.path, link.kind)
+        sa.select(
+            link.state, link.created_at, item.text, file.id, file.path, link.kind, person.c.name
+        )
         .join_from(
             trace_link,
             requirement_version,
@@ -133,6 +139,7 @@ def list_decisions(
             artifact_version,
             sa.and_(file.tenant_id == link.tenant_id, file.id == link.artifact_version_id),
         )
+        .outerjoin(person, person.c.id == link.person_id)
         .where(
             link.tenant_id == tenant_id,
             link.requirement_version_id.in_(requirement_ids),

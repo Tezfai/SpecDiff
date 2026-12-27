@@ -31,11 +31,12 @@ def test_migrations_can_repeat_and_reverse(empty_database: sa.Engine) -> None:
 def test_every_table_belongs_to_a_tenant() -> None:
     for table in metadata.sorted_tables:
         # What GitHub sends is for everyone who follows a repository. It holds no texts.
-        if table.name in ("tenant", "webhook_delivery"):
+        # A person can belong to several tenants, which `membership` says.
+        if table.name in ("tenant", "webhook_delivery", "person"):
             continue
         assert not table.c.tenant_id.nullable
         for foreign_key in table.foreign_key_constraints:
-            if foreign_key.referred_table.name != "tenant":
+            if foreign_key.referred_table.name not in ("tenant", "person"):
                 assert "tenant_id" in foreign_key.column_keys, (
                     f"{table.name}: a link that ignores the tenant could cross tenants"
                 )

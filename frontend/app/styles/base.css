@@ -47,6 +47,9 @@
 }
 
 html {
+  /* All sizes follow this one. It grows with large screens, and always with the reader's own setting:
+     16px up to a width of 1440px, 17.7px at 1920, 20px at 2560 and at most 22.4px. */
+  font-size: clamp(100%, 67.9% + 0.357vw, 140%);
   scrollbar-color: var(--control) transparent;
 }
 
@@ -225,17 +228,25 @@ main:focus {
   font-weight: 620;
 }
 
+.account {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  margin-left: auto;
+}
+
 .page {
   display: grid;
   gap: 1.75rem;
-  max-width: 72rem;
+  max-width: clamp(72rem, 62vw, 96rem);
   margin: 0 auto;
   padding: 2.25rem clamp(1rem, 3vw, 2.5rem) 5rem;
 }
 
 .page.wide {
   gap: 1.25rem;
-  max-width: 100rem;
+  max-width: clamp(100rem, 86vw, 130rem);
 }
 
 .page > * {

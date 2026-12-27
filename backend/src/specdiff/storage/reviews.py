@@ -17,6 +17,7 @@ from specdiff.storage.schema import (
     artifact_chunk,
     artifact_version,
     model_run,
+    person,
     review_decision,
     snapshot_artifact,
 )
@@ -33,6 +34,7 @@ class Review:
     line_end: int
     verdict: Literal["needs_work", "not_affected"]
     decided_at: datetime
+    decided_by: str | None  # None if nobody had to sign in.
     file_changed: bool  # The newest commit does not have this version of the file any more.
 
 
@@ -54,6 +56,7 @@ def add_review(
     chunk_id: UUID,
     model_run_id: UUID | None,
     verdict: Verdict,
+    person_id: UUID | None = None,
 ) -> None:
     """`model_run_id` is the answer that was already there, if a model had been asked.
 
@@ -101,6 +104,7 @@ def add_review(
                 chunk_id=chunk_id,
                 model_run_id=model_run_id,
                 verdict=verdict,
+                person_id=person_id,
             )
         )
 
@@ -124,6 +128,7 @@ def list_reviews(
             piece.line_end,
             review.verdict,
             review.created_at,
+            person.c.name,
             sa.not_(is_current).label("file_changed"),
         )
         .ext(postgresql.distinct_on(review.chunk_id))
@@ -136,6 +141,7 @@ def list_reviews(
             artifact_version,
             sa.and_(file.tenant_id == piece.tenant_id, file.id == piece.artifact_version_id),
         )
+        .outerjoin(person, person.c.id == review.person_id)
         .where(
             review.tenant_id == tenant_id,
             review.change_sha256 == change_sha256,

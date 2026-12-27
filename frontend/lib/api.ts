@@ -1,6 +1,6 @@
 /** Calls to the API of the backend, `backend/src/specdiff/api/`. */
 
-import type { Checks, Finding, Judgement, Kind, Links, PlacesInCode, Recognized, Review, RowInCode } from "./types";
+import type { Checks, Finding, Judgement, Kind, Links, Member, PlacesInCode, Recognized, Review, Role, RowInCode } from "./types";
 
 /** Kinds of file that can be uploaded. A Word file is packed and can hold pictures. */
 export const FILE_LIMITS: Record<string, number> = {
@@ -9,6 +9,9 @@ export const FILE_LIMITS: Record<string, number> = {
   ".markdown": 500_000,
   ".txt": 500_000,
 };
+
+/** Sent to the window when the server does not know this person (any more). */
+export const SIGNED_OUT = "specdiff-signed-out";
 
 export class ApiError extends Error {
   constructor(
@@ -29,6 +32,7 @@ export async function call<T>(path: string, options?: RequestInit): Promise<T> {
   }
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
+    if (response.status === 401) window.dispatchEvent(new Event(SIGNED_OUT));
     const detail = body && typeof body === "object" && "detail" in body ? body.detail : null;
     const message =
       typeof detail === "string"
@@ -56,6 +60,19 @@ export function createSource(name: string): Promise<{ id: string }> {
 
 export function renameSource(id: string, name: string): Promise<void> {
   return call(`/sources/${encodeURIComponent(id)}`, sending({ name }, "PATCH"));
+}
+
+export function signOut(): Promise<void> {
+  return call("/sign-out", { method: "POST" });
+}
+
+export function invite(name: string, role: Role): Promise<Member[]> {
+  return call("/people", sending({ name, role }));
+}
+
+/** Null removes the person. */
+export function setRole(id: string, role: Role | null): Promise<Member[]> {
+  return call(`/people/${encodeURIComponent(id)}`, sending({ role }));
 }
 
 /** Follow a public repository on GitHub. Its files are loaded later, in the background. */

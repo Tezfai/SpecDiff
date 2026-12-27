@@ -1,18 +1,20 @@
 """HTTP routes, in one module for each subject.
 
-There is no sign-in yet: every request acts as one local user. `specdiff.main` therefore adds these
-routes only when the environment is `local`, and `require_local_page` keeps other websites out.
-`webhooks` is the exception: GitHub proves with a signature who it is, so it is always there.
+`admit` decides about every request to `router`. Without sign-in, every request acts as one local
+user, so `specdiff.main` adds these routes only when the environment is `local`.
+Two modules are apart: `webhooks`, where GitHub proves with a signature who it is, and
+`signing_in`, which must work for people who are not signed in.
 """
 
 from fastapi import APIRouter, Depends
 
-from specdiff.api import affected, comparisons, documents, metrics, repositories
-from specdiff.api.access import require_local_page
+from specdiff.api import affected, comparisons, documents, metrics, people, repositories
+from specdiff.api.access import admit
 
-router = APIRouter(prefix="/api", dependencies=[Depends(require_local_page)])
+router = APIRouter(prefix="/api", dependencies=[Depends(admit)])
 router.include_router(documents.router)
 router.include_router(comparisons.router)
 router.include_router(repositories.router)
 router.include_router(affected.router)
 router.include_router(metrics.router)
+router.include_router(people.router)

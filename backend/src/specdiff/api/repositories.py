@@ -9,8 +9,9 @@ from pydantic import BaseModel, StringConstraints
 from specdiff.api.access import (
     App,
     ModelInUse,
+    Project,
     Tenant,
-    Workspace,
+    Who,
     model_in_use,
     search_model_in_use,
 )
@@ -27,6 +28,7 @@ class Followed(BaseModel):
     id: UUID
     name: str
     address: str
+    is_private: bool
     is_waiting: bool  # SpecDiff is looking for new commits, or will soon.
     is_overdue: bool  # It waits, but no worker takes it.
     problem: str | None  # Why the last look did not work, or why it takes longer.
@@ -35,6 +37,7 @@ class Followed(BaseModel):
 class Repositories(BaseModel):
     items: list[Repository]  # Those with a stored commit.
     followed: list[Followed]
+    can_add_private: bool  # Whether this person can add private repositories from GitHub.
     meaning: ModelInUse | None  # What "Find affected code" sends the changed text to.
     checker: ModelInUse | None  # What "Ask AI" beside a file sends the change and the piece to.
 
@@ -48,7 +51,7 @@ class Started(BaseModel):
 
 
 @router.get("/repositories")
-def get_repositories(app: App, tenant_id: Tenant) -> Repositories:
+def get_repositories(app: App, tenant_id: Tenant, who: Who) -> Repositories:
     with app.engine.connect() as connection:
         items = list_repositories(connection, tenant_id)
         followed = list_followed(connection, tenant_id)
@@ -59,25 +62,32 @@ def get_repositories(app: App, tenant_id: Tenant) -> Repositories:
                 id=item.id,
                 name=item.name,
                 address=app.github.address(item.name),
+                is_private=item.is_private,
                 is_waiting=item.is_waiting,
                 is_overdue=item.is_overdue,
                 problem=item.problem,
             )
             for item in followed
         ],
+        can_add_private=app.github.app is not None and who.role == "admin",
         meaning=search_model_in_use(app.meaning),
         checker=model_in_use(app.checker),
     )
 
 
 @router.post("/repositories", status_code=202)
-def post_repository(body: RepositoryName, app: App, workspace: Workspace) -> Started:
-    """Follow a public repository on GitHub. The worker loads it afterwards.
+def post_repository(
+    body: RepositoryName, app: App, tenant_id: Tenant, project_id: Project, who: Who
+) -> Started:
+    """Follow a repository on GitHub. The worker loads it afterwards.
+
+    Everyone who is invited can then see its code, so only an admin can add a private one.
 
     Repositories on this computer are added with `scripts/add_repository.py`, never with a path
     from here.
     """
-    return Started(id=follow(app, workspace, body.name))
+    also_private = who.role == "admin"
+    return Started(id=follow(app, tenant_id, project_id, body.name, also_private=also_private))
 
 
 @router.post("/repositories/{source_id}/look", status_code=202)

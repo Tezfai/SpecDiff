@@ -21,7 +21,8 @@ from dev import BACKEND, FRONTEND, ROOT, stop
 
 sys.path.append(str(BACKEND / "tests"))
 from conftest import migrate, temporary_database
-from githubfake import fake_github
+from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
+from githubfake import APP_ID, APP_KEY, CLIENT_ID, CLIENT_SECRET, fake_github
 
 LEDGERLITE = ROOT / "examples" / "ledgerlite"
 WAIT_SECONDS = 60
@@ -65,7 +66,7 @@ def main() -> int:
     if node is None or not (FRONTEND / ".next" / "BUILD_ID").is_file():
         print("Install Node.js and run `npm run check --prefix frontend` first.")
         return 1
-    api_port, screen_port = free_port(), free_port()
+    api_port, screen_port, sign_in_port = free_port(), free_port(), free_port()
     screens = f"http://127.0.0.1:{screen_port}"
     servers: list[subprocess.Popen[bytes]] = []
     # On Windows a server that was just stopped can hold a file for another moment.
@@ -96,20 +97,43 @@ def main() -> int:
             "API_URL": f"http://127.0.0.1:{api_port}",
             "SPECS": str(LEDGERLITE / "specs"),
         }
+        github.people = {"Ada": 1, "Bob": 2}
+        github.add_private("acme/vault", 4712, {"vault.py": b"LOCK_MINUTES = 15\n"})
+        key = Path(folder) / "app.pem"
+        key.write_bytes(APP_KEY.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()))
+        # The same documents, but people must sign in.
+        with_sign_in = environment | {
+            "SPECDIFF_ENVIRONMENT": "production",
+            "SPECDIFF_GITHUB_URL": github.client.api,
+            "SPECDIFF_SIGN_IN_CLIENT_ID": CLIENT_ID,
+            "SPECDIFF_SIGN_IN_CLIENT_SECRET": CLIENT_SECRET,
+            "SPECDIFF_PUBLIC_URL": screens,
+            "SPECDIFF_FIRST_ADMIN": "Ada",
+            "SPECDIFF_GITHUB_APP_ID": APP_ID,
+            "SPECDIFF_GITHUB_PRIVATE_KEY_PATH": str(key),
+        }
+        environment["SIGN_IN_API_URL"] = f"http://127.0.0.1:{sign_in_port}"
         add = [str(ROOT / "scripts" / "add_repository.py"), str(commit_example(Path(folder)))]
         api = ["-m", "uvicorn", "--factory", "specdiff.main:create_app", "--log-level", "warning"]
         screen = [str(next_command), "start", "--hostname", "127.0.0.1", "--port", str(screen_port)]
         try:
             subprocess.run([sys.executable, *add], env=environment, check=True)  # noqa: S603
-            for command, directory, url in (
+            for command, directory, url, settings in (
                 (
                     [sys.executable, *api, "--port", str(api_port)],
                     BACKEND,
                     f"http://127.0.0.1:{api_port}/healthz",
+                    environment,
                 ),
-                ([node, *screen], FRONTEND, screens),
+                (
+                    [sys.executable, *api, "--port", str(sign_in_port)],
+                    BACKEND,
+                    f"http://127.0.0.1:{sign_in_port}/healthz",
+                    with_sign_in,
+                ),
+                ([node, *screen], FRONTEND, screens, environment),
             ):
-                server = subprocess.Popen(command, cwd=directory, env=environment)  # noqa: S603
+                server = subprocess.Popen(command, cwd=directory, env=settings)  # noqa: S603
                 servers.append(server)
                 wait_for(url, server)
             worker = [sys.executable, "-m", "specdiff.worker"]

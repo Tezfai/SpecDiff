@@ -91,6 +91,42 @@ project = sa.Table(
     sa.UniqueConstraint("tenant_id", "name"),
 )
 
+# Someone who signed in with GitHub or was invited. One person can belong to several tenants.
+person = sa.Table(
+    "person",
+    metadata,
+    _id(),
+    sa.Column("github_id", sa.BigInteger, nullable=False, unique=True),
+    sa.Column("name", sa.Text, nullable=False),  # As GitHub said it last.
+    _created_at(),
+)
+
+membership = sa.Table(
+    "membership",
+    metadata,
+    sa.Column("tenant_id", sa.Uuid, primary_key=True),
+    sa.Column("person_id", sa.Uuid, primary_key=True),
+    # Never deleted: decisions point here.
+    sa.Column("role", sa.Text, nullable=False),
+    _created_at(),
+    sa.ForeignKeyConstraint(["tenant_id"], ["tenant.id"]),
+    sa.ForeignKeyConstraint(["person_id"], ["person.id"]),
+    sa.CheckConstraint("role IN ('viewer', 'reviewer', 'admin', 'removed')", name="role"),
+)
+
+session = sa.Table(
+    "session",
+    metadata,
+    sa.Column("token_sha256", sa.Text, primary_key=True),
+    _tenant_id(),
+    sa.Column("person_id", sa.Uuid, nullable=False),
+    _created_at(),
+    sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "person_id"], ["membership.tenant_id", "membership.person_id"]
+    ),
+)
+
 source = sa.Table(
     "source",
     metadata,
@@ -200,6 +236,8 @@ github_repository = sa.Table(
     sa.Column("source_id", sa.Uuid, nullable=False),
     sa.Column("github_id", sa.BigInteger, nullable=False),
     sa.Column("name", sa.Text, nullable=False),
+    # An admin allowed SpecDiff to read it with the GitHub App.
+    sa.Column("is_private", sa.Boolean, nullable=False, server_default=sa.false()),
     _created_at(),
     sa.PrimaryKeyConstraint("tenant_id", "source_id"),
     sa.ForeignKeyConstraint(["tenant_id", "source_id"], ["source.tenant_id", "source.id"]),
@@ -302,6 +340,7 @@ trace_link = sa.Table(
     sa.Column("state", sa.Text, nullable=False),
     sa.Column("kind", sa.Text),  # What the file does for the requirement. None if nobody said it.
     sa.Column("position", sa.BigInteger, sa.Identity(always=True), nullable=False),  # Their order.
+    sa.Column("person_id", sa.Uuid),  # None if nobody had to sign in.
     _created_at(),
     sa.ForeignKeyConstraint(
         ["tenant_id", "requirement_version_id"],
@@ -312,6 +351,9 @@ trace_link = sa.Table(
         ["tenant_id", "artifact_version_id"],
         ["artifact_version.tenant_id", "artifact_version.id"],
         name="fk_trace_link_artifact_version",
+    ),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "person_id"], ["membership.tenant_id", "membership.person_id"]
     ),
     sa.UniqueConstraint("tenant_id", "id"),
     sa.Index("ix_trace_link_requirement_version", "tenant_id", "requirement_version_id"),
@@ -435,6 +477,7 @@ review_decision = sa.Table(
     sa.Column("model_run_id", sa.Uuid),  # The answer that was there. None without one.
     sa.Column("verdict", sa.Text, nullable=False),
     sa.Column("position", sa.BigInteger, sa.Identity(always=True), nullable=False),  # Their order.
+    sa.Column("person_id", sa.Uuid),  # None if nobody had to sign in.
     _created_at(),
     sa.ForeignKeyConstraint(
         ["tenant_id", "old_version_id"],
@@ -455,6 +498,9 @@ review_decision = sa.Table(
         ["tenant_id", "model_run_id"],
         ["model_run.tenant_id", "model_run.id"],
         name="fk_review_decision_model_run",
+    ),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "person_id"], ["membership.tenant_id", "membership.person_id"]
     ),
     sa.UniqueConstraint("tenant_id", "id"),
     sa.Index("ix_review_decision_change", "tenant_id", "change_sha256"),

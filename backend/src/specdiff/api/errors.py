@@ -22,6 +22,7 @@ from specdiff.judging import NotUncertainError
 from specdiff.storage.files import CorruptFileError
 from specdiff.storage.model_runs import AlreadyRunningError, LimitReachedError
 from specdiff.storage.ownership import NotFoundError
+from specdiff.storage.people import LastAdminError
 from specdiff.storage.sources import NameTakenError
 
 
@@ -41,6 +42,7 @@ EXCEPTION_HANDLERS: dict[type[Exception], Callable[[Request, Exception], Respons
     LimitReachedError: _answer(429),
     NoAnswerError: _answer(502),
     GitHubError: _answer(422),
+    LastAdminError: _answer(409),
     NotFoundError: _answer(404, "Not found."),
     NameTakenError: _answer(409, "A document with this name already exists."),
     DocumentTooLargeError: _answer(413),

@@ -79,6 +79,14 @@ To go back to an earlier version, upload that file again.
 To find affected code, open "Repositories" and add a public repository on GitHub by its name, such as `owner/name`. SpecDiff loads it in the background,
 without signing in, and never changes anything in it. "Check now" looks for new commits. Then press "Find affected code" beside a change.
 
+Private repositories on GitHub need a GitHub App. The one for [signing in](#sign-in-with-github) works too:
+
+1. On the page of the app, under "Permissions & events", give it the repository permission "Contents: Read-only".
+2. Under "Install App", install it on your account, and choose only the repositories that SpecDiff may read.
+3. Under "Credentials", "Key pairs", create a key. GitHub downloads a file. Move it to a folder outside this project, and put its whole path into `.env` as
+   `SPECDIFF_GITHUB_PRIVATE_KEY_PATH`. Without sign-in, `SPECDIFF_GITHUB_APP_ID` is needed too.
+4. Start SpecDiff again, and add the repository by its name. With sign-in, only an admin can do this, because everyone who is invited can then see its code.
+
 A Git repository on your computer, also a private one, is added with a command. Run it again after new commits. Only committed text files are read:
 
 ```powershell
@@ -146,12 +154,35 @@ To try the "Ask AI" button without an account or cost, put `SPECDIFF_CLASSIFIER=
 are made up.
 
 `openai` instead of `simulated` uses the real service, which costs money and sends the requirement texts to OpenAI. It also needs
-`SPECDIFF_OPENAI_API_KEY` and `SPECDIFF_OPENAI_MONTHLY_LIMIT_USD`.
+`SPECDIFF_OPENAI_API_KEY` and `SPECDIFF_OPENAI_MONTHLY_LIMIT_USD`. One press of "Ask AI about all" costs at most $1, unless you change
+`SPECDIFF_RUN_LIMIT_USD`.
 
 Settings are environment variables; [.env.example](.env.example) lists them. `scripts/dev.py` supplies local defaults and gives
 `.env` to the API and the worker. Variables set in the terminal win over that file. Started in another way, such as for evaluations, SpecDiff
-reads only real environment variables. There is no sign-in
-yet, so the API runs only in the `local` environment and answers only pages on the same computer.
+reads only real environment variables. Without
+sign-in, the API runs only in the `local` environment and answers only pages on the same computer.
+
+## Sign in with GitHub
+
+This is optional on your own computer. It lets several people use one SpecDiff and shows who decided what.
+
+1. On GitHub, open Settings, Developer settings, GitHub Apps, and create a new one. Turn "Webhook" off, and choose no permissions. An OAuth App works too. As
+   "Homepage URL" enter `http://127.0.0.1:3000`, and as
+   "Redirect URI" (or "Callback URL") `http://127.0.0.1:3000/api/sign-in/callback`.
+2. Create a client secret there. Put the four settings under "Sign in with GitHub" in [.env.example](.env.example) into your `.env`. Never
+   share or commit that file.
+3. Start SpecDiff again, open exactly the address in `SPECDIFF_PUBLIC_URL`, and sign in. The person in `SPECDIFF_FIRST_ADMIN` becomes the first
+   admin.
+4. Add others on the page "People" by their GitHub names.
+
+| Role | May |
+|---|---|
+| Viewer | see everything, change nothing, and cause no cost |
+| Reviewer | also upload, add repositories, ask AI and decide |
+| Admin | also add and remove people, and change roles |
+
+SpecDiff asks GitHub for no permissions. It learns only the public name and number of whoever signs in. A sign-in lasts 7 days. On a server the address
+must begin with `https://`.
 
 ## Example data
 
@@ -166,6 +197,8 @@ None are required. PostgreSQL runs locally in Docker; a hosted database is neede
 |---|---|---|
 | OpenAI | to use either "Ask AI" button or search by meaning for real | a key, a monthly limit here, and the same limit in the OpenAI dashboard |
 | GitHub | to add a public repository by its name | none |
+| GitHub | to add a private repository | a GitHub App with a private key, see above |
+| GitHub | to sign in | a GitHub App or OAuth App, see above |
 | Local embedding model, such as Ollama | instead of OpenAI for search by meaning | install it yourself; nothing leaves the computer |
 
 ## Documentation

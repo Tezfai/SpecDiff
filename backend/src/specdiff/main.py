@@ -7,7 +7,7 @@ from typing import Literal
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from specdiff.api import router, webhooks
+from specdiff.api import router, signing_in, webhooks
 from specdiff.api.errors import EXCEPTION_HANDLERS
 from specdiff.config import Settings
 from specdiff.correlation import TraceRequests, configure_logging
@@ -42,8 +42,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     for error, handler in EXCEPTION_HANDLERS.items():
         app.add_exception_handler(error, handler)
     app.include_router(webhooks.router)
-    # Everything else has no sign-in yet, so it is never served anywhere else.
-    if settings.environment == "local":
+    app.include_router(signing_in.router)
+    # Without sign-in, everything else is only for the person at this computer.
+    if settings.environment == "local" or (services is not None and services.sign_in is not None):
         app.include_router(router)
 
     @app.get("/healthz")

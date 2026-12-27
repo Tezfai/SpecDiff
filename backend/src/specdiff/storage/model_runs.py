@@ -66,6 +66,8 @@ class Question:
 class Limits:
     calls_per_comparison: int
     monthly_usd: Decimal | None  # None only for a provider that costs nothing.
+    # For everything that one press of a button causes, which is what one trace ID names.
+    run_usd: Decimal | None = None
 
 
 def start_run(
@@ -112,6 +114,8 @@ def start_run(
                     f"Another call could pass the monthly limit of ${limits.monthly_usd}."
                     + (f" The other {rest} need a person." if about else "")
                 )
+        if limits.run_usd is not None:
+            _stay_in_run(connection, tenant_id, highest_cost, limits.run_usd)
         run_id: UUID | None = connection.scalar(
             postgresql.insert(model_run)
             .values(
@@ -119,7 +123,7 @@ def start_run(
                 **(asdict(about) if about else {}),
                 **asdict(question),
                 status="running",
-                cost_usd=_round_up(highest_cost),
+                cost_usd=round_up(highest_cost),
                 trace_id=current_trace(),
             )
             .on_conflict_do_nothing(
@@ -152,7 +156,7 @@ def finish_run(
         "finished_at": sa.func.now(),
     }
     if cost is not None:
-        values["cost_usd"] = _round_up(cost)
+        values["cost_usd"] = round_up(cost)
     if reply is not None:
         values |= {
             # PostgreSQL cannot store this character in text.
@@ -263,5 +267,32 @@ def list_usage(connection: sa.Connection, tenant_id: UUID) -> list[Usage]:
     return [Usage(*row) for row in rows]
 
 
-def _round_up(cost: Decimal) -> Decimal:
+def _stay_in_run(
+    connection: sa.Connection, tenant_id: UUID, highest_cost: Decimal, limit: Decimal
+) -> None:
+    run, trace_id = model_run.c, current_trace()
+    if trace_id is None:  # Nothing connects this call with others.
+        spent = running = Decimal(0)
+    else:
+        cost = sa.func.sum(run.cost_usd)
+        found = connection.execute(
+            sa.select(cost, cost.filter(run.status == "running")).where(
+                run.tenant_id == tenant_id, run.trace_id == trace_id
+            )
+        ).one()
+        spent, running = (Decimal(x or 0) for x in found)
+    needed = round_up(highest_cost)
+    if spent + needed <= limit:
+        return
+    if spent - running + needed <= limit:
+        # A call counts with its highest cost until it ends, and usually costs far less.
+        raise AlreadyRunningError("other calls of this run must end first")
+    raise LimitReachedError(
+        f"Another call could cost more than the ${limit.normalize():f} that this run may cost. "
+        "The other places need a person, or ask again."
+    )
+
+
+def round_up(cost: Decimal) -> Decimal:
+    """As a cost is stored."""
     return cost.quantize(Decimal("0.000001"), rounding="ROUND_UP")

@@ -6,6 +6,7 @@ import { visible } from "@/lib/text";
 import type { Finding, Found, Review } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
 
+import { useMayEdit } from "../../session";
 import { Decide, VERDICTS } from "./decisions";
 import { FindingText } from "./finding";
 
@@ -22,6 +23,7 @@ export function Place(props: {
   unanswered: string | null; // Why asking gave no answer.
   isTest: boolean;
   verdict: Review["verdict"] | null;
+  decidedBy: string | null;
   onReview: (verdict: Verdict) => Promise<void>;
   onAsk: (() => Promise<void>) | null;
   children: ReactNode;
@@ -30,6 +32,7 @@ export function Place(props: {
   const [asked, setAsked] = useState(false);
   const asking = useAction();
   const reviewing = useAction();
+  const mayEdit = useMayEdit();
   const choice = useRef<HTMLDivElement>(null);
   const answer = useRef<HTMLDivElement>(null);
   const place = `${visible(item.path)}, lines ${item.line_start} to ${item.line_end}`;
@@ -90,22 +93,25 @@ export function Place(props: {
           {asking.problem}
         </p>
       )}
-      <div className="decisions" role="group" ref={choice} aria-label={`Whether this change affects ${place}`}>
-        <span className="quiet">This change:</span>
-        {(["needs_work", "not_affected"] as const).map((verdict) => (
-          <Decide
-            key={verdict}
-            label={VERDICTS[verdict]}
-            about={place}
-            busy={reviewing.busy}
-            pressed={props.verdict === verdict}
-            onPress={() => decide(verdict)}
-          />
-        ))}
-        {props.verdict && (
-          <Decide label="Undo" about={place} busy={reviewing.busy} onPress={() => decide("withdrawn")} />
-        )}
-      </div>
+      {(mayEdit || props.verdict) && (
+        <div className="decisions" role="group" ref={choice} aria-label={`Whether this change affects ${place}`}>
+          <span className="quiet">This change:</span>
+          {(["needs_work", "not_affected"] as const).map((verdict) => (
+            <Decide
+              key={verdict}
+              label={VERDICTS[verdict]}
+              about={place}
+              busy={reviewing.busy}
+              pressed={props.verdict === verdict}
+              onPress={() => decide(verdict)}
+            />
+          ))}
+          {props.verdict && (
+            <Decide label="Undo" about={place} busy={reviewing.busy} onPress={() => decide("withdrawn")} />
+          )}
+          {props.verdict && props.decidedBy && <span className="quiet">Decided by {visible(props.decidedBy)}</span>}
+        </div>
+      )}
       {reviewing.problem && (
         <p className="notice error" role="alert">
           Not saved: {reviewing.problem}

@@ -9,10 +9,12 @@ import { useApi } from "@/lib/use-api";
 
 import { DocumentMissing, Failure } from "../../failure";
 import { Upload } from "../../upload/upload";
+import { useMayEdit } from "../../session";
 import { DocumentName } from "./document-name";
 import { History } from "./history";
 
 export function DocumentScreen({ id }: { id: string }) {
+  const mayEdit = useMayEdit();
   const path = `/sources/${encodeURIComponent(id)}`;
   const source = useApi<Source>(path, { keep: true });
   const history = useApi<Step[]>(`${path}/history`, { keep: true });
@@ -56,14 +58,16 @@ export function DocumentScreen({ id }: { id: string }) {
           </p>
         )}
       </header>
-      <Upload
-        documents={[summary]}
-        into={summary}
-        onSaved={() => {
-          source.reload();
-          history.reload();
-        }}
-      />
+      {mayEdit && (
+        <Upload
+          documents={[summary]}
+          into={summary}
+          onSaved={() => {
+            source.reload();
+            history.reload();
+          }}
+        />
+      )}
       <section aria-labelledby="history" className="block">
         <h2 id="history">History</h2>
         {versions.length === 0 ? (

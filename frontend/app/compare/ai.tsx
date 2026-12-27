@@ -7,6 +7,7 @@ import { count } from "@/lib/text";
 import type { ChangeType, Judgement, Model } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
 
+import { useMayEdit } from "../session";
 import { Quoted } from "./quoted";
 
 const VERDICTS: Record<Judgement["verdict"], string> = {
@@ -60,6 +61,7 @@ export function AiAnswer(props: {
   const { model, answer, question } = props;
   const { busy, problem, run } = useAction();
   const [asked, setAsked] = useState(false);
+  const mayEdit = useMayEdit();
   const result = useRef<HTMLDivElement>(null);
 
   // The button that had the focus is gone now, so move the focus to what replaced it.
@@ -78,6 +80,7 @@ export function AiAnswer(props: {
       }
     });
 
+  if (!answer && !mayEdit) return null;
   if (!answer) {
     return (
       <div className="detail">

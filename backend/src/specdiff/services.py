@@ -10,6 +10,8 @@ from specdiff.checking import Checker
 from specdiff.compare import impact, judgement
 from specdiff.config import Settings
 from specdiff.github import GitHub
+from specdiff.github_app import read_app
+from specdiff.github_sign_in import GitHubSignIn
 from specdiff.judging import Judge
 from specdiff.library import Library
 from specdiff.meaning import Meaning
@@ -33,6 +35,7 @@ class Services:
     checker: Checker | None  # Asked about pieces of files.
     github: GitHub  # Where repositories are followed.
     webhook_secret: SecretStr | None  # What GitHub signs its messages with.
+    sign_in: GitHubSignIn | None  # None on a computer that only its owner uses.
 
     def for_tenant(self, tenant_id: UUID) -> "Services":
         """The same, but the database shows only the rows of this tenant."""
@@ -57,7 +60,8 @@ def create_checker(settings: Settings) -> Checker | None:
     if settings.checker == "simulated":
         return Checker(SimulatedProvider(impact.SIMULATED_ANSWER), Limits(calls, None))
     if settings.checker == "openai" and (provider := _openai(settings)):
-        return Checker(provider, Limits(calls, settings.openai_monthly_limit_usd))
+        limits = Limits(calls, settings.openai_monthly_limit_usd, settings.run_limit_usd)
+        return Checker(provider, limits)
     return None
 
 
@@ -80,6 +84,28 @@ def create_meaning(settings: Settings) -> Meaning | None:
     return None
 
 
+def create_github(settings: Settings) -> GitHub:
+    app, path = None, settings.github_private_key_path
+    issuer = settings.github_app_id or settings.sign_in_client_id
+    if path and issuer:
+        app = read_app(issuer, path)
+    return GitHub(settings.github_api_url, settings.github_url, app)
+
+
+def create_sign_in(settings: Settings) -> GitHubSignIn | None:
+    secret, name = settings.sign_in_client_secret, settings.first_admin
+    if not settings.sign_in_client_id or not secret or not settings.public_url or not name:
+        return None
+    return GitHubSignIn(
+        client_id=settings.sign_in_client_id,
+        client_secret=secret,
+        public_url=settings.public_url,
+        first_admin=name,
+        web=settings.github_url,
+        api=settings.github_api_url,
+    )
+
+
 def create_services(settings: Settings) -> Services | None:
     """None without a database or a folder for files."""
     if not settings.database_url or not settings.storage_dir:
@@ -93,6 +119,7 @@ def create_services(settings: Settings) -> Services | None:
         judge=create_judge(settings),
         meaning=create_meaning(settings),
         checker=create_checker(settings),
-        github=GitHub(settings.github_api_url, settings.github_url),
+        github=create_github(settings),
         webhook_secret=settings.github_webhook_secret,
+        sign_in=create_sign_in(settings),
     )

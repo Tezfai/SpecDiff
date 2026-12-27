@@ -47,6 +47,7 @@ class FileLink:
     kind: Kind | None  # What a person said that the file does. None if nobody did.
     suggested_kind: Kind | None  # What its path looks like. Never stored.
     decided_at: datetime
+    decided_by: str | None
     requirement_changed: bool
     file_changed: bool
     file_missing: bool  # No file has this path in the newest snapshot.
@@ -96,6 +97,7 @@ def find_links(
                 kind=item.kind,
                 suggested_kind=suggest_kind(item.path),
                 decided_at=item.decided_at,
+                decided_by=item.decided_by,
                 requirement_changed=item.requirement_text not in texts,
                 file_changed=item.path in files and files[item.path] != item.file_id,
                 file_missing=item.path not in files,
@@ -115,6 +117,7 @@ def decide(
     file_id: UUID,
     state: State,
     kind: Kind | None = None,
+    person_id: UUID | None = None,
 ) -> None:
     with library.engine.connect() as connection:
         subjects = _subjects(library, connection, tenant_id, subject)
@@ -128,6 +131,7 @@ def decide(
         requirement_ids=[item.id for item in subjects],
         state=state,
         kind=kind,
+        person_id=person_id,
     )
 
 

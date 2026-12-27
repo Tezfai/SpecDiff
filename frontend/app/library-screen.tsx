@@ -9,10 +9,12 @@ import { useApi } from "@/lib/use-api";
 
 import { ChangesBar } from "./changes-bar";
 import { Failure } from "./failure";
+import { useMayEdit } from "./session";
 import { Upload } from "./upload/upload";
 
 export function LibraryScreen() {
   const { data, error, reload } = useApi<SourceSummary[]>("/sources", { keep: true });
+  const mayEdit = useMayEdit();
   return (
     <div className="page">
       <header className="head">
@@ -22,7 +24,7 @@ export function LibraryScreen() {
           SpecDiff finds the document it replaces and shows what changed.
         </p>
       </header>
-      <Upload documents={data ?? []} onSaved={reload} />
+      {mayEdit && <Upload documents={data ?? []} onSaved={reload} />}
       <section aria-labelledby="stored" className="block">
         <h2 id="stored">Stored documents</h2>
         {error ? (

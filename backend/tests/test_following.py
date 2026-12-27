@@ -22,6 +22,7 @@ from specdiff.config import Settings
 from specdiff.github import (
     GONE,
     MAX_SIZE_KB,
+    NO_APP,
     NOT_FOUND,
     UNREACHABLE,
     GitHub,
@@ -198,7 +199,7 @@ def test_only_a_clear_name_is_looked_for(client: TestClient, github: FakeGitHub)
     assert read_name(" HTTP://GitHub.com/Octo-Cat/hello.world_1.git/ ") == "Octo-Cat/hello.world_1"
 
     answer = client.post("/api/repositories", json={"name": "acme/nothing"})
-    assert (answer.status_code, answer.json()["detail"]) == (422, NOT_FOUND)
+    assert (answer.status_code, answer.json()["detail"]) == (422, f"{NOT_FOUND} {NO_APP}")
     assert client.get("/api/repositories").json()["followed"] == []
 
 

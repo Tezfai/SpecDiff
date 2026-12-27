@@ -10,7 +10,14 @@ from uuid import UUID
 
 import sqlalchemy as sa
 
-from specdiff.github import NEWEST, GitHubError, read_name
+from specdiff.github import (
+    NEWEST,
+    NO_APP,
+    NOT_FOUND,
+    GitHubError,
+    NoRepositoryError,
+    read_name,
+)
 from specdiff.ingest.repository import RepositoryError
 from specdiff.job_results import GiveUp, TryLater
 from specdiff.services import Services
@@ -23,16 +30,25 @@ from specdiff.storage.repositories import (
     rename_followed,
 )
 from specdiff.storage.snapshots import store_snapshot, use_stored_snapshot
-from specdiff.storage.sources import LocalWorkspace
 
 
-def follow(services: Services, workspace: LocalWorkspace, name: str) -> UUID:
+def follow(
+    services: Services, tenant_id: UUID, project_id: UUID, name: str, *, also_private: bool
+) -> UUID:
     """Ask GitHub now whether this repository exists. Its files are loaded later, by the worker."""
-    found = services.github.find(read_name(name))
+    name, github = read_name(name), services.github
+    try:
+        found = github.find(name)
+    except NoRepositoryError as error:
+        if github.app is None:
+            raise GitHubError(f"{NOT_FOUND} {NO_APP}") from error
+        if not also_private:
+            raise GitHubError(f"{NOT_FOUND} Only an admin can add a private one.") from error
+        found = github.find(name, github.open_private(name))
     source_id = add_followed(
-        services.engine, workspace.tenant_id, workspace.project_id, found.name, found.id
+        services.engine, tenant_id, project_id, found.name, found.id, is_private=found.private
     )
-    look_for_commits(services.engine, workspace.tenant_id, source_id)
+    look_for_commits(services.engine, tenant_id, source_id)
     return source_id
 
 
@@ -44,14 +60,18 @@ def update_repository(services: Services, job: Job) -> None:
             followed = find_followed(connection, tenant_id, UUID(job.payload["source"]))
             # Before asking GitHub: of two answers, the one that was asked for later counts.
             seen_at = connection.execute(sa.select(sa.func.clock_timestamp())).scalar_one()
-        remote = services.github.get(followed.github_id)
+        # A repository that became private later stays closed until an admin adds it again.
+        token = None
+        if followed.is_private:
+            token = services.github.open_private(followed.name, followed.github_id)
+        remote = services.github.get(followed.github_id, token)
         if remote.name != followed.name:
             rename_followed(engine, tenant_id, followed.id, remote.name)
-        commit_sha = services.github.newest_commit(remote)
+        commit_sha = services.github.newest_commit(remote, token)
         if use_stored_snapshot(engine, tenant_id, followed.id, commit_sha, seen_at):
             return
         with TemporaryDirectory(prefix="specdiff-", ignore_cleanup_errors=True) as folder:
-            services.github.download(remote, Path(folder))
+            services.github.download(remote, Path(folder), token)
             store_snapshot(
                 engine,
                 services.files,

@@ -6,6 +6,8 @@ import { renameSource } from "@/lib/api";
 import { visible } from "@/lib/text";
 import { useAction } from "@/lib/use-action";
 
+import { useMayEdit } from "../../session";
+
 /** The name of a document as its heading, and a form to change it. */
 export function DocumentName(props: { id: string; name: string; onRenamed: () => void }) {
   const [draft, setDraft] = useState<string | null>(null); // Null while nothing is being changed.
@@ -14,6 +16,7 @@ export function DocumentName(props: { id: string; name: string; onRenamed: () =>
   const button = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
   const isOpen = draft !== null;
+  const mayEdit = useMayEdit();
 
   // The keyboard goes to the name, and back to the button afterwards.
   useEffect(() => {
@@ -35,7 +38,7 @@ export function DocumentName(props: { id: string; name: string; onRenamed: () =>
     <>
       <div className="title">
         <h1>{visible(props.name)}</h1>
-        {!isOpen && (
+        {!isOpen && mayEdit && (
           <button type="button" className="small" ref={button} onClick={() => setDraft(props.name)}>
             Rename
           </button>

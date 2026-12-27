@@ -189,11 +189,20 @@ export type Repository = {
   skipped_count: number;
 };
 
+/** What someone may do. A viewer only looks, a reviewer also decides, an admin also invites. */
+export type Role = "viewer" | "reviewer" | "admin";
+
+/** Who uses SpecDiff now. Without sign-in there is no name, and everything is allowed. */
+export type Me = { id: string | null; name: string | null; role: Role };
+
+export type Member = { id: string; name: string; role: Role; since: string };
+
 /** A repository on GitHub. It is missing in `items` until its first commit was loaded. */
 export type Followed = {
   id: string;
   name: string;
   address: string;
+  is_private: boolean;
   is_waiting: boolean; // SpecDiff is looking for new commits, or will soon.
   is_overdue: boolean; // It waits, but nothing takes it.
   problem: string | null; // Why the last look did not work, or why it takes longer.
@@ -220,6 +229,7 @@ export type ModelInUse = { provider: string; model: string; is_local: boolean };
 export type Repositories = {
   items: Repository[];
   followed: Followed[];
+  can_add_private: boolean; // Whether this person can add private repositories from GitHub.
   meaning: ModelInUse | null;
   checker: ModelInUse | null;
 };
@@ -235,6 +245,7 @@ export type FileLink = {
   kind: Kind | null; // What a person said.
   suggested_kind: Kind | null; // What the path looks like. A guess.
   decided_at: string;
+  decided_by: string | null; // None if nobody had to sign in.
   requirement_changed: boolean;
   file_changed: boolean;
   file_missing: boolean;
@@ -271,7 +282,8 @@ export type Checks = {
   problems: Record<string, string>; // Why there is no answer.
   note: string | null; // Why it takes longer.
   left: number; // Questions that this comparison may still use.
-  highest_cost_usd: string; // Of asking about the others.
+  highest_cost_usd: string; // Asking about the others never costs more.
+  may_stop_early: boolean; // The limit for one run is lower than what the others could cost.
 };
 
 /** What a person decided about one place, for this change only. */
@@ -282,6 +294,7 @@ export type Review = {
   line_end: number;
   verdict: "needs_work" | "not_affected";
   decided_at: string;
+  decided_by: string | null; // None if nobody had to sign in.
   file_changed: boolean;
 };
 
