@@ -275,6 +275,8 @@ ROUTES = {
     "POST /sources/{source_id}/checks/start": "reviewer",
     "POST /sources/{source_id}/checks/stop": "reviewer",
     "POST /sources/{source_id}/findings": "reviewer",
+    "POST /sources/{source_id}/issues": "reviewer",
+    "POST /sources/{source_id}/issues/draft": "viewer",
     "POST /sources/{source_id}/judgements": "reviewer",
     "POST /sources/{source_id}/links": "reviewer",
     "POST /sources/{source_id}/reviews": "reviewer",
@@ -395,6 +397,9 @@ def test_nobody_reaches_another_tenant(
             "POST /sources/{source_id}/checks/start": row | {"pieces": [what["piece"]]},
             "POST /sources/{source_id}/checks/stop": row | {"pieces": [what["piece"]]},
             "POST /sources/{source_id}/findings": row | {"piece": what["piece"]},
+            "POST /sources/{source_id}/issues": row
+            | {"title": "x", "body": "x", "evidence": "0" * 64},
+            "POST /sources/{source_id}/issues/draft": row,
             "POST /sources/{source_id}/judgements": {
                 "old": old,
                 "new": new,
@@ -429,8 +434,8 @@ def test_nobody_reaches_another_tenant(
             continue
         # The same request works with what is mine, so 404 is about the owner and nothing else.
         status, sent = ask(route, mine)
-        # The rules decided this change already, so the model is not asked.
-        decided = route.endswith("/judgements") and status == 409
+        # The rules decided this change already, so the model is not asked. Issues are turned off.
+        decided = route.endswith(("/judgements", "/issues")) and status == 409
         assert status < 300 or decided, (route, status, sent)
         assert ask(route, theirs)[0] == 404, route
         for part in ("versions", "repository", "file", "piece"):

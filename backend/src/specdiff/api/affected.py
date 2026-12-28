@@ -113,8 +113,8 @@ def post_affected(
 
     Not a GET, because search by meaning can cost money. So viewers get text search alone.
     """
-    row = _find_row(app, tenant_id, source_id, body)
-    change = _read_change(app, tenant_id, row)
+    row = find_row(app, tenant_id, source_id, body)
+    change = read_change(app, tenant_id, row)
     clues = find_clues(change.old, change.new, change.subjects)
     links = find_links(app.library, tenant_id, row.history, row.subject, row.repository)
     near, view = None, None
@@ -146,8 +146,8 @@ def post_affected(
 def post_finding(source_id: UUID, body: CheckBody, app: App, tenant_id: Tenant) -> Finding:
     """Ask the model whether one piece of a file needs work. This can cost money."""
     checker = _require_checker(app)
-    row = _find_row(app, tenant_id, source_id, body)
-    change = _read_change(app, tenant_id, row)
+    row = find_row(app, tenant_id, source_id, body)
+    change = read_change(app, tenant_id, row)
     return checker.check(
         app.engine, tenant_id, change, row.versions, row.repository.snapshot_id, body.piece
     )
@@ -181,8 +181,8 @@ def post_review(
     source_id: UUID, body: ReviewBody, app: App, tenant_id: Tenant, who: Who
 ) -> tuple[Review, ...]:
     """Save what a person decided about one place, and return all decisions for this change."""
-    row = _find_row(app, tenant_id, source_id, body)
-    change = _read_change(app, tenant_id, row)
+    row = find_row(app, tenant_id, source_id, body)
+    change = read_change(app, tenant_id, row)
     run_id = None
     # A decision can be taken back after the file changed, but not made about an older file.
     if body.verdict != "withdrawn":
@@ -209,7 +209,7 @@ def post_review(
 @router.post("/sources/{source_id}/links")
 def post_link(source_id: UUID, body: DecisionBody, app: App, tenant_id: Tenant, who: Who) -> Links:
     """Save what a person decided about one file, and return all decisions about this row."""
-    row = _find_row(app, tenant_id, source_id, body)
+    row = find_row(app, tenant_id, source_id, body)
     decide(
         app.library,
         tenant_id,
@@ -224,7 +224,7 @@ def post_link(source_id: UUID, body: DecisionBody, app: App, tenant_id: Tenant, 
 
 
 @dataclass(frozen=True, slots=True)
-class _ChosenRow:
+class ChosenRow:
     """What a request named, after checking that it belongs together and to this tenant."""
 
     subject: Subject
@@ -233,10 +233,10 @@ class _ChosenRow:
 
     @property
     def versions(self) -> tuple[UUID, UUID]:
-        return self.subject.old, self.subject.new
+        return self.subject.versions
 
 
-def _find_row(app: App, tenant_id: UUID, source_id: UUID, body: RowBody) -> _ChosenRow:
+def find_row(app: App, tenant_id: UUID, source_id: UUID, body: RowBody) -> ChosenRow:
     with app.engine.connect() as connection:
         history = find_versions(connection, tenant_id, source_id, body.old, body.new)
         stored = list_repositories(connection, tenant_id)
@@ -244,7 +244,7 @@ def _find_row(app: App, tenant_id: UUID, source_id: UUID, body: RowBody) -> _Cho
     if repository is None:
         raise NotFoundError("repository not found")
     subject = Subject(body.old, body.new, tuple(body.old_places), tuple(body.new_places))
-    return _ChosenRow(subject, list(history), repository)
+    return ChosenRow(subject, list(history), repository)
 
 
 def _require_checker(app: App) -> Checker:
@@ -257,17 +257,16 @@ def _find_batch(
     app: App, tenant_id: UUID, source_id: UUID, body: PiecesBody
 ) -> tuple[Checker, Batch]:
     checker = _require_checker(app)
-    row = _find_row(app, tenant_id, source_id, body)
-    change = _read_change(app, tenant_id, row)
+    row = find_row(app, tenant_id, source_id, body)
+    change = read_change(app, tenant_id, row)
     snapshot_id = row.repository.snapshot_id
     with app.engine.connect() as connection:
         pieces = load_pieces(connection, tenant_id, snapshot_id, body.pieces)
     return checker, Batch(change, row.subject, snapshot_id, pieces)
 
 
-def _read_change(app: App, tenant_id: UUID, row: _ChosenRow) -> Change:
-    places = row.subject.old_places, row.subject.new_places
-    return app.library.change(tenant_id, row.versions, places)
+def read_change(app: App, tenant_id: UUID, row: ChosenRow) -> Change:
+    return app.library.change(tenant_id, row.versions, row.subject.places)
 
 
 def _locate(

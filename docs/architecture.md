@@ -109,6 +109,22 @@ A public repository is added by its name. The worker loads the newest commit, wi
 
 This was tested against a stand-in for GitHub. Reading public repositories was also tried with the real one. Reading private ones and receiving messages was not.
 
+## Creating an issue
+
+When a person decided that places need work, SpecDiff can write an issue about the change. This is the only thing that it writes outside of itself, and it is off by default.
+
+- **No model writes the text.** It has the earlier and the new requirement, and links to the lines at the exact commit. Words from documents and names of files stand in code, so that they cannot
+  become links, pictures or messages to someone.
+- **A person approves the exact text.** They can edit it first and are told who will be able to read it. If the decisions or files changed since the text was written, the approval is refused.
+  A text that seems to hold a password or key is refused too.
+- **Only one part can write.** It gets the approved text, but no documents and no model. Its token can only work with issues of that one repository. What asks a model has no
+  access to the key of the GitHub App.
+- **One approval becomes one issue.** Before GitHub is asked, that is saved. If the answer is lost, SpecDiff first looks for the hidden mark that each of its issues has. If it cannot tell, it
+  stops and says so.
+- **If a repository became public or private since it was added,** nothing is sent until someone adds it again and looks at the text again.
+
+The tests lose GitHub's answer and stop the worker directly after GitHub was asked. All of this was tested against a stand-in, not with the real GitHub.
+
 ## Data
 
 - **Versions never change.** The database refuses updates to them. The same file twice in a row is one version. If a document goes back to an
@@ -122,12 +138,15 @@ This was tested against a stand-in for GitHub. Reading public repositories was a
 
 ## Security
 
+The [threat model](threat-model.md) lists what could go wrong, what stops it, and the test for each defense. In short:
+
 - **All documents and code are untrusted.** They are data, never instructions. Word files are read with limits on size and depth, and
   nothing inside them is opened.
 - **Models get no tools and no credentials.** They cannot write anywhere, and their answers are checked before they are shown.
 - **Models are off by default.** Each call is recorded with its highest possible cost before it is made, and stops at a monthly limit.
   One press that asks about many places has a limit of its own, which holds for all its jobs together, also when calls are repeated.
 - **Files that seem to hold passwords or keys are never sent.** These are simple rules, not a complete scanner.
+- **Pages run only their own scripts.** Each page has a new random word on them, and the browser refuses all others. It also refuses to send anything to another website.
 - **Without sign-in, SpecDiff answers only your own computer** and refuses requests from other websites.
 - **With sign-in, GitHub says who someone is, and an admin decides who gets in.** A person is known by GitHub's number, because a name can later belong to
   someone else. GitHub's token is used for that one question and not kept. The database has only a hash of each session.
@@ -153,6 +172,5 @@ quality on real documents.
 
 - A search that knows when nothing is affected. It often suggests something anyway.
 - PDF files, and hosted use.
-- Creating GitHub issues. When this comes, nothing will be written without approval.
 
 SpecDiff does not change source code and does not say whether something complies with a rule or law.

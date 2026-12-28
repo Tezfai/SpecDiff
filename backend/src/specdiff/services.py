@@ -11,6 +11,7 @@ from specdiff.compare import impact, judgement
 from specdiff.config import Settings
 from specdiff.github import GitHub
 from specdiff.github_app import read_app
+from specdiff.github_issues import IssueWriter
 from specdiff.github_sign_in import GitHubSignIn
 from specdiff.judging import Judge
 from specdiff.library import Library
@@ -36,6 +37,7 @@ class Services:
     github: GitHub  # Where repositories are followed.
     webhook_secret: SecretStr | None  # What GitHub signs its messages with.
     sign_in: GitHubSignIn | None  # None on a computer that only its owner uses.
+    creates_issues: bool  # Whether the worker can. Nothing in here can do it.
 
     def for_tenant(self, tenant_id: UUID) -> "Services":
         """The same, but the database shows only the rows of this tenant."""
@@ -92,6 +94,11 @@ def create_github(settings: Settings) -> GitHub:
     return GitHub(settings.github_api_url, settings.github_url, app)
 
 
+def create_issue_writer(settings: Settings) -> IssueWriter | None:
+    """Only for the worker. It is not in `Services`, so that nothing else can write to GitHub."""
+    return IssueWriter(create_github(settings)) if settings.create_issues else None
+
+
 def create_sign_in(settings: Settings) -> GitHubSignIn | None:
     secret, name = settings.sign_in_client_secret, settings.first_admin
     if not settings.sign_in_client_id or not secret or not settings.public_url or not name:
@@ -122,4 +129,5 @@ def create_services(settings: Settings) -> Services | None:
         github=create_github(settings),
         webhook_secret=settings.github_webhook_secret,
         sign_in=create_sign_in(settings),
+        creates_issues=settings.create_issues,
     )

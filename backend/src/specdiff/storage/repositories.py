@@ -47,8 +47,8 @@ def add_followed(
 ) -> UUID:
     """Follow a repository. If this tenant follows it already, that one is returned."""
     row = github_repository.c
-    allow = sa.update(github_repository).where(
-        row.tenant_id == tenant_id, row.github_id == github_id, sa.not_(row.is_private)
+    change = sa.update(github_repository).where(
+        row.tenant_id == tenant_id, row.github_id == github_id, row.is_private != is_private
     )
     known = sa.select(github_repository.c.source_id).filter_by(
         tenant_id=tenant_id, github_id=github_id
@@ -56,8 +56,7 @@ def add_followed(
     try:
         with engine.begin() as connection:
             if (existing := _one(connection, known)) is not None:
-                if is_private:  # It was public when it was added.
-                    connection.execute(allow.values(is_private=True))
+                connection.execute(change.values(is_private=is_private))
                 return existing
             source_id: UUID = connection.execute(
                 sa.insert(source)

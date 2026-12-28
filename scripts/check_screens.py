@@ -98,7 +98,9 @@ def main() -> int:
             "SPECS": str(LEDGERLITE / "specs"),
         }
         github.people = {"Ada": 1, "Bob": 2}
-        github.add_private("acme/vault", 4712, {"vault.py": b"LOCK_MINUTES = 15\n"})
+        code = b"# Sessions expire after this time of inactivity.\nSESSION_MINUTES = 60\n"
+        github.add_private("acme/vault", 4712, {"session.py": code})
+        github.permissions["issues"] = "write"
         key = Path(folder) / "app.pem"
         key.write_bytes(APP_KEY.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()))
         # The same documents, but people must sign in.
@@ -111,6 +113,7 @@ def main() -> int:
             "SPECDIFF_FIRST_ADMIN": "Ada",
             "SPECDIFF_GITHUB_APP_ID": APP_ID,
             "SPECDIFF_GITHUB_PRIVATE_KEY_PATH": str(key),
+            "SPECDIFF_CREATE_ISSUES": "true",
         }
         environment["SIGN_IN_API_URL"] = f"http://127.0.0.1:{sign_in_port}"
         add = [str(ROOT / "scripts" / "add_repository.py"), str(commit_example(Path(folder)))]
@@ -137,7 +140,8 @@ def main() -> int:
                 servers.append(server)
                 wait_for(url, server)
             worker = [sys.executable, "-m", "specdiff.worker"]
-            servers.append(subprocess.Popen(worker, cwd=BACKEND, env=environment))  # noqa: S603
+            # One worker for both, with the rights of the one that people sign in to.
+            servers.append(subprocess.Popen(worker, cwd=BACKEND, env=with_sign_in))  # noqa: S603
             tests = [node, "--test", "--test-reporter=spec", "tests/screens.test.ts"]
             return subprocess.run(tests, cwd=FRONTEND, env=environment, check=False).returncode  # noqa: S603
         finally:

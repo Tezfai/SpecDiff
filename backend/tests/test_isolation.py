@@ -29,6 +29,7 @@ from specdiff.storage.database import (
 )
 from specdiff.storage.documents import store_document
 from specdiff.storage.embeddings import closest_pieces, save_vectors
+from specdiff.storage.issues import Approval, approve_issue
 from specdiff.storage.jobs import add_jobs, take_job
 from specdiff.storage.links import add_decision
 from specdiff.storage.model_runs import Limits, Question, start_run
@@ -124,9 +125,14 @@ def fill(owner: Workspace, folder: Path) -> None:
         verdict="needs_work",
     )
     add_jobs(engine, tenant_id, "isolation", {"a": {"snapshot": str(snapshot.id)}})
-    add_followed(engine, tenant_id, owner.project_id, "acme/shop", 4711)
+    followed = add_followed(engine, tenant_id, owner.project_id, "acme/shop", 4711)
     member = remember_person(engine, secrets.randbelow(2**60) + 1, "someone")
     set_role(engine, tenant_id, member, "admin", is_new=True)
+    approve_issue(
+        engine,
+        tenant_id,
+        Approval(followed, (versions[0], versions[1]), "0" * 64, "0" * 64, "x", "x", member),
+    )
 
 
 @pytest.fixture

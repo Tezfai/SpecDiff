@@ -51,6 +51,10 @@ class Settings(BaseSettings):
     github_private_key_path: Path | None = None
     github_app_id: str | None = None  # Only if the same app is not used for signing in.
 
+    # Whether SpecDiff may create issues, each after a person approved it. This needs sign-in
+    # and the private key.
+    create_issues: bool = False
+
     # Sign in with GitHub. All four or none. Without them SpecDiff only works on one computer.
     # A GitHub App, or an OAuth app, with the address PUBLIC_URL/api/sign-in/callback.
     sign_in_client_id: str | None = None
@@ -92,6 +96,14 @@ class Settings(BaseSettings):
             raise ValueError(
                 "sign-in needs SPECDIFF_SIGN_IN_CLIENT_ID, SPECDIFF_SIGN_IN_CLIENT_SECRET, "
                 "SPECDIFF_PUBLIC_URL and SPECDIFF_FIRST_ADMIN together"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _issues_need_someone_who_approves(self) -> Self:
+        if self.create_issues and not (self.github_private_key_path and self.sign_in_client_id):
+            raise ValueError(
+                "SPECDIFF_CREATE_ISSUES also needs sign-in and SPECDIFF_GITHUB_PRIVATE_KEY_PATH"
             )
         return self
 

@@ -232,11 +232,12 @@ def test_an_error_nobody_expected_is_logged_without_its_words(
 
 
 def test_a_worker_survives_a_database_that_does_not_answer(
-    workspace: Workspace, monkeypatch: pytest.MonkeyPatch
+    workspace: Workspace, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
+    caplog.set_level(logging.INFO, "specdiff.worker")
     add(workspace, "a")
     stop = threading.Event()
-    answers = [sa.exc.OperationalError("", {}, Exception())]
+    answers = [sa.exc.OperationalError("", {}, Exception()) for _ in range(4)]
 
     def take_after_failure(*arguments: Any) -> Job | None:
         if answers:
@@ -247,6 +248,12 @@ def test_a_worker_survives_a_database_that_does_not_answer(
     monkeypatch.setattr("specdiff.worker.IDLE", 0.01)
     worker(workspace, lambda _: stop.set()).run(stop, threads=1)
     assert rows(workspace)[0].state == "succeeded"
+    # A database that is away for a night must not fill the log.
+    lines = [line for line in caplog.messages if "database" in line]
+    assert lines == [
+        "the database did not answer: OperationalError. Trying until it does",
+        "the database answers again",
+    ]
 
 
 def test_only_waiting_jobs_of_this_tenant_can_be_cancelled(

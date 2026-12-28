@@ -12,6 +12,7 @@ import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, wait
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from uuid import UUID
@@ -22,9 +23,12 @@ from specdiff.check_jobs import CHECK_PIECE, run_check
 from specdiff.config import Settings
 from specdiff.correlation import configure_logging, describe_error, trace
 from specdiff.following import update_repository
+from specdiff.github_issues import IssueWriter
+from specdiff.issuing import create_issue
 from specdiff.job_results import GiveUp, NotYet, TryLater
-from specdiff.services import Services, create_services
-from specdiff.storage.database import for_system
+from specdiff.services import Services, create_issue_writer, create_services
+from specdiff.storage.database import for_system, for_tenant
+from specdiff.storage.issues import CREATE_ISSUE
 from specdiff.storage.jobs import (
     MAX_ATTEMPTS,
     Job,
@@ -43,6 +47,7 @@ THREADS = 4  # Jobs mostly wait for a model, so a few at a time cost little.
 LEASE = timedelta(seconds=60)
 LONGEST = 600.0  # Seconds. A job that takes longer is not believed to be alive.
 IDLE = 1.0  # Seconds between looking for work.
+LONGEST_SILENCE = 30.0  # Seconds between two tries to reach a database that does not answer.
 FIRST_WAIT, LONGEST_WAIT = 5.0, 300.0  # Seconds before trying again.
 UNEXPECTED = "Something went wrong while SpecDiff did this."
 
@@ -55,6 +60,8 @@ class Worker:
         self._handlers = handlers
         self._lease = lease
         self._held: dict[UUID, float] = {}  # When each lease began, by its number.
+        self._is_reachable = True  # The database. All threads share it, so that one line is logged.
+        self._reachable = threading.Lock()
 
     def run(self, stop: threading.Event, threads: int = THREADS) -> None:
         """Work until `stop` is set. Jobs that were started are finished first."""
@@ -118,15 +125,31 @@ class Worker:
         return return_job(self._engine, job, wait_for, problem), "will be tried again"
 
     def _work(self, stop: threading.Event) -> None:
+        pause = IDLE
         while not stop.is_set():
             try:
                 is_busy = self.run_one()
             except sa.exc.SQLAlchemyError as error:
                 # What was not saved is done again when its lease ends.
-                logger.error("the database did not answer: %s", type(error).__name__)
-                is_busy = False
+                self._note_database(type(error).__name__)
+                stop.wait(pause)
+                pause = min(pause * 2, LONGEST_SILENCE)
+                continue
+            self._note_database(None)
+            pause = IDLE
             if not is_busy:
                 stop.wait(IDLE)
+
+    def _note_database(self, problem: str | None) -> None:
+        """Log when the database goes away and when it is back, not every try in between."""
+        with self._reachable:
+            if self._is_reachable == (problem is None):
+                return
+            self._is_reachable = problem is None
+        if problem is None:
+            logger.info("the database answers again")
+        else:
+            logger.error("the database did not answer: %s. Trying until it does", problem)
 
     def _renew(self, now: float) -> None:
         alive = [lease for lease, began in list(self._held.items()) if now - began < LONGEST]
@@ -142,13 +165,25 @@ def backoff(attempts: int) -> float:
     return random.uniform(longest / 2, longest)  # noqa: S311 - not a secret
 
 
-def create_worker(services: Services) -> Worker:
-    """It takes jobs of every tenant, but does each one with the rights of its tenant only."""
+def create_worker(services: Services, writer: IssueWriter | None = None) -> Worker:
+    """It takes jobs of every tenant, but does each one with the rights of its tenant only.
 
-    def run(work: Callable[[Services, Job], None]) -> Handler:
+    What asks a model cannot use the GitHub App, and what writes to GitHub gets no documents.
+    """
+    keyless = replace(services, github=replace(services.github, app=None))
+
+    def run(work: Callable[[Services, Job], None], services: Services) -> Handler:
         return lambda job: work(services.for_tenant(job.tenant_id), job)
 
-    handlers = {CHECK_PIECE: run(run_check), UPDATE_REPOSITORY: run(update_repository)}
+    handlers = {
+        CHECK_PIECE: run(run_check, keyless),
+        UPDATE_REPOSITORY: run(update_repository, services),
+    }
+    if writer is not None:
+        engine = services.engine
+        handlers[CREATE_ISSUE] = lambda job: create_issue(
+            for_tenant(engine, job.tenant_id), writer, job
+        )
     return Worker(for_system(services.engine), handlers)
 
 
@@ -167,7 +202,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
         signal.signal(name, lambda *_: stop.set())
     logger.info("ready")
     try:
-        create_worker(services).run(stop)
+        create_worker(services, create_issue_writer(settings)).run(stop)
     finally:
         services.engine.dispose()
     return 0

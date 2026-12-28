@@ -1,4 +1,4 @@
-"""Start SpecDiff locally: database, migrations, API, worker and screens. Ctrl+C stops it.
+"""Start SpecDiff locally: Docker, database, migrations, API, worker and screens. Ctrl+C stops it.
 
 The screens update by themselves. After changing backend code, stop this and start it again. The
 database keeps running, and background jobs that were stopped go on after the next start.
@@ -33,6 +33,19 @@ def stop(server: subprocess.Popen[bytes]) -> None:
         server.terminate()
 
 
+def docker_answers(docker: str) -> bool:
+    """Start Docker Desktop if it is closed. Without Docker Desktop, someone must do it by hand."""
+
+    def works(*arguments: str) -> bool:
+        command = [docker, *arguments]
+        return subprocess.run(command, capture_output=True, check=False).returncode == 0  # noqa: S603
+
+    if works("info"):
+        return True
+    print("Docker is not running. Starting it, which can take a few minutes.")
+    return works("desktop", "start") and works("info")
+
+
 def main() -> int:
     docker, node = shutil.which("docker"), shutil.which("node")
     next_command = FRONTEND / "node_modules" / "next" / "dist" / "bin" / "next"
@@ -41,6 +54,10 @@ def main() -> int:
         return 1
     if not next_command.exists():
         print("Run `npm ci --prefix frontend` first.")
+        return 1
+
+    if not docker_answers(docker):
+        print("Docker did not start. Open Docker Desktop, wait until it is ready, and try again.")
         return 1
 
     environment = LOCAL_SETTINGS | dict(os.environ)

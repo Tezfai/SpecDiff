@@ -510,6 +510,52 @@ review_decision = sa.Table(
 
 # Work that the worker does later. The payload holds IDs, never texts. A finished row is the history
 # of its question, and the same question can be asked again as a new row.
+# Written by an approval of a person. What happened to it is in `started_at` and `number`.
+issue = sa.Table(
+    "issue",
+    metadata,
+    _id(),
+    _tenant_id(),
+    sa.Column("source_id", sa.Uuid, nullable=False),  # The repository.
+    sa.Column("old_version_id", sa.Uuid, nullable=False),
+    sa.Column("new_version_id", sa.Uuid, nullable=False),
+    sa.Column("change_sha256", sa.Text, nullable=False),
+    sa.Column("evidence_sha256", sa.Text, nullable=False),  # The places that need work.
+    sa.Column("title", sa.Text, nullable=False),
+    sa.Column("body", sa.Text, nullable=False),
+    sa.Column("person_id", sa.Uuid, nullable=False),  # Who approved exactly this text.
+    sa.Column(
+        "approved_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+    ),
+    # When GitHub was asked to create it. From then on it may exist, also without a number.
+    sa.Column("started_at", sa.DateTime(timezone=True)),
+    sa.Column("number", sa.BigInteger),  # On GitHub.
+    _created_at(),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "source_id"], ["github_repository.tenant_id", "github_repository.source_id"]
+    ),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "old_version_id"],
+        ["source_version.tenant_id", "source_version.id"],
+        name="fk_issue_old_version",
+    ),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "new_version_id"],
+        ["source_version.tenant_id", "source_version.id"],
+        name="fk_issue_new_version",
+    ),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "person_id"], ["membership.tenant_id", "membership.person_id"]
+    ),
+    # The same decisions about the same change cannot become two issues.
+    sa.UniqueConstraint(
+        "tenant_id", "source_id", "change_sha256", "evidence_sha256", name="uq_issue_same"
+    ),
+    sa.UniqueConstraint("tenant_id", "source_id", "number", name="uq_issue_number"),
+    sa.CheckConstraint("change_sha256 ~ '^[0-9a-f]{64}$'", name="change_sha256"),
+    sa.CheckConstraint("evidence_sha256 ~ '^[0-9a-f]{64}$'", name="evidence_sha256"),
+    sa.CheckConstraint("number IS NULL OR (number > 0 AND started_at IS NOT NULL)", name="number"),
+)
 job = sa.Table(
     "job",
     metadata,

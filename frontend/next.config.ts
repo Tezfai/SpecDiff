@@ -11,10 +11,7 @@ const config: NextConfig = {
     {
       source: "/:path*",
       headers: [
-        {
-          key: "Content-Security-Policy",
-          value: "base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'",
-        },
+        // What a page may load is in proxy.ts, because it differs for each request.
         { key: "Referrer-Policy", value: "no-referrer" },
         { key: "X-Content-Type-Options", value: "nosniff" },
       ],

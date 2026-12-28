@@ -62,7 +62,11 @@ export function History(props: { source: string; versions: Version[]; steps: Ste
                     <Link
                       href={`/compare?${new URLSearchParams({ source, old: before.id, new: version.id })}`}
                       className="change-link"
-                      aria-label={`See changes in version ${number}${change ? `: ${describe(change.groups)}` : ""}`}
+                      aria-label={
+                        change || steps
+                          ? `See changes in version ${number}${change ? `: ${describe(change.groups)}` : ""}`
+                          : `Comparing… version ${number}`
+                      }
                     >
                       {change && <ChangesBar groups={change.groups} most={most} />}
                       <span>{change ? describe(change.groups) : steps ? "See changes" : "Comparing…"}</span>

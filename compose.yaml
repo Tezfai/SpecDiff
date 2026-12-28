@@ -2,6 +2,8 @@
 services:
   postgres:
     image: pgvector/pgvector:pg17
+    # It comes back when Docker is started again, unless someone stopped this container by hand.
+    restart: unless-stopped
     environment:
       POSTGRES_USER: specdiff
       POSTGRES_DB: specdiff

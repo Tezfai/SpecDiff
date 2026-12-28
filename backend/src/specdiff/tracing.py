@@ -36,6 +36,14 @@ class Subject:
     old_places: tuple[int, ...]
     new_places: tuple[int, ...]
 
+    @property
+    def versions(self) -> tuple[UUID, UUID]:
+        return self.old, self.new
+
+    @property
+    def places(self) -> tuple[tuple[int, ...], tuple[int, ...]]:
+        return self.old_places, self.new_places
+
 
 @dataclass(frozen=True, slots=True)
 class FileLink:

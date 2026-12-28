@@ -298,6 +298,36 @@ export type Review = {
   file_changed: boolean;
 };
 
+/** A text for an issue, written from the decisions about places. Nothing is sent before an approval. */
+export type Draft = {
+  title: string;
+  body: string;
+  evidence: string; // Names the decisions that this text is about.
+  is_fixed: boolean; // GitHub may have it already, so it can only be approved as it is.
+};
+
+export type IssueOnGitHub = {
+  id: string;
+  evidence: string;
+  title: string;
+  approved_by: string;
+  approved_at: string;
+  state: "waiting" | "created" | "failed";
+  number: number | null;
+  address: string | null;
+  is_overdue: boolean; // It waits, but nothing takes it.
+  problem: string | null;
+};
+
+export type Issues = {
+  draft: Draft | null; // Null if nobody decided that a place needs work.
+  left_out: number; // Places that need work, but whose file changed since the decision.
+  can_create: boolean;
+  is_public: boolean; // Whether everyone could read the issue.
+  hint: string | null; // Why SpecDiff cannot create it.
+  issues: IssueOnGitHub[];
+};
+
 export type Affected = {
   repository: Repository;
   clues: string[];

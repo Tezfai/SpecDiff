@@ -6,7 +6,7 @@
 > document it replaces and shows what changed, even if text was moved or renumbered, with exact source lines. Rules show
 > changes such as 60 to 15 minutes or "should" to "shall", and say when they cannot tell. An AI model can be asked about some of
 > those; this is off by default. For each change, SpecDiff can also list the code, tests and documents in a Git repository that may still
-> follow the earlier version, also in a public repository on GitHub. You mark which files belong to the requirement, and it tells you when either changed since. Reads Word (`.docx`), Markdown and plain text; no PDF yet. See [how it works](docs/architecture.md).
+> follow the earlier version, also in a public repository on GitHub. You mark which files belong to the requirement, and it tells you when either changed since. From your decisions it writes a text for an issue, and creates it on GitHub if you approve. Reads Word (`.docx`), Markdown and plain text; no PDF yet. See [how it works](docs/architecture.md).
 
 ## The problem
 
@@ -65,8 +65,8 @@ python -m uv sync --project backend
 npm ci --prefix frontend
 ```
 
-Start everything (database, migrations, API, worker and screens), then open http://127.0.0.1:3000. Ctrl+C stops all but the
-database:
+Start everything (Docker Desktop if it is closed, database, migrations, API, worker and screens), then open http://127.0.0.1:3000. Ctrl+C
+stops all but Docker and the database:
 
 ```powershell
 python -m uv run --project backend python scripts/dev.py
@@ -98,6 +98,11 @@ Beside each result, two decisions are yours, and both are kept:
 - **This change:** "Needs work" or "Not affected". It holds for this change only. "Undo" takes it back.
 - **This file:** "Related" or "Not related" to the requirement. SpecDiff asks you to check it again when either changes. For a related file you can
   also say whether it builds, tests or describes the requirement, or sets its values.
+
+**"Write an issue"** appears once you decided that something needs work. SpecDiff writes a text with the earlier and the new requirement and the exact lines, without AI. You can edit
+it and copy it to where you plan your work. SpecDiff can also create the issue on GitHub, but only after someone who signed in presses "Approve and create on GitHub". This is off by
+default. To turn it on, set up [sign-in](#sign-in-with-github) and the key for private repositories (above), give the GitHub App the permission "Issues: Read and write", install it on the
+repository, and put `SPECDIFF_CREATE_ISSUES=true` into `.env`. This was tested only with a stand-in for GitHub.
 
 **"Ask AI" beside a result** asks a model whether that part of the file really needs work, and shows the lines it points to. It is off by
 default. Put `SPECDIFF_CHECKER=simulated` in `.env` to try the button with made-up answers. `openai` costs money and sends the change and up to
@@ -198,9 +203,10 @@ None are required. PostgreSQL runs locally in Docker; a hosted database is neede
 | OpenAI | to use either "Ask AI" button or search by meaning for real | a key, a monthly limit here, and the same limit in the OpenAI dashboard |
 | GitHub | to add a public repository by its name | none |
 | GitHub | to add a private repository | a GitHub App with a private key, see above |
+| GitHub | to create issues | the same app, with the permission for issues, see above |
 | GitHub | to sign in | a GitHub App or OAuth App, see above |
 | Local embedding model, such as Ollama | instead of OpenAI for search by meaning | install it yourself; nothing leaves the computer |
 
 ## Documentation
 
-[How it works](docs/architecture.md) · [Measurements](evals/README.md) · [Example data](examples/ledgerlite/README.md)
+[How it works](docs/architecture.md) · [Threat model](docs/threat-model.md) · [Measurements](evals/README.md) · [Example data](examples/ledgerlite/README.md)

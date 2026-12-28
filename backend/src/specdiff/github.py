@@ -1,9 +1,9 @@
 """Read repositories from GitHub, and check what GitHub sends. Knows nothing about SpecDiff.
 
-Nothing here can write to GitHub. Without a token, only public repositories can be read. A token
-reads one private repository, comes from the GitHub App and is thrown away afterwards. The
-credentials that the user's own Git has are kept out on purpose: SpecDiff must not read a private
-repository without being allowed to.
+Nothing here writes to GitHub; only `github_issues.py` does. Without a token, only public
+repositories can be read. A token reads one private repository, comes from the GitHub App and is
+thrown away afterwards. The credentials that the user's own Git has are kept out on purpose:
+SpecDiff must not read a private repository without being allowed to.
 """
 
 import base64
@@ -32,8 +32,8 @@ UNREACHABLE = "GitHub could not be reached."
 NOT_FOUND = "GitHub has no public repository with this name."
 NO_APP = "Reading private repositories is not set up."
 NOT_INSTALLED = (
-    "SpecDiff's GitHub App may not read this repository. Install the app on GitHub and choose the "
-    "repository there."
+    "SpecDiff's GitHub App is not installed for this repository. Install the app on GitHub and "
+    "choose the repository there."
 )
 NOT_PERMITTED = (
     "SpecDiff's GitHub App may not read the files of this repository. On GitHub, give it the "
@@ -63,6 +63,10 @@ class GitHubError(Exception):
 
 class NoRepositoryError(GitHubError):
     """GitHub shows no such repository, which can also mean that it is private."""
+
+
+class UnclearError(GitHubError):
+    """GitHub may have done what it was asked for, or not."""
 
 
 class RemoteRepository(BaseModel):
@@ -140,27 +144,34 @@ class GitHub:
 
     def find(self, name: str, token: SecretStr | None = None) -> RemoteRepository:
         """`name` must come from `read_name`."""
-        return self._ask(RemoteRepository, f"/repos/{name}", NOT_FOUND, token)
+        return self.ask(RemoteRepository, f"/repos/{name}", NOT_FOUND, token)
 
     def get(self, github_id: int, token: SecretStr | None = None) -> RemoteRepository:
-        return self._ask(RemoteRepository, f"/repositories/{github_id}", GONE, token)
+        return self.ask(RemoteRepository, f"/repositories/{github_id}", GONE, token)
 
     def open_private(self, name: str, github_id: int | None = None) -> SecretStr:
-        """A token that can only read this one repository, and only for an hour.
+        """A token that can only read this one repository, and only for an hour."""
+        may = {"contents": "read", "metadata": "read"}
+        return self.token_for(name, github_id, may, NOT_PERMITTED)
+
+    def token_for(
+        self, name: str, github_id: int | None, may: dict[str, str], refused: str
+    ) -> SecretStr:
+        """A token that can only do this, only with this one repository, and only for an hour.
 
         With `github_id`, it is for that repository, even if another one has the name now.
         """
         if self.app is None:
             raise GitHubError(NO_APP)
         proof = self.app.statement()
-        found = self._ask(_Installation, f"/repos/{name}/installation", NOT_INSTALLED, proof)
+        found = self.ask(_Installation, f"/repos/{name}/installation", NOT_INSTALLED, proof)
         which: dict[str, Any] = {"repositories": [name.partition("/")[2]]}
         if github_id is not None:
             which = {"repository_ids": [github_id]}
         # Asked for by name, so more permissions of the app are not in the token.
-        wanted = which | {"permissions": {"contents": "read", "metadata": "read"}}
+        wanted = which | {"permissions": may}
         path = f"/app/installations/{found.id}/access_tokens"
-        return self._ask(_Token, path, NOT_PERMITTED, proof, wanted).token
+        return self.ask(_Token, path, refused, proof, wanted).token
 
     def address(self, name: str) -> str:
         return f"{self.web}/{name}"
@@ -193,9 +204,9 @@ class GitHub:
 
     def find_account(self, name: str) -> Account:
         """A person. An organization cannot sign in, so it is not found."""
-        return self._ask(Account, f"/users/{name}", "GitHub has no person with this name.")
+        return self.ask(Account, f"/users/{name}", "GitHub has no person with this name.")
 
-    def _ask[T: BaseModel](
+    def ask[T: BaseModel](
         self,
         kind: type[T],
         path: str,
@@ -215,7 +226,7 @@ class GitHub:
                     if response.is_redirect and target.startswith(f"{self.api}/repositories/"):
                         response = client.get(target)
         except httpx2.HTTPError as error:
-            raise GitHubError(UNREACHABLE, 0) from error
+            raise UnclearError(UNREACHABLE, 0) from error
         if token and response.status_code == 401:
             raise GitHubError(NOT_ACCEPTED)
         if _must_wait(response, signed_in=token is not None):
@@ -223,7 +234,7 @@ class GitHub:
                 "GitHub asks SpecDiff to wait before the next request.", _pause(response)
             )
         if response.status_code >= 500:
-            raise GitHubError(UNREACHABLE, 0)
+            raise UnclearError(UNREACHABLE, 0)
         if response.status_code not in (200, 201):
             raise (NoRepositoryError if missing == NOT_FOUND else GitHubError)(missing)
         try:
@@ -231,7 +242,7 @@ class GitHub:
         except ValidationError:
             # Not `from`: the error shows what GitHub sent, which can be a token.
             problem = "GitHub sent an answer that SpecDiff does not understand."
-            raise GitHubError(problem) from None
+            raise UnclearError(problem) from None
 
     def _git(self, arguments: list[str], seconds: float, token: SecretStr | None = None) -> str:
         environment = git_environment(allow=urlsplit(self.web).scheme)

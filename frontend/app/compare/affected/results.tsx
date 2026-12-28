@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 
 import { checkPiece, decideLink, reviewPlace } from "@/lib/api";
 import { count, visible } from "@/lib/text";
-import type { Affected, Kind, Links, ModelInUse, Repository, Review, RowInCode } from "@/lib/types";
+import type { Affected, Issues, Kind, Links, ModelInUse, Repository, Review, RowInCode } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
 import { useApi } from "@/lib/use-api";
 
@@ -12,6 +12,7 @@ import { Failure } from "../../failure";
 import { useMayEdit } from "../../session";
 import { AskAll } from "./ask-all";
 import { changeSince, Decide, doing, EarlierReviews, FileList, holds, KindChoice } from "./decisions";
+import { IssuePanel } from "./issue";
 import { Place } from "./place";
 import { useChecks } from "./use-checks";
 
@@ -40,6 +41,7 @@ export function Results(props: {
   const mayEdit = useMayEdit();
   const top = useRef<HTMLParagraphElement>(null);
   const { data, error, reload } = useApi<Affected>(`/sources/${sourceId}/affected`, { body: change, keep: true });
+  const issues = useApi<Issues>(`/sources/${sourceId}/issues/draft`, { body: change, keep: true });
   const places = useMemo(
     () => ({ ...change, pieces: data?.results.map((item) => item.chunk_id) ?? [] }),
     [change, data],
@@ -60,8 +62,10 @@ export function Results(props: {
   const decided = reviews.filter(isShown);
   const needWork = decided.filter((review) => review.verdict === "needs_work").length;
 
-  const review = async (piece: string, verdict: Review["verdict"] | "withdrawn") =>
+  const review = async (piece: string, verdict: Review["verdict"] | "withdrawn") => {
     setReviewed(await reviewPlace(sourceId, change, piece, verdict));
+    issues.reload(); // The text of an issue is about these decisions.
+  };
 
   const undo = (item: Review) =>
     run(async () => {
@@ -146,6 +150,7 @@ export function Results(props: {
           )}
         </FileList>
       )}
+      <IssuePanel sourceId={sourceId} change={change} repository={repository.name} loaded={issues} />
       {earlier.length > 0 && <EarlierReviews reviews={earlier} busy={busy} onRemove={undo} />}
       {checks && checker && mayEdit && results.length > 1 && (
         <AskAll

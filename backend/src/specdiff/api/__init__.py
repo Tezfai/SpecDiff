@@ -8,7 +8,7 @@ Two modules are apart: `webhooks`, where GitHub proves with a signature who it i
 
 from fastapi import APIRouter, Depends
 
-from specdiff.api import affected, comparisons, documents, metrics, people, repositories
+from specdiff.api import affected, comparisons, documents, issues, metrics, people, repositories
 from specdiff.api.access import admit
 
 router = APIRouter(prefix="/api", dependencies=[Depends(admit)])
@@ -16,5 +16,6 @@ router.include_router(documents.router)
 router.include_router(comparisons.router)
 router.include_router(repositories.router)
 router.include_router(affected.router)
+router.include_router(issues.router)
 router.include_router(metrics.router)
 router.include_router(people.router)

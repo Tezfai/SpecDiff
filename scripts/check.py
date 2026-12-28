@@ -21,6 +21,7 @@ SLOW_TESTS = tuple(
     f"tests/test_{name}.py"
     for name in (
         "check_jobs",
+        "issues",
         "following",
         "repository",
         "snapshots",

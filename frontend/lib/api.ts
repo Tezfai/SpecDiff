@@ -104,6 +104,15 @@ export function reviewPlace(
   return call(`/sources/${sourceId}/reviews`, sending({ ...row, piece, verdict }));
 }
 
+/** Agree to exactly this text. SpecDiff then creates the issue on GitHub in the background, once. */
+export function approveIssue(
+  sourceId: string,
+  row: RowInCode,
+  text: { title: string; body: string; evidence: string },
+): Promise<null> {
+  return call(`/sources/${sourceId}/issues`, sending({ ...row, ...text }));
+}
+
 /** Ask the model about one change. This can cost money. */
 export function askModel(
   sourceId: string,

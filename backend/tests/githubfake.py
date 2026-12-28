@@ -11,6 +11,7 @@ import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -29,6 +30,7 @@ CLIENT_ID = "test-client"
 CLIENT_SECRET = "test-client-secret"  # noqa: S105
 
 
+_ISSUES = re.compile("/repos/([^/]+/[^/]+)/issues")
 APP_ID = "test-app"
 APP_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
@@ -53,6 +55,10 @@ class FakeGitHub:
         self.installed: dict[str, int] = {}  # Private repositories that the app may read.
         self.permissions = {"contents": "read", "metadata": "read"}  # Of the app.
         self.app_tokens: dict[str, str] = {}  # Each reads one repository.
+        self.may: dict[str, dict[str, str]] = {}  # What each of these tokens may do.
+        self.issues: dict[str, list[dict[str, Any]]] = {}  # By name in lower case, oldest first.
+        self.loses_answers = False  # Creates an issue, but its answer never arrives.
+        self.refuses_issues: int | None = None  # A status, such as 410 if issues are turned off.
         self.signed_in: list[str] = []  # What was asked for with a token, by API and by Git.
 
     @property
@@ -111,6 +117,7 @@ class FakeGitHub:
             return 422, {}, {"message": "The permissions requested are not granted"}
         token = f"ghs_{secrets.token_hex(200)}"  # Real ones are this long too.
         self.app_tokens[token] = found[0]
+        self.may[token] = body["permissions"]
         return 201, {}, {"token": token, "permissions": body["permissions"]}
 
     def answer(self, path: str, bearer: str = "") -> tuple[int, dict[str, str], Any]:
@@ -125,6 +132,36 @@ class FakeGitHub:
                 return 404, {}, {"message": "Not Found"}
             self.signed_in.append(path)
         return status, headers, body
+
+    def list_issues(self, name: str, query: dict[str, str], bearer: str) -> Any:
+        """The newest first, in pages. Without the permission, GitHub says that nothing is there."""
+        if self.failure:
+            return *self.failure, {"message": "no"}
+        may = self.may.get(bearer, {}).get("issues")
+        if self.app_tokens.get(bearer) != name.lower() or may not in ("read", "write"):
+            return 404, {}, {"message": "Not Found"}
+        assert (query["state"], query["sort"], query["direction"]) == ("all", "created", "desc")
+        size = int(query["per_page"])
+        first = (int(query["page"]) - 1) * size
+        return 200, {}, self.issues.get(name.lower(), [])[::-1][first : first + size]
+
+    def add_issue(self, name: str, bearer: str, text: dict[str, str]) -> Any:
+        """None if the answer gets lost."""
+        if self.failure:
+            return *self.failure, {"message": "no"}
+        if self.app_tokens.get(bearer) != name.lower() or self.may[bearer].get("issues") != "write":
+            return 403, {}, {"message": "Resource not accessible by integration"}
+        if self.refuses_issues:
+            return self.refuses_issues, {}, {"message": "Issues are disabled for this repo"}
+        created = self.write_issue(name, text["title"], text["body"])
+        return None if self.loses_answers else (201, {}, created)
+
+    def write_issue(self, name: str, title: str, body: str, author: str = "Bot") -> dict[str, Any]:
+        issues = self.issues.setdefault(name.lower(), [])
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        issue = {"title": title, "body": body, "user": {"type": author}, "created_at": now}
+        issues.append(issue | {"number": len(issues) + 1})
+        return issues[-1]
 
     def git(self, name: str, action: str, authorization: str, data: bytes) -> bytes | None:
         """What Git asks a server over HTTP. None if it may not know."""
@@ -204,6 +241,9 @@ def fake_github(folder: Path) -> Iterator[FakeGitHub]:
                     self._page(query)
                 else:
                     self._send(302, {"Location": fake.authorize(query)}, {})
+            elif found := _ISSUES.fullmatch(parts.path):
+                query = dict(parse_qsl(parts.query))
+                self._send(*fake.list_issues(found[1], query, self._bearer()))
             elif parts.path == "/user" and not fake.failure:
                 self._send(*fake.user(self.headers.get("Authorization", "")))
             else:
@@ -217,6 +257,12 @@ def fake_github(folder: Path) -> Iterator[FakeGitHub]:
                 return
             if self.path.endswith("/access_tokens"):
                 self._send(*fake.make_token(self.path, self._bearer(), json.loads(data)))
+            elif found := _ISSUES.fullmatch(self.path):
+                answer = fake.add_issue(found[1], self._bearer(), json.loads(data))
+                if answer is None:
+                    self.close_connection = True
+                else:
+                    self._send(*answer)
             else:
                 self._send(200, {}, fake.exchange(dict(parse_qsl(data.decode()))))
 

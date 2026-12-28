@@ -141,6 +141,29 @@ test("a first document is stored", async () => {
   await shown(page.getByRole("link", { name: "Security rules", exact: true }));
 });
 
+test("a script that got into a page does not run", async () => {
+  const tried = await page.evaluate(async () => {
+    const blocked: string[] = [];
+    document.addEventListener("securitypolicyviolation", (event) => blocked.push(event.effectiveDirective));
+    const holder = document.createElement("div");
+    holder.innerHTML = `<img src="missing.png" onerror="document.title = 'taken over'">`;
+    document.body.append(holder);
+    const sent = await fetch("https://example.invalid/").then(
+      () => true,
+      () => false,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    holder.remove();
+    return { blocked, sent, title: document.title };
+  });
+  assert.notEqual(tried.title, "taken over");
+  assert.equal(tried.sent, false);
+  assert.deepEqual(tried.blocked.sort(), ["connect-src", "script-src-attr"]);
+  // The browser reports both attempts. Anything else is a real problem.
+  const reports = problems.splice(0);
+  assert.ok(reports.every((report) => report.includes("Content Security Policy")), reports.join("\n"));
+});
+
 test("a file without text is refused and says why", async () => {
   await choose(textFile("blank.txt", " \n\n"));
   await shown(page.getByText("There is no text in this file."));
@@ -183,6 +206,13 @@ test("affected code is found, checked and decided about", async () => {
   await shown(change.getByText("Decided: 1 of"));
   assert.equal(await needsWork.getAttribute("aria-pressed"), "true");
   await inspect("affected code");
+  await button("Write an issue", change).click();
+  const issue = change.getByRole("region", { name: "Issue for this change" });
+  await eventually(() => hasFocus(issue.getByLabel("Title")), "the keyboard is in the title");
+  await shown(issue.getByText("This repository is not on GitHub for SpecDiff"));
+  assert.equal(await button(/^Approve/, issue).count(), 0);
+  await inspect("text to copy");
+  await button("Close", issue).click();
   await button(/^Undo/, place).click();
   await gone(change.getByText("Decided: 1 of"));
 
@@ -396,8 +426,40 @@ test("only invited people can sign in", async () => {
   await page.getByRole("link", { name: "Repositories" }).click();
   await page.getByLabel("Repository on GitHub", { exact: true }).fill("acme/vault");
   await button("Add repository").click();
-  await shown(page.getByRole("row", { name: /acme\/vault/ }).getByText("Private, on GitHub"));
+  const vault = page.getByRole("row", { name: /acme\/vault/ });
+  await shown(vault.getByText("Private, on GitHub"));
+  await shown(vault.getByText("Last checked"));
   await inspect("private repository");
+});
+
+test("an issue is created only after someone approved its text", async () => {
+  await page.getByRole("link", { name: "Documents" }).first().click();
+  await page.getByRole("link", { name: "Access rules", exact: true }).click();
+  await page.getByRole("link", { name: /^See changes in version 2/ }).click();
+  await page.waitForURL(/\/compare\?/);
+  await page.getByLabel("Code to search").selectOption({ label: "acme/vault" });
+  const change = row("15 minutes of inactivity");
+  await button(/^Find affected code/, change).click();
+  const place = change.locator("ol > li").filter({ hasText: "session.py" }).first();
+  await button(/^Needs work/, place).click();
+  await button("Write an issue", change).click();
+  const issue = change.getByRole("region", { name: "Issue for this change" });
+  await shown(issue.getByText("Everyone who can open acme/vault can read this issue."));
+  const text = issue.getByLabel("Text");
+  assert.match(await text.inputValue(), /- \[ \] `session\.py`, \[lines 1 to 2\]\(/);
+  await inspect("issue to approve");
+
+  await text.fill("password = h4rd2gue55");
+  await button("Approve and create on GitHub", issue).click();
+  await shown(issue.getByRole("alert").filter({ hasText: "seems to hold a password" }));
+  await text.fill("Sessions end earlier now.");
+  await issue.getByLabel("Title").fill("End sessions earlier");
+  await button("Approve and create on GitHub", issue).click();
+  await shown(issue.getByRole("link", { name: "Issue 1: End sessions earlier" }));
+  await shown(issue.getByText("Approved by Ada"));
+  assert.equal(await button("Write an issue", issue).count(), 0);
+  assert.ok(await hasFocus(issue.getByRole("heading")), "the keyboard continues from the heading");
+  await inspect("created issue");
   await button("Sign out").click();
   await shown(heading("Sign in"));
 });
