@@ -166,6 +166,31 @@ def test_stored_decisions_cannot_be_changed(desk: Desk) -> None:
         connection.execute(sa.update(review_decision).values(verdict="not_affected"))
 
 
+def test_metrics_count_the_newest_decisions(desk: Desk) -> None:
+    def activity() -> dict[str, int]:
+        counts: dict[str, int] = desk.client.get("/api/metrics").json()["activity"]
+        return counts
+
+    start = activity()
+    # Other words than in other tests, because this database is shared.
+    desk.write(SPEC.format(62, OTHER), SPEC.format(17, OTHER))
+    desk.commit({path: text.replace(b"60", b"62") for path, text in CODE.items()})
+    row = desk.row()
+    found = pieces(desk, row)
+
+    def added() -> tuple[int, int]:
+        now = activity()
+        return tuple(now[x] - start[x] for x in ("needs_work", "not_affected"))  # type: ignore[return-value]
+
+    for piece in found.values():
+        review(desk, row, piece, "needs_work")
+    assert added() == (2, 0)
+    review(desk, row, found["session.py"], "not_affected")
+    assert added() == (1, 1)
+    review(desk, row, found["session.py"], "withdrawn")
+    assert added() == (1, 0)
+
+
 def test_agreement_counts_the_newest_decisions_about_answers(
     database: sa.Engine, tmp_path: Path
 ) -> None:

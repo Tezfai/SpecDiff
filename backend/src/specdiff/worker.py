@@ -135,6 +135,11 @@ class Worker:
                 stop.wait(pause)
                 pause = min(pause * 2, LONGEST_SILENCE)
                 continue
+            except Exception as error:  # Otherwise this thread would end, and nobody would notice.
+                logger.error("looking for work: %s", describe_error(error))
+                stop.wait(pause)
+                pause = min(pause * 2, LONGEST_SILENCE)
+                continue
             self._note_database(None)
             pause = IDLE
             if not is_busy:

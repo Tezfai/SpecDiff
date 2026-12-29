@@ -7,33 +7,41 @@ documents changed since then.
 
 Usage: uv run --project backend python evals/publish.py [--check]
        uv run --project backend python evals/publish.py --model-runs FILE...
-       uv run --project backend python evals/publish.py --search-run FILE
+       uv run --project backend python evals/publish.py --search-run FILE [PAID]
        uv run --project backend python evals/publish.py --impact-runs FILE...
 
 `--check` only compares, and fails if the published file is out of date.
 `--model-runs` first replaces the recorded results with these files from evals/runs. `--search-run`
-does the same for search by meaning, with one file of `run_retrieval.py --embedder`, and
+does the same for search by meaning, with one file of `run_retrieval.py --embedder`. If all its
+vectors were known already, PAID is the earlier run that asked the model for them. And
 `--impact-runs` for the check of suggested files, with one file of `run_impact.py --model` per set.
 """
 
 import importlib.metadata
 import json
+import math
 import sys
 from collections.abc import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from run_alignment import EVALS, by_alignment, by_label, links, load_cases
 from run_alignment import measure as measure_alignment
 from run_changes import by_numbers, by_rules, by_text, load_pairs
 from run_changes import measure as measure_changes
+from run_company import SYSTEMS as COMPANY_SYSTEMS
+from run_company import load_cases as load_company
+from run_company import measure as measure_company
 from run_impact import (
     by_the_earlier_amount,
     by_trusting_the_search,
     list_suggestions,
 )
 from run_impact import measure as measure_impact
+from run_issues import CASES, FAILURES
+from run_issues import measure as measure_issues
 from run_library import SYSTEMS as LIBRARY_SYSTEMS
 from run_library import load_cases as load_library
 from run_library import measure as measure_library
@@ -58,9 +66,27 @@ from specdiff.quality import (
     NotMeasured,
     Quality,
     Result,
+    SearchMethod,
+    SearchMethods,
 )
 from specdiff.storage.search import SEARCH_VERSION
 
+MILLISECONDS = "milliseconds for one change (median)"
+METHOD_KEYS = (
+    "found in the first 5",
+    "found in the first 10",
+    "found in the first 20",
+    "affected among the first 10 listed",
+    "MRR",
+)
+# In this order on the screen. True if a model must be asked.
+METHODS: tuple[tuple[str, str, Literal["baseline", "rules", "ai"], bool], ...] = (
+    ("shared words", "Counting shared words", "baseline", False),
+    ("plain text search", "PostgreSQL text search", "baseline", False),
+    ("search", "SpecDiff", "rules", False),
+    ("meaning alone", "Meaning only", "ai", True),
+    ("search with meaning", "SpecDiff, with meaning", "ai", True),
+)
 MODEL_RUNS = EVALS / "model-results.json"
 SEARCH_RUN = EVALS / "search-results.json"
 IMPACT_RUNS = EVALS / "impact-results.json"
@@ -110,13 +136,38 @@ def record_model_runs(paths: list[str]) -> None:
     MODEL_RUNS.write_text(json.dumps(runs, indent=1) + "\n", encoding="utf-8", newline="\n")
 
 
-def record_search_run(name: str) -> None:
-    run = json.loads(Path(name).read_text(encoding="utf-8"))
+def round_up(dollars: str, questions: int) -> float:
+    """To a power of ten, because a more exact number would say more than was measured."""
+    return float(f"1e{math.ceil(math.log10(float(dollars) / questions))}")
+
+
+def record_search_run(name: str, paid_name: str) -> None:
+    run, paid = (json.loads(Path(x).read_text(encoding="utf-8")) for x in (name, paid_name))
     table = run["results"]["search with meaning"]
+    same = ("split", "space", "versions", "libraries", "sha256")
+    if any(run[key] != paid[key] for key in same) or any(
+        run["results"][system][key] != value
+        for system, results in paid["results"].items()
+        for key, value in results.items()
+        if key != MILLISECONDS
+    ):
+        raise SystemExit("These two runs do not have the same results.")
+    seconds = paid["usage"]["seconds for one question (median, longest)"]
+    if seconds is None:
+        raise SystemExit("Also name the run that asked the model, because this one did not.")
+    nothing = str(table["changes that affect nothing"]).split(" of ")[1].split(",")[0]
+    questions = len(table["details"]) + int(nothing)
     recorded = {
-        "date": run["date"][:10],
+        "date": paid["date"][:10],
         **{key: run[key] for key in ("split", "space", "versions", "libraries", "sha256")},
         **{key: table[key] for key in ("found in the first 10", "changes that affect nothing")},
+        # The run also sent the pieces of the projects, so one question cost less than this.
+        "highest dollars for one question": round_up(paid["usage"]["dollars"], questions),
+        "seconds for one question": seconds[0],
+        "methods": {
+            system: {key: results[key] for key in (*METHOD_KEYS, MILLISECONDS)}
+            for system, results in run["results"].items()
+        },
     }
     text = json.dumps(recorded, indent=1) + "\n"
     SEARCH_RUN.write_text(text, encoding="utf-8", newline="\n")
@@ -166,8 +217,8 @@ def load_impact_runs() -> list[dict[str, Any]]:
     return runs
 
 
-def load_search_run() -> dict[str, str]:
-    run: dict[str, str] = json.loads(SEARCH_RUN.read_text(encoding="utf-8"))
+def load_search_run() -> dict[str, Any]:
+    run: dict[str, Any] = json.loads(SEARCH_RUN.read_text(encoding="utf-8"))
     provider, model, *versions = run["space"].split(":")
     now = {
         "split": RETRIEVAL_SPLIT,
@@ -325,7 +376,43 @@ def recognition() -> Measurement:
     )
 
 
-def affected(recorded: dict[str, str]) -> Measurement:
+def company_documents() -> Measurement:
+    load_company("dev")  # Fails if a Word file and its source differ. Reading the others does too.
+    cases = load_company("heldout")
+    names = {
+        "text comparison": ("Any difference in the text", "baseline"),
+        "SpecDiff": ("SpecDiff, rules only", "rules"),
+    }
+    results = []
+    for key, system in COMPANY_SYSTEMS.items():
+        table = measure_company(cases, system)
+        ratio = str(table["really changed among all that was raised"])
+        right, total = (int(x) for x in ratio.split(" of "))
+        mistakes = (
+            f"{table['real changes hidden']} real changes hidden, "
+            f"{table['real changes left as a question']} shown as a question"
+        )
+        results.append(share(*names[key], right, total, mistakes))
+    passages = sum(len(case.document.links) for case in cases)
+    real = sum(
+        link.effect not in ("same", "harmless") for case in cases for link in case.document.links
+    )
+    return Measurement(
+        id="company",
+        title="Reading only what matters in whole company documents",
+        measure="Share of the passages raised for a reader that really changed",
+        target=None,
+        cases=f"{passages} passages with {real} real changes, in {len(cases)} Word documents",
+        results=tuple(results),
+        note="The documents are a retention standard, a travel policy, a hosting agreement and an "
+        "incident procedure of a company that does not exist. Without a model, SpecDiff asks a "
+        "person about changes that its rules cannot prove. Its first try also raised 9 unchanged "
+        "clauses, only because their numbers moved. That was found and fixed with two other "
+        "documents.",
+    )
+
+
+def affected(recorded: dict[str, Any]) -> tuple[Measurement, SearchMethods]:
     names = {
         "shared words": ("Counting shared words", "baseline"),
         "plain text search": ("PostgreSQL text search", "baseline"),
@@ -339,6 +426,8 @@ def affected(recorded: dict[str, str]) -> Measurement:
     with open_cases(RETRIEVAL_SPLIT) as cases:
         for key, system in RETRIEVAL_SYSTEMS.items():
             table = measure_retrieval(cases, system)
+            if any(table[x] != recorded["methods"][key][x] for x in METHOD_KEYS):
+                raise SystemExit(f"The recorded search run has other results for {key}.")
             right, total = (int(x) for x in str(table["found in the first 10"]).split(" of "))
             results.append(share(*names[key], right, total, needless(table)))
         changes = sum(bool(case.affected) for case in cases)
@@ -347,12 +436,13 @@ def affected(recorded: dict[str, str]) -> Measurement:
     results.append(
         share(f"SpecDiff, with {recorded['model']}", "ai", right, total, needless(recorded))
     )
-    return Measurement(
+    tested = f"{total} places for {changes} changes in {len(projects)} projects"
+    measurement = Measurement(
         id="affected",
         title="Finding code, tests and documents that a change affects",
         measure="Share of affected places among the first 10 results",
         target=0.80,
-        cases=f"{total} places for {changes} changes in {len(projects)} projects",
+        cases=tested,
         results=tuple(results),
         note=f"Each small project is hidden among the code of {len(LIBRARIES)} real libraries, "
         f"about {round(max(projects.values()), -3):,} pieces in all. The libraries are about other "
@@ -360,6 +450,62 @@ def affected(recorded: dict[str, str]) -> Measurement:
         "affected places, so a person must check it. These projects were written later. On the "
         f"first ones, SpecDiff found {earlier} without a model. The model searches by meaning, "
         "which is off until you choose one.",
+    )
+    return measurement, SearchMethods(
+        cases=tested,
+        methods=tuple(search_method(recorded, *item) for item in METHODS),
+        note="Meaning only did a little better here than both together. SpecDiff still uses both, "
+        "because text search shows the exact words and works without the model. Before the first "
+        "question, a model must read the whole repository once. For all of these tests together, "
+        "that cost less than $0.06. Times are from one computer and include about "
+        f"{recorded['seconds for one question']} s for the answer of the model.",
+    )
+
+
+def search_method(
+    recorded: dict[str, Any],
+    key: str,
+    system: str,
+    role: Literal["baseline", "rules", "ai"],
+    asks_model: bool,
+) -> SearchMethod:
+    table = recorded["methods"][key]
+
+    def part(name: str) -> float:
+        right, total = (int(x) for x in str(table[name]).split(" of "))
+        return round(right / total, 4)
+
+    waiting = 1000 * recorded["seconds for one question"] if asks_model else 0
+    return SearchMethod(
+        system=system,
+        role=role,
+        found_5=part("found in the first 5"),
+        found_10=part("found in the first 10"),
+        found_20=part("found in the first 20"),
+        useful=part("affected among the first 10 listed"),
+        first_right=table["MRR"],
+        milliseconds=round(table[MILLISECONDS] + waiting),
+        highest_dollars=recorded["highest dollars for one question"] if asks_model else 0,
+    )
+
+
+def only_once() -> Measurement:
+    names = {"trying again": ("Trying again after a failure", "baseline")}
+    results = []
+    for key, table in measure_issues().items():
+        system, role = names.get(key, (key, "rules"))
+        many = f"{count(table['too many'], 'issue')} too many, {table['missing']} missing"
+        results.append(share(system, role, table["exactly one"], table["cases"], many))
+    return Measurement(
+        id="once",
+        title="Creating an approved issue only once",
+        measure="Share of cases that end with exactly one issue",
+        target=1.0,
+        cases=f"{len(CASES)} cases in which one or two attempts fail, in every order of "
+        f"{len(FAILURES)} failures",
+        results=tuple(results),
+        note="Tested with a stand-in for GitHub on the same computer. A second issue is still "
+        "possible if a computer sleeps for over a minute exactly while it sends one.",
     )
 
 
@@ -457,6 +603,11 @@ def build() -> Quality:
     if {run["split"] for run in runs} != set(CHANGE_SPLITS):
         raise SystemExit(f"Record model results for each of {CHANGE_SPLITS}.")
     search, impact = load_search_run(), load_impact_runs()
+    # These wait for databases of their own, so they do not have to wait for each other.
+    with ThreadPoolExecutor(3) as pool:
+        waiting = pool.submit(affected, search), pool.submit(checking, impact)
+        once = pool.submit(only_once)
+        (found, methods), checked = waiting[0].result(), waiting[1].result()
     calls = sum(run["calls"] for run in runs)
     seconds = sorted(run["median_seconds"] for run in runs)
     return Quality(
@@ -465,11 +616,14 @@ def build() -> Quality:
         measurements=(
             *changes(runs),
             matching(),
-            affected(search),
-            checking(impact),
+            found,
+            checked,
+            company_documents(),
             recognition(),
             quotes(),
+            once.result(),
         ),
+        search_methods=methods,
         model_speed=ModelSpeed(
             model=runs[0]["model"],
             calls=calls,
@@ -478,9 +632,14 @@ def build() -> Quality:
         ),
         not_measured=(
             NotMeasured(
-                title="Creating an issue only once, even after a retry",
-                target="No duplicates",
-                reason="Not built yet",
+                title="Creating an issue on the real GitHub",
+                target="Exactly one",
+                reason="Needs a repository made for testing",
+            ),
+            NotMeasured(
+                title="Results on a public benchmark",
+                target="None set",
+                reason="Needs one whose license allows it",
             ),
             NotMeasured(
                 title="Results on real documents, labeled by people",
@@ -495,8 +654,8 @@ def main() -> int:
     options = sys.argv[1:]
     if options[:1] == ["--model-runs"] and options[1:]:
         record_model_runs(options[1:])
-    elif options[:1] == ["--search-run"] and len(options) == 2:
-        record_search_run(options[1])
+    elif options[:1] == ["--search-run"] and len(options) in (2, 3):
+        record_search_run(options[1], options[-1])
     elif options[:1] == ["--impact-runs"] and options[1:]:
         record_impact_runs(options[1:])
     elif options not in ([], ["--check"]):

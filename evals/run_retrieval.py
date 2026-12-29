@@ -384,9 +384,13 @@ def measure(cases: Sequence[Case], system: System) -> dict[str, object]:
     total = sum(len(case.affected) for case in affecting)
     found = dict.fromkeys((5, 10, 20), 0)
     first, precision, listed, details = 0.0, 0.0, 0, []
+    shown, useful, times = 0, 0, []
     for case in affecting:
+        started = time.perf_counter()
         pieces = system(case)[:20]
+        times.append(time.perf_counter() - started)
         listed += len(pieces)
+        shown += len(pieces[:10])
         for top in found:
             found[top] += sum(any(holds(x, y) for x in pieces[:top]) for y in case.affected)
         ranks = [
@@ -394,6 +398,7 @@ def measure(cases: Sequence[Case], system: System) -> dict[str, object]:
             for rank, piece in enumerate(pieces, start=1)
             if any(holds(piece, place) for place in case.affected)
         ]
+        useful += sum(rank <= 10 for rank in ranks)
         wanted = {x for x, _ in case.project.pieces if any(holds(x, y) for y in case.affected)}
         first += 1 / ranks[0] if ranks else 0
         precision += sum(place / rank for place, rank in enumerate(ranks, start=1)) / len(wanted)
@@ -407,9 +412,11 @@ def measure(cases: Sequence[Case], system: System) -> dict[str, object]:
     return {
         **{f"found in the first {top}": f"{count} of {total}" for top, count in found.items()},
         "recall@10": round(found[10] / total, 4),
+        "affected among the first 10 listed": f"{useful} of {shown}",
         "MRR": round(first / len(affecting), 3),
         "MAP": round(precision / len(affecting), 3),
         "results listed, on average": round(listed / len(affecting), 1),
+        "milliseconds for one change (median)": round(1000 * statistics.median(times)),
         "changes that affect nothing": f"suggested something for {sum(map(bool, needless))} of "
         f"{len(others)}, {sum(needless)} results",
         "details": details,

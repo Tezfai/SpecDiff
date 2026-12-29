@@ -172,6 +172,30 @@
    "note": "These are the first 10 results of the text search for each change. Most others are code of libraries about other subjects, which is easy to dismiss, so a real project may be harder. The model is asked only when you press “Ask AI” beside a file, which is off until you turn it on."
   },
   {
+   "id": "company",
+   "title": "Reading only what matters in whole company documents",
+   "measure": "Share of the passages raised for a reader that really changed",
+   "target": null,
+   "cases": "175 passages with 59 real changes, in 4 Word documents",
+   "results": [
+    {
+     "system": "Any difference in the text",
+     "role": "baseline",
+     "value": 0.6344,
+     "counts": "59 of 93",
+     "mistakes": "0 real changes hidden, 0 shown as a question"
+    },
+    {
+     "system": "SpecDiff, rules only",
+     "role": "rules",
+     "value": 0.8429,
+     "counts": "59 of 70",
+     "mistakes": "0 real changes hidden, 17 shown as a question"
+    }
+   ],
+   "note": "The documents are a retention standard, a travel policy, a hosting agreement and an incident procedure of a company that does not exist. Without a model, SpecDiff asks a person about changes that its rules cannot prove. Its first try also raised 9 unchanged clauses, only because their numbers moved. That was found and fixed with two other documents."
+  },
+  {
    "id": "recognition",
    "title": "Recognizing which stored document a new file replaces",
    "measure": "Share suggested without a question",
@@ -218,8 +242,93 @@
     }
    ],
    "note": null
+  },
+  {
+   "id": "once",
+   "title": "Creating an approved issue only once",
+   "measure": "Share of cases that end with exactly one issue",
+   "target": 1.0,
+   "cases": "30 cases in which one or two attempts fail, in every order of 5 failures",
+   "results": [
+    {
+     "system": "Trying again after a failure",
+     "role": "baseline",
+     "value": 0.4,
+     "counts": "12 of 30",
+     "mistakes": "22 issues too many, 0 missing"
+    },
+    {
+     "system": "SpecDiff",
+     "role": "rules",
+     "value": 1.0,
+     "counts": "30 of 30",
+     "mistakes": "0 issues too many, 0 missing"
+    }
+   ],
+   "note": "Tested with a stand-in for GitHub on the same computer. A second issue is still possible if a computer sleeps for over a minute exactly while it sends one."
   }
  ],
+ "search_methods": {
+  "cases": "74 places for 29 changes in 2 projects",
+  "methods": [
+   {
+    "system": "Counting shared words",
+    "role": "baseline",
+    "found_5": 0.527,
+    "found_10": 0.6351,
+    "found_20": 0.6892,
+    "useful": 0.1661,
+    "first_right": 0.68,
+    "milliseconds": 11,
+    "highest_dollars": 0.0
+   },
+   {
+    "system": "PostgreSQL text search",
+    "role": "baseline",
+    "found_5": 0.4459,
+    "found_10": 0.5,
+    "found_20": 0.6216,
+    "useful": 0.1276,
+    "first_right": 0.56,
+    "milliseconds": 26,
+    "highest_dollars": 0.0
+   },
+   {
+    "system": "SpecDiff",
+    "role": "rules",
+    "found_5": 0.7027,
+    "found_10": 0.7297,
+    "found_20": 0.7297,
+    "useful": 0.2328,
+    "first_right": 0.798,
+    "milliseconds": 41,
+    "highest_dollars": 0.0
+   },
+   {
+    "system": "Meaning only",
+    "role": "ai",
+    "found_5": 0.8514,
+    "found_10": 0.9189,
+    "found_20": 0.973,
+    "useful": 0.2345,
+    "first_right": 0.952,
+    "milliseconds": 367,
+    "highest_dollars": 0.00001
+   },
+   {
+    "system": "SpecDiff, with meaning",
+    "role": "ai",
+    "found_5": 0.8514,
+    "found_10": 0.9054,
+    "found_20": 0.9595,
+    "useful": 0.231,
+    "first_right": 0.895,
+    "milliseconds": 369,
+    "highest_dollars": 0.00001
+   }
+  ],
+  "note": "Meaning only did a little better here than both together. SpecDiff still uses both, because text search shows the exact words and works without the model. Before the first question, a model must read the whole repository once. For all of these tests together, that cost less than $0.06. Times are from one computer and include about 0.28 s for the answer of the model."
+ },
  "model_speed": {
   "model": "gpt-6-luna",
   "calls": 240,
@@ -228,9 +337,14 @@
  },
  "not_measured": [
   {
-   "title": "Creating an issue only once, even after a retry",
-   "target": "No duplicates",
-   "reason": "Not built yet"
+   "title": "Creating an issue on the real GitHub",
+   "target": "Exactly one",
+   "reason": "Needs a repository made for testing"
+  },
+  {
+   "title": "Results on a public benchmark",
+   "target": "None set",
+   "reason": "Needs one whose license allows it"
   },
   {
    "title": "Results on real documents, labeled by people",

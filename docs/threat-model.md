@@ -110,6 +110,7 @@ Files that seem to hold one are not sent to a model and not put into an issue. S
 - `test_issues.py`: `test_nothing_is_created_unless_it_is_turned_on`, `test_a_viewer_reads_and_a_reviewer_approves`, `test_a_text_about_other_decisions_is_not_approved`,
   `test_everyone_is_told_who_can_read_it`, `test_a_lost_answer_does_not_create_a_second_issue`, `test_a_crash_does_not_create_a_second_issue`,
   `test_the_mark_of_an_issue_counts_only_if_an_app_wrote_it`, `test_a_token_for_issues_reads_no_files_and_others_write_nothing`
+- `screens.test.ts`: `an issue is created only after someone approved its text`
 
 **What is left:** GitHub offers no protection against repeats. If the computer sleeps at exactly the wrong moment, a second issue is possible.
 

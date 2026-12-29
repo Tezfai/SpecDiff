@@ -19,6 +19,7 @@ from specdiff.compare.alignment import (
     in_reading_order,
 )
 from specdiff.compare.changes import Assessment, Verdict, assess_change
+from specdiff.compare.clause_numbers import name_by_number, without_number
 from specdiff.compare.judgement import can_judge
 from specdiff.compare.wording import Part, WordMarker
 from specdiff.ingest.formats import SourceFormat
@@ -120,7 +121,9 @@ def read_passages(
     ]
     for other in find_other_text(data, source_format, document.requirements):
         passages.append(Passage("heading" if other.is_heading else "text", other.item, None))
-    return tuple(sorted(passages, key=lambda passage: passage.item.char_start))
+    passages.sort(key=lambda passage: passage.item.char_start)
+    items = name_by_number([(passage.item, passage.kind == "heading") for passage in passages])
+    return tuple(replace(x, item=item) for x, item in zip(passages, items, strict=True))
 
 
 def compare_documents(old: Sequence[Passage], new: Sequence[Passage]) -> ComparedDocuments:
@@ -159,7 +162,7 @@ def compare_documents(old: Sequence[Passage], new: Sequence[Passage]) -> Compare
 
     groups = _pair_renamed_headings(groups, old, new)
     renamed = {
-        (old[group.old[0]].item.text, new[group.new[0]].item.text)
+        (without_number(old[group.old[0]].item.text), without_number(new[group.new[0]].item.text))
         for group in groups
         if group.relation == "same" and old[group.old[0]].kind == "heading"
     }
@@ -293,7 +296,9 @@ def _details(before: Passage, after: Passage, renamed: set[tuple[str, str]]) -> 
     if before.item.title != after.item.title:
         yield "title"
     # A section that was only renamed did not move what is in it.
-    places = tuple(" ".join(side.item.heading_path[-1:]) for side in (before, after))
+    places = tuple(
+        without_number(" ".join(side.item.heading_path[-1:])) for side in (before, after)
+    )
     if places[0] != places[1] and places not in renamed:
         yield "place"
     if _markup(before.item) != _markup(after.item):

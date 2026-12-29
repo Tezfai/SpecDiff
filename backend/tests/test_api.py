@@ -82,8 +82,9 @@ def test_upload_two_versions_and_compare(client: TestClient) -> None:
     assert [item["kind"] for item in other["old"] + other["new"]] == ["text", "text"]
     assert other["old"][0]["position"] is None
     assert (other["outcome"], other["assessment"], other["can_ask"]) == ("version", None, False)
-    heading = rows.pop(("", "4 Session management"))
+    heading = rows.pop(("", "4"))
     assert (heading["relation"], heading["new"][0]["kind"]) == ("added", "heading")
+    assert heading["new"][0]["text"] == "Session management"
     assert {labels: row["relation"] for labels, row in rows.items()} == {
         ("SEC-009", "SEC-009"): "same",
         ("SEC-017", "SEC-031"): "same",
@@ -722,3 +723,23 @@ def test_a_repository_is_not_a_document(
     assert repository not in {item["id"] for item in client.get("/api/sources").json()}
     assert client.get(f"/api/sources/{repository}").status_code == 404
     assert upload(client, repository, V1).status_code == 404
+
+
+@pytest.mark.parametrize("path", ["/api/sources", "/api/repositories"])
+def test_broken_characters_are_refused_and_not_repeated(client: TestClient, path: str) -> None:
+    broken = client.post(
+        path, content=b'{"name": "tulip\\ud800"}', headers={"Content-Type": "application/json"}
+    )
+    assert broken.status_code == 422
+    assert "name" in broken.json()["detail"][0]["loc"]
+    assert "tulip" not in broken.text
+
+
+def test_a_busy_database_says_so(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(*_: object) -> None:
+        raise sa.exc.TimeoutError("QueuePool limit of size 5 overflow 10 reached")
+
+    monkeypatch.setattr("specdiff.api.documents.list_sources", fail)
+    answer = client.get("/api/sources")
+    assert answer.status_code == 503
+    assert answer.json() == {"detail": "SpecDiff is busy. Try again in a moment."}

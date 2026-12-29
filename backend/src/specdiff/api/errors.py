@@ -7,6 +7,7 @@ from collections.abc import Callable
 
 import sqlalchemy as sa
 from fastapi import Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from specdiff.asking import NoAnswerError
@@ -36,7 +37,18 @@ def _answer(status: int, message: str | None = None) -> Callable[[Request, Excep
     return handler
 
 
+def _refuse_values(_: Request, error: Exception) -> Response:
+    """Say what is wrong and where, but do not repeat what was sent.
+
+    It can be long or secret, and broken characters in it could not even be sent back.
+    """
+    assert isinstance(error, RequestValidationError)  # noqa: S101 - see EXCEPTION_HANDLERS.
+    problems = [{name: item[name] for name in ("type", "loc", "msg")} for item in error.errors()]
+    return JSONResponse({"detail": problems}, 422)
+
+
 EXCEPTION_HANDLERS: dict[type[Exception], Callable[[Request, Exception], Response]] = {
+    RequestValidationError: _refuse_values,
     NotUncertainError: _answer(409, "No model is needed for this change, or it is too long."),
     NotCheckableError: _answer(409),
     AlreadyRunningError: _answer(409, "This question is being asked already. Reload in a moment."),
@@ -54,5 +66,7 @@ EXCEPTION_HANDLERS: dict[type[Exception], Callable[[Request, Exception], Respons
     CorruptFileError: _answer(500, "The stored file is damaged, so its text cannot be shown."),
     FileNotFoundError: _answer(500, "The stored file is missing, so its text cannot be shown."),
     sa.exc.OperationalError: _answer(503, "The database cannot be reached."),
+    # Every connection was in use for half a minute.
+    sa.exc.TimeoutError: _answer(503, "SpecDiff is busy. Try again in a moment."),
     sa.exc.ProgrammingError: _answer(503, "The database is not ready. Run the migrations."),
 }

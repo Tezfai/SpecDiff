@@ -1,7 +1,7 @@
 "use client";
 
 import { count, formatDay, money, percent } from "@/lib/text";
-import type { Measurement, Metrics } from "@/lib/types";
+import type { Measurement, Metrics, SearchMethod } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 
 import { Failure } from "../failure";
@@ -26,6 +26,7 @@ export function MetricsScreen() {
       ) : (
         <>
           <QualitySection quality={data.quality} />
+          <ActivitySection metrics={data} />
           <UsageSection metrics={data} />
         </>
       )}
@@ -61,6 +62,7 @@ function QualitySection({ quality }: { quality: Metrics["quality"] }) {
           <MeasurementTable key={item.id} item={item} />
         ))}
       </div>
+      <SearchTable search={quality.search_methods} />
       <h3>Not measured yet</h3>
       <table className="table">
         <thead>
@@ -81,6 +83,55 @@ function QualitySection({ quality }: { quality: Metrics["quality"] }) {
         </tbody>
       </table>
     </section>
+  );
+}
+
+function SearchTable({ search }: { search: Metrics["quality"]["search_methods"] }) {
+  const columns = [
+    ["In the first 5", (item) => percent(item.found_5)],
+    ["In the first 10", (item) => percent(item.found_10)],
+    ["In the first 20", (item) => percent(item.found_20)],
+    ["Right among 10", (item) => percent(item.useful)],
+    ["First right one", (item) => item.first_right.toFixed(2)],
+    ["Time", (item) => seconds(item.milliseconds, 2)],
+    ["Cost", (item) => (item.highest_dollars ? `Below ${money(item.highest_dollars)}` : "None")],
+  ] satisfies [string, (item: SearchMethod) => string][];
+  return (
+    <>
+      <h3 id="search-methods">Ways to search for affected places, side by side</h3>
+      <p className="quiet">
+        Tested on {search.cases}. The first three columns say how many affected places were found. “Right among
+        10” is the share of the first 10 results that are affected. “First right one” is 1 if the first result is always right, and
+        0.5 if it is usually the second. Time and cost are for one change.
+      </p>
+      <table className="table methods" aria-labelledby="search-methods">
+        <thead>
+          <tr>
+            <th scope="col">Method</th>
+            {columns.map(([name]) => (
+              <th key={name} scope="col" className="numeric">
+                {name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {search.methods.map((item) => (
+            <tr key={item.system}>
+              <th scope="row">
+                <span className={`swatch ${item.role}`} aria-hidden="true" /> {item.system}
+              </th>
+              {columns.map(([name, show]) => (
+                <td key={name} data-label={name} className="numeric">
+                  {show(item)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="quiet">{search.note}</p>
+    </>
   );
 }
 
@@ -128,11 +179,59 @@ function MeasurementTable({ item }: { item: Measurement }) {
   );
 }
 
-const seconds = (milliseconds: number | null) =>
-  milliseconds === null ? "Unknown" : `${(milliseconds / 1000).toFixed(1)} s`;
+const seconds = (milliseconds: number | null, digits = 1) =>
+  milliseconds === null ? "Unknown" : `${(milliseconds / 1000).toFixed(digits)} s`;
+
+function ActivitySection({ metrics }: { metrics: Metrics }) {
+  const { activity, agreement, jobs } = metrics;
+  const open = jobs.waiting + jobs.running;
+  const places = activity.needs_work + activity.not_affected;
+  const files = activity.related + activity.not_related;
+  const facts: [string, number, string][] = [
+    ["Places decided", places, `${activity.needs_work.toLocaleString("en")} marked “Needs work”`],
+    ["Files decided", files, `${activity.related.toLocaleString("en")} marked “Related”`],
+    ["Issues approved", activity.issues_approved, `${activity.issues_created.toLocaleString("en")} created on GitHub`],
+    [
+      "Background jobs done",
+      jobs.succeeded,
+      `${jobs.repeated.toLocaleString("en")} after a second try, ${jobs.failed.toLocaleString("en")} failed`,
+    ],
+  ];
+  return (
+    <section aria-labelledby="activity" className="block">
+      <h2 id="activity">What happened in your library?</h2>
+      <dl className="facts">
+        {facts.map(([name, number, more]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>
+              <strong>{number.toLocaleString("en")}</strong>
+              {number + jobs.failed > 0 && <span className="quiet">{more}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {agreement.decided > 0 && (
+        <p>
+          After the AI gave its opinion, you decided about {count(agreement.decided, "place")} and agreed with it in{" "}
+          {agreement.agreed.toLocaleString("en")}.
+        </p>
+      )}
+      {open > 0 && (
+        <p>
+          In the background, {count(open, "job")} {open === 1 ? "is" : "are"} open now
+          {jobs.oldest_seconds !== null && jobs.oldest_seconds >= 60 && (
+            <>, and the oldest waits for {count(Math.floor(jobs.oldest_seconds / 60), "minute")}</>
+          )}
+          .
+        </p>
+      )}
+    </section>
+  );
+}
 
 function UsageSection({ metrics }: { metrics: Metrics }) {
-  const { model, search_model: search, check_model: checker, usage, jobs } = metrics;
+  const { model, search_model: search, check_model: checker, usage } = metrics;
   const spent = Number(metrics.spent_this_month_usd);
   const limit = metrics.monthly_limit_usd ? Number(metrics.monthly_limit_usd) : null;
   const speed = metrics.quality.model_speed;
@@ -182,6 +281,9 @@ function UsageSection({ metrics }: { metrics: Metrics }) {
                 Usable answers
               </th>
               <th scope="col" className="numeric">
+                Could not tell
+              </th>
+              <th scope="col" className="numeric">
                 Tokens in and out
               </th>
               <th scope="col" className="numeric">
@@ -205,6 +307,9 @@ function UsageSection({ metrics }: { metrics: Metrics }) {
                 <td data-label="Usable answers" className="numeric">
                   {item.answered.toLocaleString("en")}
                 </td>
+                <td data-label="Could not tell" className="numeric">
+                  {item.unsure.toLocaleString("en")}
+                </td>
                 <td data-label="Tokens in and out" className="numeric">
                   {item.input_tokens.toLocaleString("en")} and {item.output_tokens.toLocaleString("en")}
                 </td>
@@ -221,22 +326,6 @@ function UsageSection({ metrics }: { metrics: Metrics }) {
             ))}
           </tbody>
         </table>
-      )}
-      {metrics.agreement.decided > 0 && (
-        <p>
-          After the AI gave its opinion, you decided about {count(metrics.agreement.decided, "place")} and agreed with
-          it in {metrics.agreement.agreed.toLocaleString("en")}.
-        </p>
-      )}
-      {jobs.waiting + jobs.running + jobs.failed > 0 && (
-        <p>
-          In the background, {count(jobs.waiting + jobs.running, "question")}{" "}
-          {jobs.waiting + jobs.running === 1 ? "is" : "are"} open now
-          {jobs.oldest_seconds !== null && jobs.oldest_seconds >= 60 && (
-            <>, and the oldest waits for {count(Math.floor(jobs.oldest_seconds / 60), "minute")}</>
-          )}
-          . {count(jobs.failed, "question")} got no answer so far.
-        </p>
       )}
       <p className="quiet">
         Costs are worked out from tokens and list prices, not from an invoice. In the tests above,{" "}

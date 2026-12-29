@@ -1,0 +1,72 @@
+title: Information Security Policy
+code: LMS-POL-003
+owner: Chief Information Security Officer
+approver: Tomasz Wilk, Chief Operating Officer
+numbers: auto
+v1: 3.2 | 14 January 2025 | Annual review. Remote access section updated.
+v2: 4.0 | 2 February 2026 | Authentication and incident reporting tightened after the 2025 audit.
+
+# Purpose
+. This policy sets out how Larkmoor Medical Supply protects the information it holds about customers, patients, suppliers and staff.
+. It supports the company's obligations under data protection law and under its contracts with hospitals.
+# Scope
+. This policy applies to all employees, contractors and temporary staff of Larkmoor Medical Supply.
+  => material: This policy applies to all employees, contractors, temporary staff and suppliers with access to Larkmoor systems.
+. It covers every device, system and paper record used for company business, including personally owned phones.
+# Roles and responsibilities
+. The Chief Information Security Officer owns this policy and reviews it at least once a year.
+  => harmless: The Chief Information Security Officer (CISO) owns this policy and reviews it at least once a year.
+. Line managers are responsible for making sure that their teams complete the annual security training.
+. The IT Service Desk is the first point of contact for security questions.
++ . Suppliers must name a person who is responsible for security before access is granted.
+# Access control
+. Access to systems is granted on the basis of least privilege and must be approved by the system owner.
+. #reviews System owners must review access rights every 12 months.
+  => material: System owners must review access rights every 6 months.
+. Accounts of leavers must be disabled within 24 hours of their last working day.
+  => harmless: Accounts of leavers must be disabled within one day of their last working day.
+. Shared accounts are not permitted, except for the warehouse scanners listed in Annex A.
+  => material: Shared accounts are not permitted.
+. Privileged accounts should be separate from everyday user accounts.
+  => material: Privileged accounts must be separate from everyday user accounts.
+# Passwords and authentication
+. Passwords must be at least 10 characters long.
+  => material: Passwords must be at least 14 characters long.
+. Passwords must be changed every 90 days.
+  => removed
+. Users must not reuse any of their last 12 passwords.
+. Multi-factor authentication is required for remote access.
+  => material: Multi-factor authentication is required for remote access, email and all administrator accounts.
+. #lock Workstations lock automatically after 15 minutes without activity.
+  => moved
++ . Passwords found in a known data breach will be reset by the IT Service Desk without notice.
+# Devices and remote working
+. Laptops must be encrypted with full-disk encryption before they are issued.
+  => harmless: Before they are issued, laptops must be encrypted with full-disk encryption.
++ . @lock material: Workstations and laptops lock automatically after 10 minutes without activity.
+. Staff may use personal phones for company email if the phone is enrolled in device management.
+. Lost or stolen devices must be reported to the IT Service Desk within 24 hours.
+  => material: Lost or stolen devices must be reported to the IT Service Desk immediately, and in any case within 4 hours.
+. Company data must not be stored on USB sticks or other removable media.
+  => material: Company data must not be stored on USB sticks or other removable media unless the CISO has approved it in writing.
+. Staff working from home should make sure that screens cannot be seen by others.
+# Information classification
+p Every document is given one of the following classes by its author.
+|! Class | Example | Handling
+| Public | Product catalogue | No restrictions
+| Internal | Shift plans | Share within the company only
+| Confidential | Customer contracts | Encrypt when sent outside the company
+| Strictly confidential | Patient details on delivery notes | Encrypt always and log every access
+  => material: | Strictly confidential | Patient details on delivery notes | Encrypt always, log every access and delete after 90 days
+# Incidents
+. Anyone who suspects a security incident must report it to the IT Service Desk without delay.
+  => harmless: Anyone who suspects a security incident must report it without delay to the IT Service Desk.
+. The incident manager decides within 8 hours whether customers need to be told.
+  => material: The incident manager decides within 4 hours whether customers need to be told.
+. A written report is prepared after every major incident and shared with the management team.
+  => split harmless: A written report is prepared after every major incident. || The report is shared with the management team.
+. Evidence is kept for at least two years.
+  => harmless: Evidence is kept for at least 24 months.
+# Exceptions and enforcement
+. Exceptions to this policy need written approval from the CISO and expire after 12 months.
+. Breaches of this policy may lead to disciplinary action, up to and including dismissal.

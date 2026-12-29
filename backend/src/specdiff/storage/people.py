@@ -50,12 +50,23 @@ def sign_in(
     """Begin a session and return its secret, or None if this person was not invited.
 
     `first_admin` is a name on GitHub and a tenant. That person becomes its admin while it has none.
+    Nothing is stored about someone who was not invited.
     """
     admin_name, tenant_id = first_admin
-    person_id = remember_person(engine, github_id, name)
+    is_first_admin = name.casefold() == admin_name.casefold()
     member = membership.c
+    if not is_first_admin:
+        belongs = (
+            sa.exists()
+            .where(person.c.github_id == github_id, member.role != "removed")
+            .where(member.person_id == person.c.id)
+        )
+        with for_system(engine).connect() as connection:
+            if not connection.scalar(sa.select(belongs)):
+                return None
+    person_id = remember_person(engine, github_id, name)
     with for_system(engine).begin() as connection:
-        if name.casefold() == admin_name.casefold():
+        if is_first_admin:
             has_admin = sa.exists().where(member.tenant_id == tenant_id, member.role == "admin")
             if not connection.scalar(sa.select(has_admin)):
                 first = postgresql.insert(membership).values(

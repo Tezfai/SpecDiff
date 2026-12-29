@@ -22,5 +22,49 @@
   "theater.txt": "27e77ae4f0da86aee1192d5cca31089d37c89936cb0d61902c1a97b513a37ebd"
  },
  "found in the first 10": "67 of 74",
- "changes that affect nothing": "suggested something for 6 of 6, 120 results"
+ "changes that affect nothing": "suggested something for 6 of 6, 120 results",
+ "highest dollars for one question": 1e-05,
+ "seconds for one question": 0.28,
+ "methods": {
+  "shared words": {
+   "found in the first 5": "39 of 74",
+   "found in the first 10": "47 of 74",
+   "found in the first 20": "51 of 74",
+   "affected among the first 10 listed": "47 of 283",
+   "MRR": 0.68,
+   "milliseconds for one change (median)": 11
+  },
+  "plain text search": {
+   "found in the first 5": "33 of 74",
+   "found in the first 10": "37 of 74",
+   "found in the first 20": "46 of 74",
+   "affected among the first 10 listed": "37 of 290",
+   "MRR": 0.56,
+   "milliseconds for one change (median)": 26
+  },
+  "search": {
+   "found in the first 5": "52 of 74",
+   "found in the first 10": "54 of 74",
+   "found in the first 20": "54 of 74",
+   "affected among the first 10 listed": "54 of 232",
+   "MRR": 0.798,
+   "milliseconds for one change (median)": 41
+  },
+  "meaning alone": {
+   "found in the first 5": "63 of 74",
+   "found in the first 10": "68 of 74",
+   "found in the first 20": "72 of 74",
+   "affected among the first 10 listed": "68 of 290",
+   "MRR": 0.952,
+   "milliseconds for one change (median)": 87
+  },
+  "search with meaning": {
+   "found in the first 5": "63 of 74",
+   "found in the first 10": "67 of 74",
+   "found in the first 20": "71 of 74",
+   "affected among the first 10 listed": "67 of 290",
+   "MRR": 0.895,
+   "milliseconds for one change (median)": 89
+  }
+ }
 }

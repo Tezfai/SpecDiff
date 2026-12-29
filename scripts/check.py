@@ -63,8 +63,9 @@ CHECKS = {
         [sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider"],
     ),
 }
-# Runs last and alone: it uses the build of "frontend", and a busy computer would slow it down.
+# These run last and alone: they use the build of "frontend", and a busy computer is slow.
 SCREENS = (ROOT, [sys.executable, "scripts/check_screens.py"])
+DEMO = (ROOT, [*SCREENS[1], "--demo"])
 
 
 def run(check: tuple[Path, list[str]]) -> tuple[bool, str]:
@@ -100,7 +101,8 @@ def main() -> int:
     with ThreadPoolExecutor(AT_THE_SAME_TIME) as pool:
         results = dict(zip(CHECKS, pool.map(run, CHECKS.values()), strict=True))
     built = results["frontend"][0]
-    results["screens"] = run(SCREENS) if built else (False, "There is no build to look at.")
+    for name, visit in (("screens", SCREENS), ("demo", DEMO)):
+        results[name] = run(visit) if built else (False, "There is no build to look at.")
 
     for name, (passed, output) in results.items():
         print(f"[{'PASS' if passed else 'FAIL'}] {name}\n{output}\n")

@@ -1,0 +1,68 @@
+title: Hosting and Support Services Agreement
+code: LMS-AGR-204
+owner: Head of IT
+approver: Helena Brandt, General Counsel
+numbers: typed
+v1: 1.0 | 12 June 2024 | First version.
+v2: 2.0 | 15 June 2026 | Renewal. Service levels, liability and data protection terms revised.
+
+p This agreement is between Larkmoor Medical Supply Ltd. (the "Customer") and Quillbrook Hosting Ltd. (the "Provider").
+# Services
+. The Provider will host the Customer's order platform in data centres located in the United Kingdom.
+  => material: The Provider will host the Customer's order platform in data centres located in the United Kingdom or the European Union.
+. The Provider will supply the support described in Schedule A.
+. The Provider will not move the platform to another data centre without giving 60 days' notice.
+  => material: The Provider will not move the platform to another data centre without giving 90 days' notice.
+. #sub The Provider may use subcontractors but remains responsible for their work.
+  => moved
+# Availability
+. The Provider will make the platform available for at least 99.5% of each calendar month.
+  => material: The Provider will make the platform available for at least 99.9% of each calendar month.
+. Planned maintenance takes place between 01:00 and 05:00 on Sundays and is not counted as downtime.
+. The Provider will announce planned maintenance at least 5 working days in advance.
+  => harmless: The Provider will announce planned maintenance no less than 5 working days in advance.
+. The Provider will take a full backup of the platform every 24 hours and keep it for 30 days.
+  => material: The Provider will take a full backup of the platform every 12 hours and keep it for 30 days.
++ . The Provider will test the restoration of backups twice a year and send the Customer the results.
+# Support
+. Support is available by telephone and email from 08:00 to 18:00 on working days.
+  => material: Support is available by telephone and email 24 hours a day, every day of the year.
+|! Priority | Meaning | First response | Target for a solution
+| P1 | The platform is down | 60 minutes | 8 hours
+  => material: | P1 | The platform is down | 30 minutes | 4 hours
+| P2 | An important function does not work | 4 hours | 2 working days
+| P3 | Minor fault or question | 1 working day | 10 working days
+  => harmless: | P3 | Minor fault or question | 1 working day | Ten working days
+. The Customer will name up to three people who may contact support.
+  => harmless: The Customer will name no more than three people who may contact support.
+# Service credits
+. If availability falls below the agreed level, the Customer receives a credit of 5% of the monthly fee for each full percentage point.
+  => material: If availability falls below the agreed level, the Customer receives a credit of 10% of the monthly fee for each full percentage point.
+. Credits are limited to 25% of the monthly fee.
+  => material: Credits are limited to 50% of the monthly fee.
+. The Customer must request a credit within 30 days of the end of the month concerned.
++ # Data protection
++ . The Provider processes personal data only on the written instructions of the Customer.
++ . The Provider will notify the Customer of a personal data breach within 24 hours of discovering it.
++ . @sub material: The Provider may use subcontractors only with the prior written consent of the Customer and remains responsible for their work.
+# Fees and payment
+. The fees are set out in Schedule B and do not include value added tax.
+. The Provider will invoice monthly in arrears. Invoices are payable within 30 days.
+  => split harmless: The Provider will invoice monthly in arrears. || Invoices are payable within 30 days.
+. The Provider may increase the fees once a year by no more than 5%.
+  => material: The Provider may increase the fees once a year by no more than 3%.
+. Interest on late payments is charged at 4% above the base rate.
+# Liability
+. Neither party limits its liability for death or personal injury caused by negligence.
+. The Provider's total liability in any contract year is limited to the fees paid in that year.
+  => material: The Provider's total liability in any contract year is limited to twice the fees paid in that year.
+. Neither party is liable for loss of profit.
+  => material: Neither party is liable for loss of profit, except where it results from a breach of confidentiality.
+# Term and exit
+. This agreement runs for an initial term of 24 months from the start date.
+  => material: This agreement runs for an initial term of 36 months from the start date.
+. It renews automatically for 12 months unless either party gives notice 3 months before the end of the term.
+. Upon termination the Provider will return all Customer data in a common format within 30 days.
+  => harmless: Within 30 days of termination the Provider will return all Customer data in a common format.
+. The Provider will delete all remaining copies within 60 days and confirm this in writing.
+. This agreement is governed by the laws of England and Wales.

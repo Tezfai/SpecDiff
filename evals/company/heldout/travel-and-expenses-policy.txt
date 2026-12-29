@@ -1,0 +1,72 @@
+title: Travel and Expenses Policy
+code: LMS-POL-014
+owner: Finance Director
+approver: Amara Okafor, Finance Director
+numbers: none
+v1: 5.0 | 1 April 2025 | Mileage rate updated.
+v2: 6.0 | 1 April 2026 | New limits for hotels and meals. Rail first for short trips.
+
+# About this policy
+p We want you to travel safely and comfortably without spending more than is reasonable. This policy explains what you can claim and how.
+p It applies to everyone who travels for Larkmoor, including agency staff.
+p If something is not covered here, ask your manager before you spend the money.
+# Before you travel
+p Your manager has to approve every trip before you book it.
+p Trips outside Europe also need the approval of a director.
+  => material: All trips abroad also need the approval of a director.
+p Book flights, trains and hotels through the travel portal. Bookings made elsewhere will not be reimbursed.
+p Try to book at least 7 days in advance.
+  => material: You must book at least 14 days in advance.
+# Flights and trains
+p Take the train for journeys of less than 3 hours.
+  => material: Take the train for journeys of less than 5 hours.
+p Fly economy class. You can fly premium economy if the flight takes longer than 8 hours.
+  => material: Fly economy class on all flights.
+p Second class rail tickets are the standard. First class is allowed when it is cheaper.
+  => harmless: Second class rail tickets are the standard. When it is cheaper, first class is allowed.
+p Seat reservations and one checked bag are paid for by the company.
+  => harmless: The company pays for seat reservations and one checked bag.
+p You may keep any loyalty points you earn.
+# Hotels
+p We pay for a standard single room with breakfast.
+p The most we pay per night depends on the city.
+|! Location | Limit per night
+| London, Paris, Zurich | £190
+  => material: | London, Paris, Zurich | £210
+| Other capital cities | £140
+| Everywhere else | £110
+  => material: | Everywhere else | £120
+p If you stay with friends or family, you can claim £25 per night instead.
+  => removed
+# Meals
+p You can claim up to £35 a day for meals when you are away overnight.
+  => material: You can claim up to £42 a day for meals when you are away overnight.
+p On day trips of more than 10 hours, the limit is £15.
+p Alcohol is not reimbursed, except when you entertain customers.
+  => material: Alcohol is not reimbursed.
+p Tips of up to 10% are fine where they are customary.
+  => harmless: Tips are fine where they are customary, up to 10%.
+# Driving
+p Use a pool car if one is available.
+p If you use your own car, we pay 45 pence per mile.
+  => harmless: We pay 45 pence per mile if you use your own car.
+p You need business insurance and a valid licence to drive for work.
+p Parking and tolls are reimbursed. Fines are not.
++ p Electric cars charged at home can be claimed at 9 pence per mile.
+# Entertaining customers
+p Tell your manager in advance if a meal will cost more than £50 per person.
+  => material: Tell your manager in advance if a meal will cost more than £40 per person.
+p Write the names and companies of all guests on the claim.
+p Gifts to customers are limited to £30 a year for each person.
+# Claiming your money back
+p Send in your claim within 60 days of the trip.
+  => material: Send in your claim within 30 days of the trip.
+p Attach a receipt for anything over £10.
+  => material: Attach a receipt for every item.
+p We pay approved claims with your next salary.
+  => harmless: Approved claims are paid with your next salary.
+p Claims that are knowingly false are treated as gross misconduct.
+# Staying safe
+p Keep your phone switched on and check the travel alerts before you leave.
++ p Share your itinerary with the travel desk for any trip longer than 3 days.
+p Call the 24-hour assistance line if you are ill or in danger abroad.

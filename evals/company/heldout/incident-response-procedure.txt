@@ -1,0 +1,69 @@
+title: Incident Response Procedure
+code: LMS-PRO-022
+owner: Incident Manager
+approver: Ingrid Solheim, Quality Director
+numbers: auto
+v1: 1.3 | 7 October 2024 | Contact details updated.
+v2: 2.0 | 12 October 2026 | New severity levels. Regulator deadline added.
+
+# Purpose and scope
+. This procedure describes how Larkmoor responds to security, privacy and service incidents.
+. It applies at all sites, including the distribution centres in Tilbrook and Marsh End.
+  => material: It applies at all sites, including the distribution centres in Tilbrook, Marsh End and Fenwick.
+# Severity levels
+|! Level | Description | Informed within
+| Critical | Deliveries stop, or patient data is exposed | 1 hour
+  => material: | Critical | Deliveries stop, or patient data is exposed | 30 minutes
+| High | One site cannot work | 4 hours
+| Medium | Some users are affected | 1 working day
+| Low | No effect on customers | 5 working days
+  => harmless: | Low | Customers are not affected | 5 working days
+. The incident manager sets the level and can change it at any time.
+. If in doubt, the higher level applies.
+# Reporting
+. Employees report incidents by calling the incident line or by using the form on the intranet.
+  => harmless: Employees report incidents by using the form on the intranet or by calling the incident line.
+. A report states what happened, when it was noticed and which systems are involved.
+. Nobody will be disciplined for reporting an incident in good faith.
+. Contractors should report incidents to their Larkmoor contact.
+  => material: Contractors must report incidents directly to the incident line.
+# Response
+. The incident manager opens a record in the ticket system and calls the response team together.
+. For critical incidents the team meets every 2 hours until the incident is contained.
+  => material: For critical incidents the team meets every hour until the incident is contained.
+. Affected devices are disconnected from the network but not switched off.
+. Before changing anything, the team takes copies of the relevant logs.
+  => harmless: The team takes copies of the relevant logs before changing anything.
+. Only the incident manager or a director can order the shutdown of the order platform.
+  => material: Only a director can order the shutdown of the order platform.
+. External specialists may be called in with the agreement of the Finance Director.
+  => material: External specialists may be called in without prior agreement if the incident is critical.
+# Communication
+. #media Only the communications team speaks to the media.
+. Customers are informed by the account manager once the facts are clear.
+  => material: Customers are informed by the account manager within 24 hours, even if not all facts are clear.
+. The Data Protection Officer decides whether the regulator has to be notified.
+  => material: The Data Protection Officer notifies the regulator within 72 hours if personal data is affected.
+. Staff must not post about an incident on social media.
+  => harmless: Staff shall not post about an incident on social media.
+# Recovery
+. Systems are restored from the most recent clean backup.
+. The system owner confirms in writing that the system works before users are let back in.
+. Passwords of affected accounts are reset.
+  => material: Passwords of all accounts on affected systems are reset.
+# Learning from incidents
+. The team holds a review within 10 working days of closing a critical or high incident.
+  => harmless: Within 10 working days of closing a critical or high incident, the team holds a review.
+. The review looks for causes and not for someone to blame.
+. Actions from the review are assigned an owner and a deadline.
+  => harmless: Every action from the review is given an owner and a deadline.
+. Open actions are discussed in the monthly management meeting.
+  => removed
+. This procedure is tested with an exercise once a year.
+  => material: This procedure is tested with an exercise twice a year.
++ . At least one exercise takes place outside office hours.
+# Contacts
+|! Role | Reached at
+| Incident line | incident@larkmoor.example, extension 4400
+  => material: | Incident line | incident@larkmoor.example, extension 4911
+| Data Protection Officer | privacy@larkmoor.example

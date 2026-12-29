@@ -144,15 +144,17 @@ export function IssuePanel(props: {
             </p>
           )}
           <div className="decisions">
+            {/* The keys matter. Without them the browser gets one button for both, and the press on the first one
+                goes on as a press on the second: it would approve a text that nobody has read. */}
             {hasChanged
               ? written && (
-                  <button type="button" onClick={() => setDraft(written)}>
+                  <button key="again" type="button" onClick={() => setDraft(written)}>
                     Write it again
                   </button>
                 )
               : data.can_create &&
                 mayEdit && (
-                  <button type="submit" className="primary" aria-disabled={busy}>
+                  <button key="approve" type="submit" className="primary" aria-disabled={busy}>
                     {busy ? "Approving…" : "Approve and create on GitHub"}
                   </button>
                 )}

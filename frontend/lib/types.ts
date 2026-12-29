@@ -364,6 +364,19 @@ export type Measurement = {
   note: string | null;
 };
 
+/** One way to find what a change affects. Shares are between 0 and 1. */
+export type SearchMethod = {
+  system: string;
+  role: Result["role"];
+  found_5: number;
+  found_10: number;
+  found_20: number;
+  useful: number;
+  first_right: number;
+  milliseconds: number;
+  highest_dollars: number;
+};
+
 /** Amounts of money are text, so that no digit is lost. */
 export type Metrics = {
   documents: number;
@@ -379,6 +392,7 @@ export type Metrics = {
     model: string;
     calls: number;
     answered: number;
+    unsure: number;
     input_tokens: number;
     output_tokens: number;
     cost_usd: string;
@@ -386,11 +400,27 @@ export type Metrics = {
     slowest_ms: number | null;
   }[];
   agreement: { agreed: number; decided: number };
-  jobs: { waiting: number; running: number; failed: number; oldest_seconds: number | null };
+  activity: {
+    needs_work: number;
+    not_affected: number;
+    related: number;
+    not_related: number;
+    issues_approved: number;
+    issues_created: number;
+  };
+  jobs: {
+    waiting: number;
+    running: number;
+    failed: number;
+    succeeded: number;
+    repeated: number;
+    oldest_seconds: number | null;
+  };
   quality: {
     model_measured_on: string;
     limits: string;
     measurements: Measurement[];
+    search_methods: { cases: string; methods: SearchMethod[]; note: string };
     model_speed: {
       model: string;
       calls: number;

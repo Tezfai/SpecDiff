@@ -49,6 +49,8 @@ class Queue:
     waiting: int
     running: int
     failed: int
+    succeeded: int
+    repeated: int  # Of those that succeeded, how many needed more than one attempt.
     oldest_seconds: int | None  # How long the oldest waiting job waits. None without one.
 
 
@@ -232,12 +234,14 @@ def count_jobs(connection: sa.Connection, tenant_id: UUID) -> Queue:
     """`failed` counts every job that ever failed, also if it was repeated later."""
     row = job.c
     waits = sa.func.now() - sa.func.min(row.created_at).filter(row.state == "queued")
-    waiting, running, failed, oldest = connection.execute(
+    waiting, running, failed, succeeded, repeated, oldest = connection.execute(
         sa.select(
             sa.func.count().filter(row.state == "queued"),
             sa.func.count().filter(row.state == "running"),
             sa.func.count().filter(row.state == "failed"),
+            sa.func.count().filter(row.state == "succeeded"),
+            sa.func.count().filter(row.state == "succeeded", row.attempts > 1),
             sa.cast(sa.func.extract("epoch", waits), sa.Integer),
         ).where(row.tenant_id == tenant_id)
     ).one()
-    return Queue(waiting, running, failed, oldest)
+    return Queue(waiting, running, failed, succeeded, repeated, oldest)

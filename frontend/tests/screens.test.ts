@@ -5,127 +5,35 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFile, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { after, before, test as step } from "node:test";
+import { before } from "node:test";
 
-import type { AxeResults } from "axe-core";
-import { type Browser, chromium, type Locator, type Page } from "playwright-core";
+import {
+  button,
+  choose,
+  eventually,
+  gone,
+  hasFocus,
+  heading,
+  inspect,
+  openPage,
+  page,
+  problems,
+  row,
+  shown,
+  spec,
+  test,
+  textFile,
+} from "./browser.ts";
 
-// With SCREENSHOTS, a folder, every inspected screen is saved there as a picture.
-const { API_URL = "", SCREENS_URL = "", SPECS = "", SHOP = "", SIGN_IN_API_URL = "", SCREENSHOTS } = process.env;
-const WIDTHS = [2560, 1440, 1024, 375];
-const TIMEOUT = 10_000;
-const axe = await readFile(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
-const spec = (name: string) => join(SPECS, name);
-const textFile = (name: string, text: string) => ({ name, mimeType: "text/plain", buffer: Buffer.from(text) });
-
-let browser: Browser;
-let page: Page;
-const problems: string[] = []; // What the browser complained about.
+const { API_URL = "", SCREENS_URL = "", SHOP = "", SIGN_IN_API_URL = "" } = process.env;
 
 before(async () => {
   const stored: unknown = await (await fetch(`${API_URL}/api/sources`)).json();
   assert.deepEqual(stored, [], "The steps store documents, so they need an empty library of their own.");
-  browser = await launch();
   await openPage(API_URL);
 });
-
-/** A new window without cookies, whose calls all go to this API. */
-async function openPage(api: string): Promise<void> {
-  page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
-  await page.route(
-    (url) => url.pathname.startsWith("/api/"),
-    (route) => {
-      const { pathname, search } = new URL(route.request().url());
-      return route.continue({ url: api + pathname + search });
-    },
-  );
-  page.setDefaultTimeout(TIMEOUT);
-  page.on("pageerror", (error) => problems.push(String(error)));
-  page.on("console", (message) => {
-    // The browser also reports each refused request. Steps that expect one check what is shown.
-    if (message.type() === "error" && !message.text().startsWith("Failed to load resource")) {
-      problems.push(message.text());
-    }
-  });
-}
-
-after(() => browser?.close());
-
-/** Every step needs the ones before it, so after a failure the others are skipped. */
-let failed = false;
-function test(name: string, run: () => Promise<void>): void {
-  void step(name, async (context) => {
-    if (failed) return context.skip("an earlier step failed");
-    try {
-      await run();
-    } catch (error) {
-      failed = true;
-      const text = await page.locator("main").innerText({ timeout: 1000 }).catch(() => "nothing");
-      context.diagnostic(`At ${page.url()} the screen showed:\n${text.slice(0, 1500)}`);
-      throw error;
-    }
-  });
-}
-
-/** Use a browser that is installed already. Nothing is downloaded. */
-async function launch(): Promise<Browser> {
-  const failures: unknown[] = [];
-  for (const channel of ["chrome", "msedge"]) {
-    try {
-      return await chromium.launch({ channel });
-    } catch (error) {
-      failures.push(error);
-    }
-  }
-  throw new AggregateError(failures, "Install Chrome or Edge to test the screens.");
-}
-
-const button = (name: string | RegExp, within: Page | Locator = page) => within.getByRole("button", { name });
-const heading = (name: string) => page.getByRole("heading", { name, exact: true });
-const row = (text: string) => page.locator("li.row").filter({ hasText: text });
-const shown = (locator: Locator) => locator.waitFor({ state: "visible" });
-const gone = (locator: Locator) => locator.waitFor({ state: "hidden" });
-const hasFocus = (locator: Locator) => locator.evaluate((element) => element === document.activeElement);
-
-async function eventually(check: () => Promise<boolean>, message: string): Promise<void> {
-  const end = Date.now() + TIMEOUT;
-  while (!(await check())) {
-    assert.ok(Date.now() < end, message);
-    await page.waitForTimeout(50);
-  }
-}
-
-/** Check what is on the screen now: accessibility in both color schemes, and every width. */
-async function inspect(name: string): Promise<void> {
-  await page.evaluate(axe);
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
-    const found = await page.evaluate(
-      () => (window as unknown as { axe: { run: () => Promise<AxeResults> } }).axe.run(),
-    );
-    const violations = found.violations.map(
-      (item) => `${item.id}: ${item.nodes.map((node) => node.html.slice(0, 200)).join(" | ")}`,
-    );
-    assert.deepEqual(violations, [], `${name}, ${colorScheme}`);
-  }
-  for (const width of WIDTHS) {
-    await page.setViewportSize({ width, height: 900 });
-    const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    assert.ok(wide <= 0, `${name} is ${wide} pixels too wide at ${width}`);
-    if (SCREENSHOTS) {
-      const file = `${name.replace(/\W+/g, "-")}-${width}.png`;
-      await page.screenshot({ path: join(SCREENSHOTS, file), fullPage: true });
-    }
-  }
-  await page.setViewportSize({ width: 1440, height: 900 });
-  assert.deepEqual(problems, [], `${name}: messages of the browser`);
-}
-
-const choose = (files: Parameters<Locator["setInputFiles"]>[0]) =>
-  page.locator('input[type="file"]').setInputFiles(files);
 
 test("a first document is stored", async () => {
   await page.goto(SCREENS_URL);
@@ -334,6 +242,27 @@ test("a name that is in use is refused", async () => {
   await shown(heading("Travel"));
 });
 
+test("an agreement in Word shows its changes, not its new clause numbers", async () => {
+  const agreement = (version: string) => join(spec("../../company"), `supplier-quality-agreement-v${version}.docx`);
+  await page.goto(SCREENS_URL);
+  await choose(agreement("1.4"));
+  await button("Save document").click();
+  await shown(page.getByText(/^Saved as Supplier/));
+  await choose(agreement("2.0"));
+  await shown(page.getByText(/^This looks like a new version of/));
+  await button("Save and show changes").click();
+  await page.waitForURL(/\/compare\?/);
+  await shown(row("within 10 working days").getByText("Changed meaning").first());
+  await button(/^All/).click();
+  // A new section came before this clause, so 3.2 became 4.2. Nothing else changed.
+  const same = row("certificate of conformity");
+  await shown(same.getByText("New label"));
+  await shown(same.getByRole("heading", { name: "3.2" }));
+  await shown(same.getByRole("heading", { name: "4.2" }));
+  assert.equal(await same.getByText("Changed meaning").count(), 0);
+  await inspect("agreement in Word");
+});
+
 test("a repository on GitHub is followed", async () => {
   await page.getByRole("link", { name: "Repositories" }).click();
   await shown(heading("Repositories"));
@@ -376,6 +305,10 @@ test("a repository on GitHub is followed", async () => {
 test("the metrics are shown", async () => {
   await page.getByRole("link", { name: "Metrics" }).click();
   await shown(heading("Metrics"));
+  const facts = page.getByRole("region", { name: "What happened in your library?" });
+  await shown(facts.getByText("1 marked “Needs work”"));
+  const methods = page.getByRole("table", { name: /^Ways to search/ });
+  assert.equal(await methods.getByRole("row").count(), 6);
   await page.waitForLoadState("networkidle");
   await inspect("metrics");
 });
@@ -448,6 +381,33 @@ test("an issue is created only after someone approved its text", async () => {
   const text = issue.getByLabel("Text");
   assert.match(await text.inputValue(), /- \[ \] `session\.py`, \[lines 1 to 2\]\(/);
   await inspect("issue to approve");
+
+  // The decisions change while the text is open. Writing it again must not approve it.
+  const approvals: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/issues")) approvals.push(request.url());
+  });
+  // As if someone else had decided about another place in the meantime.
+  await page.evaluate(() => {
+    const send = window.fetch;
+    window.fetch = async (...request) => {
+      const response = await send(...request);
+      if (!response.url.endsWith("/issues/draft")) return response;
+      const answer = (await response.json()) as { draft: { evidence: string } | null };
+      if (!answer.draft) return Response.json(answer);
+      window.fetch = send; // Only the next text.
+      return Response.json({ ...answer, draft: { ...answer.draft, evidence: "f".repeat(64) } });
+    };
+  });
+  for (let time = 1; time <= 2; time++) {
+    await button(/^Not affected/, place).click();
+    await gone(issue); // Nothing needs work now.
+    await button(/^Needs work/, place).click();
+    await button("Write it again", issue).click();
+    await page.waitForTimeout(300);
+    assert.deepEqual(approvals, [], "only the button for it approves a text");
+    await shown(button("Approve and create on GitHub", issue));
+  }
 
   await text.fill("password = h4rd2gue55");
   await button("Approve and create on GitHub", issue).click();

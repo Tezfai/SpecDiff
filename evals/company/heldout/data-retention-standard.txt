@@ -1,0 +1,69 @@
+title: Data Retention and Disposal Standard
+code: LMS-STD-011
+owner: Data Protection Officer
+approver: Tomasz Wilk, Chief Operating Officer
+numbers: RET
+v1: 2.1 | 20 May 2024 | Schedule updated for the new finance system.
+v2: 3.0 | 18 May 2026 | Shorter periods for applicant and camera data. Backups added.
+
+# Introduction
+p Larkmoor Medical Supply keeps records only for as long as there is a legal or business reason to do so.
+p This standard should be read together with the Data Protection Policy (LMS-POL-007).
+# General rules
+. Every record must have an owner who decides when it can be destroyed.
+. Records must not be kept longer than the period in the retention schedule.
+. Where two periods apply to the same record, the longer one is used.
+  => material: Where two periods apply to the same record, the shorter one is used unless the law requires otherwise.
+. Drafts and duplicates should be deleted once the final version has been approved.
+  => material: Drafts and duplicates must be deleted once the final version has been approved.
+. #owners Department heads confirm every year that expired records have been destroyed.
+  => material: Department heads confirm every six months that expired records have been destroyed.
+. Records are stored in the approved document management system and not on personal drives.
+  => harmless: Records are stored in the approved document management system, not on personal drives.
+# Legal holds
+. The legal team may suspend the destruction of records when a claim, audit or investigation is expected.
+. Staff who receive a legal hold notice must stop all deletion of the records it describes.
+  => harmless: Staff must stop all deletion of the records described in a legal hold notice once they receive it.
+. A legal hold ends only when the legal team confirms this in writing.
+. The legal team reviews open holds every quarter.
+  => harmless: The legal team reviews open holds every three months.
+# Retention schedule
+|! Record type | Starts | Kept for
+| Invoices and payment records | End of the financial year | 7 years
+| Customer contracts | End of the contract | 6 years
+| Applications from unsuccessful candidates | Date of the decision | 12 months
+  => material: | Applications from unsuccessful candidates | Date of the decision | 6 months
+| Employee files | Last day of employment | 6 years
+| Camera recordings | Date of recording | 30 days
+  => material: | Camera recordings | Date of recording | 14 days
+| Delivery notes with patient details | Date of delivery | 2 years
+  => harmless: | Delivery notes with patient details | Date of delivery | 24 months
+| Visitor book | Date of the visit | 1 year
+  => removed
++ | Recorded service calls | Date of the call | 90 days
+| Product complaints | Date the complaint is closed | 10 years
+# Disposal
+. Paper records containing personal data must be shredded on site or placed in a locked confidential waste container.
+. Digital records are deleted so that they cannot be restored with ordinary tools.
+. Disks and tapes must be wiped or physically destroyed before they leave the building.
+  => material: Disks and tapes must be physically destroyed before they leave the building.
+. The disposal contractor provides a certificate of destruction within 14 days.
+  => harmless: The disposal contractor provides a certificate of destruction within two weeks.
+. The certificate is kept by the Data Protection Officer for 3 years.
+  => material: The certificate is kept by the Data Protection Officer for 5 years.
++ # Backups
++ . Backups are overwritten no later than 35 days after they were made.
++ . Records deleted from live systems must not be restored from a backup except to recover from a failure.
+# Requests from individuals
+. Requests for the deletion of personal data are passed to the Data Protection Officer on the day they arrive.
+. The Data Protection Officer answers within 30 days.
+  => material: The Data Protection Officer answers within 21 days.
+. If a request cannot be met, the individual is told why.
+  => harmless: The individual is told why if a request cannot be met.
+. A request may be refused only on the advice of the legal team.
+  => material: A request may be refused only by the Data Protection Officer.
+# Training and monitoring
+. New staff complete a short course on records management in their first month.
+. The internal audit team checks a sample of 25 records in each department every year.
+  => material: The internal audit team checks a sample of 40 records in each department every year.
+. Results are reported to the management team.

@@ -78,6 +78,36 @@
   width: 100%;
 }
 
+.methods thead th {
+  vertical-align: bottom;
+}
+
+.methods .swatch {
+  margin-right: 0.25rem;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1.25rem 2rem;
+}
+
+.facts dt {
+  color: var(--quiet);
+  font-size: 0.8125rem;
+}
+
+.facts dd {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.facts strong {
+  font-size: 1.5rem;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 52rem) {
   .measurement tbody,
   .measurement tr,

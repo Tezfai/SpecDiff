@@ -256,6 +256,28 @@ def test_a_worker_survives_a_database_that_does_not_answer(
     ]
 
 
+def test_a_worker_survives_a_mistake_in_its_own_code(
+    workspace: Workspace, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    add(workspace, "a")
+    stop = threading.Event()
+    problems = [ValueError("secret text")]
+
+    def take_after_mistake(*arguments: Any) -> Job | None:
+        if problems:
+            raise problems.pop()
+        return take_job(*arguments)
+
+    monkeypatch.setattr("specdiff.worker.take_job", take_after_mistake)
+    monkeypatch.setattr("specdiff.worker.IDLE", 0.01)
+    timer = threading.Timer(20, stop.set)  # Without the job, nothing else would end this test.
+    timer.start()
+    worker(workspace, lambda _: stop.set()).run(stop, threads=1)
+    timer.cancel()
+    assert rows(workspace)[0].state == "succeeded"
+    assert "ValueError" in caplog.text and "secret text" not in caplog.text
+
+
 def test_only_waiting_jobs_of_this_tenant_can_be_cancelled(
     workspace: Workspace, stranger: Workspace
 ) -> None:
@@ -285,8 +307,27 @@ def test_a_tenant_sees_only_its_own_jobs(workspace: Workspace, stranger: Workspa
             "b": ("queued", None),
         }
         assert {key: x.state for key, x in theirs.items()} == {"a": "queued"}
-        assert count_jobs(connection, workspace.tenant_id) == Queue(1, 0, 1, 0)
-        assert count_jobs(connection, uuid.uuid4()) == Queue(0, 0, 0, None)
+        queue = Queue(1, 0, 1, succeeded=0, repeated=0, oldest_seconds=0)
+        assert count_jobs(connection, workspace.tenant_id) == queue
+        empty = Queue(0, 0, 0, succeeded=0, repeated=0, oldest_seconds=None)
+        assert count_jobs(connection, uuid.uuid4()) == empty
+
+
+def test_jobs_that_needed_another_try_are_counted(workspace: Workspace) -> None:
+    add(workspace, "a", "b")
+    problems = [TryLater("Not now.")]
+
+    def fail_once(_: Job) -> None:
+        if problems:
+            raise problems.pop()
+
+    someone = worker(workspace, fail_once)
+    assert someone.run_one() and someone.run_one()
+    change(workspace, run_after=sa.func.now())
+    assert someone.run_one()
+    with workspace.engine.connect() as connection:
+        queue = count_jobs(connection, workspace.tenant_id)
+    assert (queue.succeeded, queue.repeated, queue.failed) == (2, 1, 0)
 
 
 def test_a_queue_that_nobody_works_on_is_noticed(workspace: Workspace) -> None:

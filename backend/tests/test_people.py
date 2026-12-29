@@ -151,6 +151,9 @@ def test_only_invited_people_get_in(app: Any, github: FakeGitHub, database: sa.E
     answer = stranger.get(begin(stranger, github, "Bob"))
     assert answer.headers["location"] == f"{HERE}/?problem=not_invited"
     assert SESSION not in stranger.cookies
+    with database.connect() as connection:  # Nothing is kept about someone who may not come in.
+        known = sa.select(sa.func.count()).where(person.c.github_id == github.people["Bob"])
+        assert connection.scalar(known) == 0
 
     admin = sign_in(app, github, "Ada")
     # GitHub gives the name to someone else. The number counts, and there is an admin already.

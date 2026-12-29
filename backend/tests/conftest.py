@@ -1,6 +1,7 @@
 """Database fixtures. Tests that use them need real PostgreSQL and fail clearly without it."""
 
 import os
+import threading
 import time
 import uuid
 from collections.abc import Iterator
@@ -28,12 +29,17 @@ SERVER_URL = os.environ.get(
 )
 
 
+# Alembic keeps what it is doing in variables of its modules, so only one thread may use it.
+_MIGRATING = threading.Lock()
+
+
 def migrate(connection: sa.Connection, revision: str = "head") -> None:
     config = alembic_config(connection)
-    if revision == "base":
-        command.downgrade(config, revision)
-    else:
-        command.upgrade(config, revision)
+    with _MIGRATING:
+        if revision == "base":
+            command.downgrade(config, revision)
+        else:
+            command.upgrade(config, revision)
 
 
 def alembic_config(connection: sa.Connection) -> Config:

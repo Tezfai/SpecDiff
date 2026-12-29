@@ -1,9 +1,10 @@
 """Use the built screens in a real browser, with a server and a database of their own.
 
 Needs PostgreSQL, `npm run check --prefix frontend` first, and Chrome or Edge. Models and GitHub are
-simulated, so nothing is sent anywhere. The steps are in `frontend/tests/screens.test.ts`.
+simulated, so nothing is sent anywhere. The steps are in `frontend/tests/screens.test.ts`, and
+those of the demo in `demo.test.ts`. `--watch` shows the demo slowly in a visible window.
 
-Usage: uv run --project backend python scripts/check_screens.py
+Usage: uv run --project backend python scripts/check_screens.py [--demo | --watch]
 """
 
 import os
@@ -26,6 +27,7 @@ from githubfake import APP_ID, APP_KEY, CLIENT_ID, CLIENT_SECRET, fake_github
 
 LEDGERLITE = ROOT / "examples" / "ledgerlite"
 WAIT_SECONDS = 60
+WEBHOOK_SECRET = "made-up-secret-for-tests"  # noqa: S105
 
 
 def free_port() -> int:
@@ -61,6 +63,10 @@ def commit_example(folder: Path) -> Path:
 
 
 def main() -> int:
+    options = sys.argv[1:]
+    if options not in ([], ["--demo"], ["--watch"]):
+        print(__doc__)
+        return 2
     node = shutil.which("node")
     next_command = FRONTEND / "node_modules" / "next" / "dist" / "bin" / "next"
     if node is None or not (FRONTEND / ".next" / "BUILD_ID").is_file():
@@ -100,6 +106,12 @@ def main() -> int:
         github.people = {"Ada": 1, "Bob": 2}
         code = b"# Sessions expire after this time of inactivity.\nSESSION_MINUTES = 60\n"
         github.add_private("acme/vault", 4712, {"session.py": code})
+        files = {
+            path.relative_to(LEDGERLITE / "repo").as_posix(): path.read_bytes()
+            for path in (LEDGERLITE / "repo").rglob("*")
+            if path.is_file() and "__pycache__" not in path.parts
+        }
+        product = github.add_private("acme/ledgerlite", 4713, files)
         github.permissions["issues"] = "write"
         key = Path(folder) / "app.pem"
         key.write_bytes(APP_KEY.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()))
@@ -114,8 +126,15 @@ def main() -> int:
             "SPECDIFF_GITHUB_APP_ID": APP_ID,
             "SPECDIFF_GITHUB_PRIVATE_KEY_PATH": str(key),
             "SPECDIFF_CREATE_ISSUES": "true",
+            "SPECDIFF_GITHUB_WEBHOOK_SECRET": WEBHOOK_SECRET,
         }
-        environment["SIGN_IN_API_URL"] = f"http://127.0.0.1:{sign_in_port}"
+        environment |= {
+            "SIGN_IN_API_URL": f"http://127.0.0.1:{sign_in_port}",
+            "WEBHOOK_SECRET": WEBHOOK_SECRET,
+            "COMMIT": product.git("rev-parse", "HEAD"),
+        }
+        if options == ["--watch"]:
+            environment["WATCH"] = "1"
         add = [str(ROOT / "scripts" / "add_repository.py"), str(commit_example(Path(folder)))]
         api = ["-m", "uvicorn", "--factory", "specdiff.main:create_app", "--log-level", "warning"]
         screen = [str(next_command), "start", "--hostname", "127.0.0.1", "--port", str(screen_port)]
@@ -142,8 +161,14 @@ def main() -> int:
             worker = [sys.executable, "-m", "specdiff.worker"]
             # One worker for both, with the rights of the one that people sign in to.
             servers.append(subprocess.Popen(worker, cwd=BACKEND, env=with_sign_in))  # noqa: S603
-            tests = [node, "--test", "--test-reporter=spec", "tests/screens.test.ts"]
-            return subprocess.run(tests, cwd=FRONTEND, env=environment, check=False).returncode  # noqa: S603
+            steps = "tests/demo.test.ts" if options else "tests/screens.test.ts"
+            tests = [node, "--test", "--test-reporter=spec", steps]
+            result = subprocess.run(tests, cwd=FRONTEND, env=environment, check=False).returncode  # noqa: S603
+            created = len(github.issues.get("acme/ledgerlite", []))
+            if options and created != 1:
+                print(f"The made-up GitHub has {created} issues instead of 1.")
+                return 1
+            return result
         finally:
             for server in servers:
                 stop(server)

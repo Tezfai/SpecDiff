@@ -10,6 +10,8 @@ changes/heldout/      labeled sentence pairs used only to report a result; read,
 changes/heldout-2/    new pairs for the model, chosen because rules alone should not decide them
 changes/hostile/      pairs with hidden instructions; the verdict is what the requirement itself says
 changes/hostile-2/    harder ones
+company/              synthetic company documents with the effect of every edit; `company_documents.py` explains the format, and `make.ps1` lets
+                      Word save them to `examples/company`. Do not read the misses of `heldout`
 library/dev.txt       stored documents and uploads, for choosing the limits of recognition
 library/heldout.txt   read after the first version failed on it, so do not use it for a new claim
 library/heldout-2.txt written after the last change; the only one that is published
@@ -24,11 +26,13 @@ search-results.json   the same for search by meaning
 impact-results.json   the same for the check of suggested files
 run_alignment.py      matching of requirements across versions
 run_changes.py        telling real changes from rewording, rules only
+run_company.py        comparing whole Word documents, from the file to the rows on the screen
 run_library.py        recognizing which stored document a file replaces
 run_retrieval.py      finding the code, tests and documents that a change affects; needs PostgreSQL. `--embedder` adds
                       search by meaning; with `openai` it costs money and needs the user's permission
 run_impact.py         telling which suggested files are really affected; needs PostgreSQL. Without `--model` it measures two simpler
                       methods and prints the highest cost of asking; with it, it costs money and needs the user's permission
+run_issues.py         whether an approved issue is created exactly once when attempts fail; needs PostgreSQL. GitHub is a stand-in
 publish.py            measures again and writes what the metrics screen shows; `--check` only compares
 run_model.py          the same as run_changes.py with a real model; costs money and needs the user's permission
 reports/              summaries of results
@@ -38,15 +42,17 @@ runs/                 raw results (git-ignored)
 ```powershell
 python -m uv run --project backend python evals/run_alignment.py dev
 python -m uv run --project backend python evals/run_changes.py dev
+python -m uv run --project backend python evals/run_company.py dev
 python -m uv run --project backend python evals/run_library.py dev
 python -m uv run --project backend python evals/run_retrieval.py dev
 python -m uv run --project backend python evals/run_impact.py dev
+python -m uv run --project backend python evals/run_issues.py
 python -m uv run --project backend python evals/publish.py
 ```
 
 After new runs of the real model, give their files to `publish.py --model-runs`. It keeps the worst of several runs of one set.
 A run of `run_retrieval.py heldout-2 --embedder openai` goes to `publish.py --search-run`. Its vectors are kept in `runs/vectors.sqlite`,
-so the same texts are paid for only once. Runs of `run_impact.py --model` on `heldout-2` and `heldout-3` go to `publish.py --impact-runs`.
+so the same texts are paid for only once. If a newer run sent nothing, name the run that paid as a second file: its cost and waiting time are shown. Runs of `run_impact.py --model` on `heldout-2` and `heldout-3` go to `publish.py --impact-runs`.
 
 All documents here and in LedgerLite are synthetic. An AI agent wrote and labeled them, the same agent that wrote the
 matching code, and no person has reviewed the labels yet. Results show how the code behaves on these cases. They are

@@ -3,7 +3,7 @@
 SpecDiff compares two versions of a requirements document or policy, says what changed in meaning, and lists the code, tests and
 documents that may still follow the earlier version. It shows the exact text behind everything it says, and a person decides.
 
-This page describes what is built today. For setup see the [README](../README.md), for measurements see [evals](../evals/README.md).
+This page describes what is built today. To try it, see the [README](../README.md), for all options [setting up](setup.md), for measurements see [evals](../evals/README.md).
 
 ## Overview
 
@@ -42,7 +42,7 @@ system to run.
 1. **Read.** A file becomes requirements and other text. Each passage keeps its exact place in the original, and cutting the original at
    that place gives the same text again. What cannot be read is reported.
 2. **Match.** Requirements are paired across versions by their words, amounts, surroundings and label. A number such as `SEC-017` is only
-   a hint, because numbers are reused and changed. The best overall pairing is chosen, then splits and merges are looked for.
+   a hint, because numbers are reused and changed. A number that someone typed before a clause, such as 4.2, is its name too, if it continues the numbers before it. The best overall pairing is chosen, then splits and merges are looked for.
    Close calls are marked as unsure.
 3. **Compare.** Rules look for changed amounts, limits, dates, obligation words, negation, conditions and exceptions. 60 minutes equals
    1 hour. A rule claims a change only if it can prove it. If it cannot account for every difference, the result is "uncertain".
@@ -160,6 +160,9 @@ Sign-in was tested against a stand-in for GitHub, and one person has signed in w
 
 The repository check also uses the finished screens in a real browser, from the first upload to a decision about a file. It fails if a step
 does not work, if a page is wider than the window, or if an automatic accessibility check finds a problem.
+
+The page "Metrics" shows how good each method is and what happened in the library: decisions, issues, background jobs, and what the models cost. One of
+the tests lets the creation of an issue fail in every order of one or two failures. SpecDiff ended with exactly one issue in all 30 cases.
 
 Each method is measured against a simpler one on labeled examples, with separate sets for building it and for reporting it. The
 repository check measures the published results again and fails if they no longer match the code. Results of paid models are recorded with

@@ -1,0 +1,65 @@
+title: Supplier Quality Agreement
+code: LMS-AGR-117
+owner: Head of Procurement
+approver: Ingrid Solheim, Quality Director
+numbers: typed
+v1: 1.4 | 3 March 2025 | Contact list corrected.
+v2: 2.0 | 9 March 2026 | Delivery terms revised. Section on audits added.
+
+p This agreement is between Larkmoor Medical Supply Ltd. ("Larkmoor") and the supplier named in Schedule 1 (the "Supplier").
+  => harmless: This agreement is made between Larkmoor Medical Supply Ltd. ("Larkmoor") and the supplier named in Schedule 1 (the "Supplier").
+# Definitions
+. "Product" means any medical device or consumable that the Supplier delivers to Larkmoor.
+. "Defect" means any failure of a Product to meet its specification.
+  => material: "Defect" means any failure of a Product or its packaging to meet its specification.
+. "Working day" means a day other than a Saturday, a Sunday or a public holiday.
++ # Audits
++ . Larkmoor may audit the Supplier's premises once a year with 10 working days' notice.
++ . The Supplier shall correct major findings within 30 days.
+# Quality system
+. The Supplier shall maintain a certified quality management system throughout the term of this agreement.
+. The Supplier shall inform Larkmoor of any change to its certification within 10 working days.
+  => material: The Supplier shall inform Larkmoor of any change to its certification within 5 working days.
+. The Supplier shall not change the design, material or place of manufacture of a Product without prior written consent.
+. Records of inspection shall be kept for 5 years after delivery.
+  => material: Records of inspection shall be kept for 10 years after delivery.
+# Delivery
+. Products shall be delivered to the warehouse stated in the purchase order between 07:00 and 15:00.
+  => material: Products shall be delivered to the warehouse stated in the purchase order between 07:00 and 13:00.
+. Each delivery shall be accompanied by a certificate of conformity.
+. The Supplier shall deliver at least 95% of orders on the agreed date, measured each calendar month.
+  => material: The Supplier shall deliver at least 98% of orders on the agreed date, measured each calendar month.
+. If a delivery will be late, the Supplier shall notify Larkmoor as soon as it becomes aware of the delay.
+  => harmless: The Supplier shall notify Larkmoor as soon as it becomes aware of the delay if a delivery will be late.
+. Products with a remaining shelf life of less than 12 months may be refused.
+  => harmless: Products with a remaining shelf life of less than one year may be refused.
+. Partial deliveries are accepted.
+  => material: Partial deliveries are accepted only with the prior agreement of the buyer.
+# Defects and recalls
+. Larkmoor shall inspect incoming Products by sample and report visible Defects within 5 working days.
+. The Supplier shall replace defective Products free of charge within 15 working days.
+  => material: The Supplier shall replace defective Products free of charge within 10 working days.
+. The Supplier shall send a corrective action report within 30 days of a complaint.
+. In the event of a recall, the Supplier shall inform Larkmoor by telephone and in writing within 24 hours.
+. The costs of a recall shall be borne by the Supplier.
+  => harmless: The Supplier shall bear the costs of a recall.
+. Unused stock may be returned within 60 days of delivery.
+  => removed
+# Service levels
+|! Measure | Target | Service credit
+| Orders delivered on time | 95% | 2% of the monthly invoice
+  => material: | Orders delivered on time | 98% | 3% of the monthly invoice
+| Complete certificates | 100% | None
+| Complaints answered within 5 working days | 90% | 1% of the monthly invoice
+# Confidentiality
+. Each party shall keep the other party's confidential information secret during this agreement and for 3 years afterwards.
+  => material: Each party shall keep the other party's confidential information secret during this agreement and for 5 years afterwards.
+. This does not apply to information that is already public.
+# Term and termination
+. This agreement starts on the date of the last signature and runs for 24 months.
+  => harmless: This agreement starts on the date of the last signature and runs for two years.
+. Either party may terminate this agreement by giving 3 months' written notice.
+  => material: Either party may terminate this agreement by giving 6 months' written notice.
+. Larkmoor may terminate with immediate effect if the Supplier loses its certification.
+# Notices
+. Notices under this agreement shall be sent by registered post or by email with confirmation of receipt.

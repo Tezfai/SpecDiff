@@ -4,11 +4,11 @@
 with the real cost. No transaction is open during the call itself.
 """
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import timedelta
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 import sqlalchemy as sa
@@ -236,6 +236,7 @@ class Usage:
     model: str
     calls: int
     answered: int  # Calls with an answer that passed every check.
+    unsure: int  # Of these, how often the model said that it cannot tell.
     input_tokens: int
     output_tokens: int
     cost_usd: Decimal
@@ -248,12 +249,19 @@ def list_usage(connection: sa.Connection, tenant_id: UUID) -> list[Usage]:
     run = model_run.c
     cost = sa.func.sum(run.cost_usd)
     median = sa.func.percentile_disc(0.5).within_group(run.latency_ms)
+    # `CASE`, so that only answers that passed every check are read as JSON.
+    is_checked = sa.and_(run.status == "valid", run.task != "embedding", run.output.is_not(None))
+    answer = sa.case((is_checked, sa.cast(run.output, postgresql.JSONB)))
+    unsure = sa.or_(
+        answer["materiality"].astext == "uncertain", answer["impact"].astext == "uncertain"
+    )
     rows = connection.execute(
         sa.select(
             run.provider,
             run.model,
             sa.func.count(),
             sa.func.count().filter(run.status == "valid"),
+            sa.func.count().filter(unsure),
             sa.func.coalesce(sa.func.sum(run.input_tokens), 0),
             sa.func.coalesce(sa.func.sum(run.output_tokens), 0),
             cost,
@@ -264,7 +272,8 @@ def list_usage(connection: sa.Connection, tenant_id: UUID) -> list[Usage]:
         .group_by(run.provider, run.model)
         .order_by(cost.desc(), run.provider, run.model)
     )
-    return [Usage(*row) for row in rows]
+    found: Sequence[Any] = rows.all()
+    return [Usage(*row) for row in found]
 
 
 def _stay_in_run(

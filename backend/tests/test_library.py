@@ -201,7 +201,9 @@ def test_metrics_add_up_the_library_and_the_calls(empty: tuple[TestClient, sa.En
     last_year = sa.func.now() - sa.text("interval '1 year'")
     add_run(engine, version)
     add_run(engine, version, latency_ms=3000, cost_usd=Decimal("0.02"), created_at=last_year)
-    add_run(engine, version, latency_ms=2000, status="invalid")
+    add_run(engine, version, latency_ms=2000, status="invalid", output="not JSON")
+    for output in ('{"impact": "uncertain"}', '{"materiality": "uncertain"}', '{"impact": "none"}'):
+        add_run(engine, version, model="sure", cost_usd=Decimal(0), output=output)
     add_run(engine, version, model="large", cost_usd=Decimal("0.5"))
     running = {"status": "running", "finished_at": None, "latency_ms": None}
     add_run(engine, version, **running, input_tokens=None, output_tokens=None)
@@ -209,7 +211,8 @@ def test_metrics_add_up_the_library_and_the_calls(empty: tuple[TestClient, sa.En
     metrics = client.get("/api/metrics").json()
     assert [metrics[x] for x in ("documents", "versions", "requirements")] == [2, 2, 10]
     assert Decimal(metrics["spent_this_month_usd"]) == Decimal("0.53")
-    large, small = metrics["usage"]
+    large, small, sure = metrics["usage"]
+    assert (sure["answered"], sure["unsure"]) == (3, 2)
     assert (large["model"], large["calls"], Decimal(large["cost_usd"])) == (
         "large",
         1,
@@ -221,6 +224,7 @@ def test_metrics_add_up_the_library_and_the_calls(empty: tuple[TestClient, sa.En
         "model": "small",
         "calls": 4,
         "answered": 2,
+        "unsure": 0,
         "input_tokens": 300,
         "output_tokens": 30,
         "median_ms": 2000,
@@ -235,3 +239,9 @@ def test_published_quality_is_complete_and_honest() -> None:
     for item in quality.measurements:
         assert any(result.role != "baseline" for result in item.results), item.id
     assert quality.not_measured
+    recall = next(item for item in quality.measurements if item.id == "affected").results
+    methods = {item.system: item for item in quality.search_methods.methods}
+    assert methods["SpecDiff"].found_10 == next(x for x in recall if x.system == "SpecDiff").value
+    for method in methods.values():
+        assert method.found_5 <= method.found_10 <= method.found_20
+        assert (method.highest_dollars > 0) == (method.role == "ai")

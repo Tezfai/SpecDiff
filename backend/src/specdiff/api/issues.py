@@ -30,11 +30,11 @@ TURNED_OFF = (
 
 
 class IssueBody(RowBody):
-    # What the person saw and agreed to.
-    title: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[^\r\n]+$")] = Field(
-        max_length=MAX_TITLE
+    # What the person saw and agreed to. PostgreSQL cannot store the character with the number 0.
+    title: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[^\x00\r\n]+$")] = (
+        Field(max_length=MAX_TITLE)
     )
-    body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] = Field(
+    body: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[^\x00]+$")] = Field(
         max_length=MAX_BODY
     )
     evidence: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]

@@ -200,7 +200,7 @@ function Side(props: {
       <span className="which">{props.side}</span>
       {props.passages.map((passage) => (
         <div key={passage.place} className={passage.kind === "heading" ? "passage title" : "passage"}>
-          {passage.label && (
+          {passage.label && passage.kind !== "heading" && (
             <h3>
               {visible(passage.label)}
               {passage.title && <span> {visible(passage.title)}</span>}
@@ -208,10 +208,11 @@ function Side(props: {
           )}
           {!passage.label && passage.title && <h3>{visible(passage.title)}</h3>}
           <p className="text">
+            {passage.kind === "heading" && passage.label && `${visible(passage.label)} `}
             {props.parts
               ? props.parts.map((part, index) =>
                   part.changed ? (
-                    <Changed key={index}>{visible(part.text)}</Changed>
+                    <Trimmed key={index} text={visible(part.text)} as={Changed} />
                   ) : (
                     <span key={index}>{visible(part.text)}</span>
                   ),
@@ -224,5 +225,19 @@ function Side(props: {
         </div>
       ))}
     </div>
+  );
+}
+
+/** Mark the words and not the space around them, which looks like a stain at the end of a line. */
+function Trimmed({ text, as: Mark }: { text: string; as: "del" | "ins" }) {
+  const words = text.trim();
+  if (!words) return <Mark>{text}</Mark>; // Only the space differs, so that is what to mark.
+  const start = text.indexOf(words);
+  return (
+    <>
+      {text.slice(0, start)}
+      <Mark>{words}</Mark>
+      {text.slice(start + words.length)}
+    </>
   );
 }
