@@ -59,13 +59,13 @@ export function RowItem(props: {
   checker: ModelInUse | null;
   isMoved: boolean;
   answer: Judgement | null;
-  onAnswer: (position: number, answer: Judgement) => void;
+  onAnswer: (place: number, answer: Judgement) => void;
   onLimit: () => void;
 }) {
   const { row, comparison } = props;
   const [open, setOpen] = useState(false);
   const id = useId();
-  const [first, second] = [row.old[0]?.position ?? null, row.new[0]?.position ?? null];
+  const [first, second] = [row.old[0], row.new[0]];
   const formats = useContext(Formats);
   const side = row.new.length ? "new" : "old";
   const name = row[side].map((passage) => nameOf(passage, formats[side])).join(" and ");
@@ -92,7 +92,7 @@ export function RowItem(props: {
       <Side side="Earlier" passages={row.old} parts={row.old_parts} moved={props.isMoved} />
       <Side side="Later" passages={row.new} parts={row.new_parts} moved={props.isMoved} />
       {row.assessment && !row.same_text && <Changes assessment={row.assessment} />}
-      {comparison.model && row.can_ask && first !== null && second !== null && (
+      {comparison.model && row.can_ask && first && second && (
         <AiAnswer
           model={comparison.model}
           name={name}
@@ -100,8 +100,8 @@ export function RowItem(props: {
           question={{
             old: comparison.old.id,
             new: comparison.new.id,
-            old_position: first,
-            new_position: second,
+            old_place: first.place,
+            new_place: second.place,
           }}
           answer={props.answer}
           onAnswer={props.onAnswer}

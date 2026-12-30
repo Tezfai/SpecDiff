@@ -189,15 +189,33 @@ def test_a_section_with_a_completely_new_name_is_recognized_by_its_text() -> Non
 
 
 def test_outcomes_and_who_may_ask_a_model() -> None:
-    """A question to a model names two stored requirements, so other text has none."""
-    old = "Staff must answer soon.\n\nGuests wait in a good room.\n\n**Bikes** go outside.\n"
-    new = "Staff must answer promptly.\n\nGuests wait in a nice room.\n\nBikes go outside.\n"
+    """Any sentence and table row that the rules leave open, but no heading."""
+    old = (
+        "Staff must answer soon.\n\nGuests wait in a good room.\n\n"
+        "**Bikes** go outside.\n\n# Our bikes\n\n| Item | Place |\n|---|---|\n| Bags | Shelf |\n"
+    )
+    new = (
+        "Staff must answer promptly.\n\nGuests wait in a nice room.\n\n"
+        "Bikes go outside.\n\n# Our vans\n\n| Item | Place |\n|---|---|\n| Bags | Cupboard |\n"
+    )
     rows = compare_documents(read(old), read(new)).rows
-    assert [(row.outcome, row.can_ask) for row in rows] == [
+    assert [(row.outcome, row.can_ask) for row in rows if row.outcome != "same"] == [
         ("unclear", True),
-        ("unclear", False),
+        ("unclear", True),
         ("details", False),
+        ("unclear", False),  # The heading.
+        ("unclear", True),
     ]
+
+
+def test_a_model_is_not_asked_about_a_sentence_that_became_two() -> None:
+    old = "A report is prepared after every incident and shared with the management team.\n"
+    new = (
+        "A report is prepared after every incident.\n\n"
+        "The report is shared with the management team.\n"
+    )
+    rows = compare_documents(read(old), read(new)).rows
+    assert [(row.outcome, row.can_ask) for row in rows] == [("split", False)]
 
 
 def test_empty_documents() -> None:

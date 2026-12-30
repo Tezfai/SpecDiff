@@ -17,6 +17,7 @@ from specdiff.asking import NoAnswerError
 from specdiff.checking import Checker, NotCheckableError
 from specdiff.compare.impact import MAX_CHANGE, Change
 from specdiff.judging import Judge
+from specdiff.library import Library
 from specdiff.storage.model_runs import LimitReachedError, Limits
 from specdiff.storage.ownership import NotFoundError
 from specdiff.storage.schema import artifact_chunk, artifact_version, model_run
@@ -182,7 +183,7 @@ def test_checks_have_their_own_limit_beside_the_shared_monthly_one(case: Case) -
     # Questions about changes are counted apart, but the money is the same.
     engine, tenant_id = case.workspace.engine, case.workspace.tenant_id
     judge = Judge(FakeProvider(reply()), Limits(1, Decimal(10)))
-    judge.judge(engine, tenant_id, case.pair)
+    judge.judge(Library(engine, case.workspace.files), tenant_id, case.pair)
     with pytest.raises(LimitReachedError, match="monthly limit"):
         case.check(checker(FakeProvider(reply(LIKELY)), monthly="0.12"), case.piece("other.py"))
 
@@ -191,7 +192,10 @@ def test_checks_have_their_own_limit_beside_the_shared_monthly_one(case: Case) -
     "values",
     [
         {"chunk_id": None},  # Two versions and nothing else.
-        {"old_position": 0, "new_position": 0},  # A pair and a piece.
+        {"old_place": 0, "new_place": 0},  # A pair and a piece.
+        {"old_position": 0, "new_position": 0},
+        {"chunk_id": None, "old_place": 0},  # Half a pair.
+        {"chunk_id": None, "old_place": 0, "new_position": 0},
         {"old_version_id": None, "new_version_id": None},
         {"new_version_id": None},
     ],

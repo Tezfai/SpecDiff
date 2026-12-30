@@ -47,7 +47,7 @@ system to run.
 3. **Compare.** Rules look for changed amounts, limits, dates, obligation words, negation, conditions and exceptions. 60 minutes equals
    1 hour. A rule claims a change only if it can prove it. If it cannot account for every difference, the result is "uncertain".
    A line that only gives the document's own version, such as "Version 2", is shown but not judged.
-4. **Ask a model, if wanted.** For uncertain pairs, a person can press "Ask AI". The answer has a fixed form, and its only free
+4. **Ask a model, if wanted.** For uncertain pairs of sentences or table rows, a person can press "Ask AI". The answer has a fixed form, and its only free
    texts are quotes. If a quote is not in the document, the whole answer is discarded. The answer appears beside the rules' result and
    never replaces it.
 

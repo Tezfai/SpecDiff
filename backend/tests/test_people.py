@@ -406,8 +406,8 @@ def test_nobody_reaches_another_tenant(
             "POST /sources/{source_id}/judgements": {
                 "old": old,
                 "new": new,
-                "old_position": 0,
-                "new_position": 0,
+                "old_place": 0,
+                "new_place": 0,
             },
             "POST /sources/{source_id}/links": row | {"file": what["file"], "state": "approved"},
             "POST /sources/{source_id}/reviews": row

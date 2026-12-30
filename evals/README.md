@@ -26,7 +26,8 @@ search-results.json   the same for search by meaning
 impact-results.json   the same for the check of suggested files
 run_alignment.py      matching of requirements across versions
 run_changes.py        telling real changes from rewording, rules only
-run_company.py        comparing whole Word documents, from the file to the rows on the screen
+run_company.py        comparing whole Word documents, from the file to the rows on the screen. `--model` also asks a real model about
+                      the open questions; it costs money and needs the user's permission
 run_library.py        recognizing which stored document a file replaces
 run_retrieval.py      finding the code, tests and documents that a change affects; needs PostgreSQL. `--embedder` adds
                       search by meaning; with `openai` it costs money and needs the user's permission

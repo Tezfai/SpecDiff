@@ -25,7 +25,7 @@ export function Rows(props: {
   onFilter: (filter: string) => void;
 }) {
   const [limit, setLimit] = useState(PAGE_SIZE);
-  // Answers given since the comparison was loaded, by the position in the earlier version.
+  // Answers given since the comparison was loaded, by the place in the earlier version.
   const [answers, setAnswers] = useState<Record<number, Judgement>>({});
   const [stopped, setStopped] = useState(props.comparison.model?.calls_left === 0);
   const repositories = useApi<Repositories>("/repositories");
@@ -40,7 +40,7 @@ export function Rows(props: {
   const renamed = renamedSections(rows);
   const pieces = arrange(filter ? rows.filter((row) => groupOf(row) === filter) : rows, !filter, titleOf(rows, "new"));
 
-  const answerTo = (row: Row) => row.judgement ?? answers[row.old[0]?.position ?? -1] ?? null;
+  const answerTo = (row: Row) => row.judgement ?? answers[row.old[0]?.place ?? -1] ?? null;
   const askable = rows.filter((row) => row.can_ask);
   const choose = (group: Group | null) => {
     setLimit(PAGE_SIZE);
@@ -58,7 +58,7 @@ export function Rows(props: {
       checker={repositories.data?.checker ?? null}
       isMoved={isMoved(row, renamed)}
       answer={answerTo(row)}
-      onAnswer={(position, answer) => setAnswers((known) => ({ ...known, [position]: answer }))}
+      onAnswer={(place, answer) => setAnswers((known) => ({ ...known, [place]: answer }))}
       onLimit={() => setStopped(true)}
     />
   );

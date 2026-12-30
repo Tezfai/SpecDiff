@@ -1,30 +1,50 @@
 """Measure SpecDiff on whole synthetic company documents: Word files in, the rows on the screen out.
 
 Usage: uv run --project backend python evals/run_company.py dev|heldout [--details]
+       [--model gpt-6-luna --max-total-usd 1 [--fresh]]
 
 `company_documents.py` explains the answers. Never look at the details of `heldout` before a next
-version is measured on it. Never calls a model.
+version is measured on it.
+
+Without a model, this says what asking about the open questions would cost at most. With --model it
+COSTS MONEY and needs SPECDIFF_OPENAI_API_KEY. The limit covers all runs ever recorded in
+evals/runs/model-calls.jsonl. An answer in that file is used again for free, unless --fresh asks
+again to see how much answers vary.
 """
 
+import argparse
 import json
 import re
-import sys
 import time
 from collections import Counter
 from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from decimal import Decimal
 from difflib import SequenceMatcher
 from hashlib import sha256
-from typing import Literal
+from typing import Any, Literal
 
 from company_documents import FOLDER, Document, Item, Link, file_name, load_documents
 from run_alignment import EVALS, ROOT, git
+from run_model import Asker
 
-from specdiff.compare.changes import CHANGE_RULES_VERSION
+from specdiff.compare.changes import CHANGE_RULES_VERSION, assess_change
 from specdiff.compare.documents import Passage, compare_documents, read_passages
+from specdiff.compare.judgement import (
+    PROMPT_VERSION,
+    SCHEMA_VERSION,
+    Judgement,
+    build_request,
+    can_judge,
+    check_answer,
+)
 from specdiff.compare.recognition import read_sheet, recognize
-from specdiff.ingest.requirements import parse_requirements
+from specdiff.config import Settings
+from specdiff.ingest.requirements import Requirement, parse_requirements
+from specdiff.models.openai import OpenAIProvider
+from specdiff.models.provider import ModelRequest
 
 FILES = ROOT / "examples" / "company"
 SPLITS = ("dev", "heldout")
@@ -200,6 +220,61 @@ def recognized(cases: Sequence[Case]) -> str:
     return f"{right} of {len(cases)}"
 
 
+@dataclass(frozen=True)
+class Question:
+    """A passage that the rules left open."""
+
+    group: str  # What the answer says: real or harmless.
+    # None if a model cannot be asked, for example because one clause became two.
+    sides: tuple[Requirement, Requirement] | None
+    in_app: bool  # Whether the screen offers to ask.
+
+    def request(self) -> ModelRequest | None:
+        return self.sides and build_request(*self.sides, assess_change(*self.sides))
+
+
+def open_questions(cases: Sequence[Case]) -> list[Question]:
+    questions = []
+    for case in cases:
+        shown = by_specdiff(case)
+        compared = compare_documents(case.old, case.new).rows
+        for link in case.document.links:
+            if judge(case, link, shown)[0] != "asks":
+                continue
+            old = {case.old_places[x] for x in link.old}
+            new = {case.new_places[y] for y in link.new}
+            here = [x for x in compared if old & set(x.group.old) or new & set(x.group.new)]
+            sides = None
+            if len(here) == 1 and (found := here[0].assessment):
+                texts = case.old[here[0].group.old[0]].item, case.new[here[0].group.new[0]].item
+                sides = texts if can_judge(*texts, found) else None
+            group = link.effect if link.effect in ("same", "harmless") else "real"
+            questions.append(Question(group, sides, any(x.can_ask for x in here)))
+    return questions
+
+
+def ask_model(
+    questions: Sequence[Question], ask: Callable[..., tuple[Judgement | None, list[Any]]]
+) -> tuple[dict[str, dict[str, int]], list[Any]]:
+    """What the model said about the open questions, and its calls."""
+
+    def answer(question: Question) -> tuple[str, list[Any]]:
+        sides, request = question.sides, question.request()
+        if sides is None or request is None:
+            return "not asked", []
+        found, calls = ask(request, lambda text: check_answer(text, *sides))
+        return found.verdict if found else "no usable answer", calls
+
+    with ThreadPoolExecutor(6) as pool:
+        answers = list(pool.map(answer, questions))
+    table: dict[str, dict[str, int]] = {}
+    for question, (said, _) in zip(questions, answers, strict=True):
+        place = "offered by the screen" if question.in_app else "not offered by the screen"
+        row = table.setdefault(f"{question.group}, {place}", {})
+        row[said] = row.get(said, 0) + 1
+    return table, [call for _, calls in answers for call in calls]
+
+
 def digests(split: str) -> dict[str, str]:
     sources = sorted((FOLDER / split).glob("*.txt"))
     files = [
@@ -213,11 +288,26 @@ def digests(split: str) -> dict[str, str]:
     }
 
 
+def read_options() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="See the first lines of this file.")
+    parser.add_argument("split", choices=SPLITS)
+    parser.add_argument("--details", action="store_true")
+    parser.add_argument("--model", help="costs money")
+    parser.add_argument("--max-total-usd", type=Decimal)
+    parser.add_argument("--fresh", action="store_true")
+    options = parser.parse_args()
+    if options.model and options.max_total_usd is None:
+        parser.error("--model needs --max-total-usd")
+    return options
+
+
 def main() -> int:
-    if len(sys.argv) < 2 or sys.argv[1] not in SPLITS:
-        print(__doc__)
+    options = read_options()
+    split = options.split
+    settings = Settings()
+    if options.model and settings.openai_api_key is None:
+        print("Set SPECDIFF_OPENAI_API_KEY first.")
         return 2
-    split = sys.argv[1]
     cases = load_cases(split)
     started = time.perf_counter()
     results = {title: measure(cases, system) for title, system in SYSTEMS.items()}
@@ -232,6 +322,28 @@ def main() -> int:
         "results": results,
         "new files recognized": recognized(cases),
     }
+    questions = open_questions(cases)
+    requests = [request for x in questions if (request := x.request())]
+    asked = f"{len(questions)} open questions, {len(requests)} that a model can judge, "
+    asked += f"{sum(x.in_app for x in questions)} of them offered by the screen"
+    if options.model and settings.openai_api_key:
+        provider = OpenAIProvider(settings.openai_api_key, options.model, settings.openai_effort)
+        asker = Asker(provider, options.max_total_usd, reuse=not options.fresh)
+        table, calls = ask_model(questions, asker.ask)
+        seconds = sorted(call["seconds"] for call in calls)
+        record["model"] = {
+            "model": options.model,
+            "effort": settings.openai_effort,
+            "reported models": sorted({str(call.get("reported_model")) for call in calls}),
+            "versions": [CHANGE_RULES_VERSION, PROMPT_VERSION, SCHEMA_VERSION],
+            "open questions": len(questions),
+            "answers": table,
+            "calls": len(calls),
+            "invalid answers": dict(Counter(x["invalid"] for x in calls if "invalid" in x)),
+            "dollars": str(sum((Decimal(call["cost"]) for call in calls), Decimal(0))),
+            "seconds (median, longest)": [seconds[len(seconds) // 2], seconds[-1]],
+            "spent in all runs": str(asker.spent),
+        }
     runs = EVALS / "runs"
     runs.mkdir(exist_ok=True)
     path = runs / f"company-{split}-{datetime.now(UTC):%Y%m%dT%H%M%S}.json"
@@ -244,7 +356,14 @@ def main() -> int:
             if key != "mistakes":
                 print(f"  {key}: {value}")
     print(f"\nnew files recognized: {record['new files recognized']}")
-    if "--details" in sys.argv:
+    print(f"\n{asked}")
+    if options.model:
+        print(json.dumps(record["model"], indent=1))
+    elif settings.openai_api_key:
+        planned = OpenAIProvider(settings.openai_api_key, settings.openai_model)
+        most = sum((planned.highest_cost(x) for x in requests), Decimal(0))
+        print(f"Asking {settings.openai_model} would cost at most ${most}.")
+    if options.details:
         print(json.dumps(results["SpecDiff"]["mistakes"], indent=1, ensure_ascii=False))
     print(f"Full results: {path.relative_to(ROOT)}")
     return 0

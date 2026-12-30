@@ -260,6 +260,14 @@ test("an agreement in Word shows its changes, not its new clause numbers", async
   await shown(same.getByRole("heading", { name: "3.2" }));
   await shown(same.getByRole("heading", { name: "4.2" }));
   assert.equal(await same.getByText("Changed meaning").count(), 0);
+
+  // An ordinary sentence without "shall". The answer is stored, so it is there after loading again.
+  const sentence = row("Partial deliveries are accepted");
+  await button(/^Ask AI about/, sentence).click();
+  await shown(sentence.getByText("AI cannot tell either"));
+  await page.reload();
+  await shown(sentence.getByText("AI cannot tell either"));
+  assert.equal(await button(/^Ask AI about/, sentence).count(), 0);
   await inspect("agreement in Word");
 });
 

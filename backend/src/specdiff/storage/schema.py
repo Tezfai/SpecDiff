@@ -390,12 +390,15 @@ model_run = sa.Table(
     metadata,
     _id(),
     _tenant_id(),
-    # What it was about: two requirements, found by version and position, or a piece of a file and
-    # the two versions whose change made someone look at it. Empty for search by meaning.
+    # What it was about: two passages, found by version and place, or a piece of a file and the two
+    # versions whose change made someone look at it. Empty for search by meaning. Rows from before
+    # places were stored have positions among the requirements instead.
     sa.Column("old_version_id", sa.Uuid),
     sa.Column("new_version_id", sa.Uuid),
     sa.Column("old_position", sa.Integer),
     sa.Column("new_position", sa.Integer),
+    sa.Column("old_place", sa.Integer),
+    sa.Column("new_place", sa.Integer),
     sa.Column("chunk_id", sa.Uuid),
     # What was asked. The hash covers the whole request, the model and its settings.
     sa.Column("task", sa.Text, nullable=False),
@@ -444,9 +447,12 @@ model_run = sa.Table(
     sa.CheckConstraint("cost_usd >= 0", name="cost_usd"),
     sa.CheckConstraint(
         "num_nonnulls(old_version_id, new_version_id) IN (0, 2) AND CASE "
-        "WHEN old_version_id IS NULL THEN num_nonnulls(old_position, new_position, chunk_id) = 0 "
-        "WHEN chunk_id IS NULL THEN num_nonnulls(old_position, new_position) = 2 "
-        "ELSE num_nonnulls(old_position, new_position) = 0 END",
+        "WHEN old_version_id IS NULL OR chunk_id IS NOT NULL THEN "
+        "num_nonnulls(old_position, new_position, old_place, new_place) = 0 "
+        "AND (old_version_id IS NOT NULL OR chunk_id IS NULL) "
+        "ELSE num_nonnulls(old_position, new_position) IN (0, 2) "
+        "AND num_nonnulls(old_position, old_place) = 1 "
+        "AND num_nonnulls(new_position, new_place) = 1 END",
         name="subject",
     ),
     sa.CheckConstraint("input_sha256 ~ '^[0-9a-f]{64}$'", name="input_sha256"),

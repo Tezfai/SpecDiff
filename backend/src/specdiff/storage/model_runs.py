@@ -34,12 +34,12 @@ class AlreadyRunningError(RuntimeError):
 
 @dataclass(frozen=True, slots=True)
 class Pair:
-    """One requirement in each of two stored versions."""
+    """One passage in each of two stored versions, by its place among all passages."""
 
     old_version_id: UUID
     new_version_id: UUID
-    old_position: int
-    new_position: int
+    old_place: int
+    new_place: int
 
 
 @dataclass(frozen=True, slots=True)

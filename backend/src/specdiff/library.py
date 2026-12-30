@@ -21,7 +21,7 @@ from specdiff.compare.documents import (
 from specdiff.compare.impact import Change
 from specdiff.compare.recognition import Decision, Sheet, read_sheet, recognize
 from specdiff.ingest.formats import SourceFormat
-from specdiff.ingest.requirements import Issue, Requirement, check_not_empty, parse_requirements
+from specdiff.ingest.requirements import Issue, check_not_empty, parse_requirements
 from specdiff.storage.database import for_tenant
 from specdiff.storage.documents import load_document, load_file
 from specdiff.storage.files import CorruptFileError, FileStore
@@ -118,14 +118,14 @@ class Library:
         places: tuple[Sequence[int], Sequence[int]],
     ) -> Change:
         """The same passages as text, for a model."""
-        sides = self._items(tenant_id, versions, places)
+        sides = self.passages(tenant_id, versions, places)
         # The first heading is usually the title of the document, which is about everything.
         subjects = tuple(
             item.title or (item.heading_path[-1] if len(item.heading_path) > 1 else "")
             for side in sides
-            for item in side
+            for item in (passage.item for passage in side)
         )
-        old, new = (tuple(item.text for item in side) for side in sides)
+        old, new = (tuple(passage.item.text for passage in side) for side in sides)
         return Change(old, new, subjects)
 
     def labels(
@@ -135,22 +135,22 @@ class Library:
         places: tuple[Sequence[int], Sequence[int]],
     ) -> tuple[str, ...]:
         """What the document calls these passages, such as SEC-17, the newest name first."""
-        old, new = self._items(tenant_id, versions, places)
-        return tuple(dict.fromkeys(item.label for item in (*new, *old) if item.label))
+        old, new = self.passages(tenant_id, versions, places)
+        return tuple(dict.fromkeys(x.item.label for x in (*new, *old) if x.item.label))
 
-    def _items(
+    def passages(
         self,
         tenant_id: UUID,
         versions: tuple[UUID, UUID],
         places: tuple[Sequence[int], Sequence[int]],
-    ) -> list[list[Requirement]]:
+    ) -> list[list[Passage]]:
         sides = []
         with self.engine.connect() as connection:
             for version_id, wanted in zip(versions, places, strict=True):
                 passages = self._load(connection, tenant_id, version_id).passages
-                if any(place >= len(passages) for place in wanted):
+                if any(not 0 <= place < len(passages) for place in wanted):
                     raise NotFoundError("passage not found")
-                sides.append([passages[place].item for place in wanted])
+                sides.append([passages[place] for place in wanted])
         return sides
 
     def positions(

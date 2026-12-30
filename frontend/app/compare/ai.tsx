@@ -55,7 +55,7 @@ export function AiAnswer(props: {
   sourceId: string;
   question: Parameters<typeof askModel>[1];
   answer: Judgement | null;
-  onAnswer: (position: number, answer: Judgement) => void;
+  onAnswer: (place: number, answer: Judgement) => void;
   onLimit: () => void;
 }) {
   const { model, answer, question } = props;
@@ -72,7 +72,7 @@ export function AiAnswer(props: {
   const ask = () =>
     run(async () => {
       try {
-        props.onAnswer(question.old_position, await askModel(props.sourceId, question));
+        props.onAnswer(question.old_place, await askModel(props.sourceId, question));
         setAsked(true);
       } catch (failure) {
         if (failure instanceof ApiError && failure.status === 429) props.onLimit();

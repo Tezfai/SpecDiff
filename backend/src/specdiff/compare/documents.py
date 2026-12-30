@@ -270,15 +270,20 @@ def _row(
             is_version_line=True,
         )
     assessment = assess_change(before.item, after.item)
-    is_stored = before.position is not None and after.position is not None
     return Row(
         group,
         same_text=False,
         old_parts=parts[0],
         new_parts=parts[1],
         assessment=assessment,
-        can_ask=is_stored and can_judge(before.item, after.item, assessment),
+        can_ask=can_ask(before, after, assessment),
     )
+
+
+def can_ask(before: Passage, after: Passage, assessment: Assessment) -> bool:
+    """Whether a model may be asked. A heading asks nothing of anyone, so its meaning is no use."""
+    is_heading = "heading" in (before.kind, after.kind)
+    return not is_heading and can_judge(before.item, after.item, assessment)
 
 
 def _is_version_line(passage: Passage) -> bool:

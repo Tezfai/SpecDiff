@@ -116,7 +116,7 @@ export function approveIssue(
 /** Ask the model about one change. This can cost money. */
 export function askModel(
   sourceId: string,
-  question: { old: string; new: string; old_position: number; new_position: number },
+  question: { old: string; new: string; old_place: number; new_place: number },
 ): Promise<Judgement> {
   return call(`/sources/${sourceId}/judgements`, sending(question));
 }

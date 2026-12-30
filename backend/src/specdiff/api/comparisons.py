@@ -22,7 +22,7 @@ from specdiff.storage.sources import VersionSummary, find_versions
 
 router = APIRouter()
 
-Position = Annotated[int, Field(ge=0, le=2_147_483_647)]
+Place = Annotated[int, Field(ge=0, le=2_147_483_647)]
 
 
 class PassageView(BaseModel):
@@ -84,8 +84,8 @@ class Comparison(BaseModel):
 class QuestionBody(BaseModel):
     old: UUID
     new: UUID
-    old_position: Position
-    new_position: Position
+    old_place: Place  # Among all passages, as in the comparison.
+    new_place: Place
 
 
 @router.get("/sources/{source_id}/comparison")
@@ -113,8 +113,8 @@ def post_judgement(source_id: UUID, body: QuestionBody, app: App, tenant_id: Ten
         raise HTTPException(503, "No model is set up.")
     with app.engine.connect() as connection:
         find_versions(connection, tenant_id, source_id, body.old, body.new)
-    pair = Pair(body.old, body.new, body.old_position, body.new_position)
-    return app.judge.judge(app.engine, tenant_id, pair)
+    pair = Pair(body.old, body.new, body.old_place, body.new_place)
+    return app.judge.judge(app.library, tenant_id, pair)
 
 
 def _add_answers(

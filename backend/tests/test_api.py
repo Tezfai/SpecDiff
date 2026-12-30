@@ -483,8 +483,8 @@ def test_a_model_answers_one_open_change_and_the_answer_stays(
         assert [row["can_ask"] for row in before["rows"]] == [True, True, False]
         assert [row["judgement"] for row in before["rows"]] == [None, None, None]
 
-        def ask(position: int, **changes: Any) -> Any:
-            body = {"old": old, "new": new, "old_position": position, "new_position": position}
+        def ask(place: int, **changes: Any) -> Any:
+            body = {"old": old, "new": new, "old_place": place, "new_place": place}
             return client.post(f"/api/sources/{source}/judgements", json=body | changes)
 
         assert ask(2).status_code == 409
@@ -503,14 +503,45 @@ def test_a_model_answers_one_open_change_and_the_answer_stays(
         ]
 
         assert ask(0, old=str(uuid.uuid4())).status_code == 404
-        assert ask(0, new_position=99).status_code == 404
+        assert ask(0, new_place=99).status_code == 404
         assert ask(-1).status_code == 422
         other = create(client)
-        body = {"old": old, "new": new, "old_position": 0, "new_position": 0}
+        body = {"old": old, "new": new, "old_place": 0, "new_place": 0}
         assert client.post(f"/api/sources/{other}/judgements", json=body).status_code == 404
         page = {"Origin": "https://evil.example"}
         response = client.post(f"/api/sources/{source}/judgements", json=body, headers=page)
         assert response.status_code == 403
+
+
+def test_an_answer_about_any_kind_of_text_is_still_there_after_loading_again(
+    database: sa.Engine, tmp_path: Path
+) -> None:
+    """A typed clause number is no part of its clause, neither when asking nor when looking."""
+    texts = (
+        b"# 1 Goods\n\n1.1 Staff shall check the boxes.\n\n1.2 Boxes stay closed.\n\n"
+        b"1.3 Pallets shall be dry.\n\n| Goods | Place |\n|---|---|\n| Masks | Shelf |\n",
+        b"# 1 Goods inwards\n\n1.1 Guards shall check the boxes.\n\n1.2 Boxes stay sealed.\n\n"
+        b"1.3 Pallets shall be dry.\n\n| Goods | Place |\n|---|---|\n| Masks | Cupboard |\n",
+    )
+    url = database.url.render_as_string(hide_password=False)
+    with make_client(url, tmp_path, classifier="simulated") as client:
+        source = create(client)
+        old, new = (upload(client, source, text).json()["id"] for text in texts)
+        rows = compare(client, source, old, new)["rows"]
+        open_rows = [row for row in rows if row["outcome"] == "unclear"]
+        assert [(row["new"][0]["kind"], row["can_ask"]) for row in open_rows] == [
+            ("heading", False),
+            ("requirement", True),
+            ("text", True),
+            ("text", True),
+        ]
+        for row in open_rows[1:]:
+            places = {"old_place": row["old"][0]["place"], "new_place": row["new"][0]["place"]}
+            body = {"old": old, "new": new} | places
+            answer = client.post(f"/api/sources/{source}/judgements", json=body)
+            assert answer.status_code == 200
+        after = compare(client, source, old, new)["rows"]
+        assert [row["judgement"] is not None for row in after] == [row["can_ask"] for row in after]
 
 
 def test_without_a_model_nothing_can_be_asked(client: TestClient) -> None:
@@ -518,7 +549,7 @@ def test_without_a_model_nothing_can_be_asked(client: TestClient) -> None:
     old, new = (upload(client, source, data).json()["id"] for data in (V1, V2))
 
     assert compare(client, source, old, new)["model"] is None
-    body = {"old": old, "new": new, "old_position": 0, "new_position": 0}
+    body = {"old": old, "new": new, "old_place": 0, "new_place": 0}
     assert client.post(f"/api/sources/{source}/judgements", json=body).status_code == 503
 
 

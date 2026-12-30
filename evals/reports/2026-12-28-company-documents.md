@@ -10,7 +10,7 @@ by Word, and the answers in [`company`](../company).
 - `dev`: information security policy, supplier agreement. 86 passages, 28 real changes, 11 harmless edits. Used to find and fix mistakes.
 - `heldout`: retention standard, travel policy, hosting agreement, incident procedure. 175 passages, 59 real changes, 22 harmless edits. Only the totals were looked at.
 
-A real change alters what someone must do, or is new or gone. No model was asked.
+A real change alters what someone must do, or is new or gone. This table is without a model. The next day a model was asked about what was left open: see below.
 
 ## Result on `heldout`
 
@@ -33,13 +33,37 @@ source differ by one word.
 of 47 unchanged passages. Now such a number is the name of its clause. A number counts only if it continues the ones before it, so that "3.5 GB shall be free" keeps its amount.
 One real change is now a question and not a claim. In `dev` this happened twice: the rules had called them changes only because of the number.
 
+## Asking a model about the open questions, 2026-12-29
+
+Question, set before the run: how many of the 17 real changes does a model name, does it call any of them harmless, and how many of the 11 harmless edits does it recognize?
+
+`gpt-6-luna` with low effort, the prompt that the app uses, on `heldout`, three times. It got only the two texts of each question. 26 of the 28 could be asked. The other two are a clause that
+became two, and a pair that SpecDiff was not sure belongs together.
+
+| | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| Real changes named, of 17 (16 asked) | 16 | 15 | 15 |
+| Real changes left uncertain | 0 | 0 | 1 |
+| **Real changes called harmless** | 0 | **1** | 0 |
+| Harmless edits recognized, of 11 (10 asked) | 9 | 9 | 10 |
+| Harmless edits called changes | 1 | 0 | 0 |
+| Harmless edits left uncertain | 0 | 1 | 0 |
+
+- **With the rules, 57 of 59 real changes are named in the worst run,** against 42 without a model.
+- **It is not safe to hide what a model calls harmless.** In one of three runs a real change was called harmless. SpecDiff shows the answer beside the change and never hides the row.
+- **The screen offered "Ask AI" for only 8 of the 28** at the time of these runs, only for sentences with a word such as "shall". 18 of the open questions are ordinary sentences and
+  rows of tables. The script asked about those too. Because of this result, the screen now offers it for all 26. On the 8, all 5 real changes were named in every run, and 2 or 3 of the 3 harmless edits were recognized.
+- 78 calls, no invalid answer, $0.0097 in all, 1.5 to 1.9 seconds for a typical answer. Only totals were read, not which answers were wrong.
+
+These are 26 cases by one author. One different answer moves the result by 4 points.
+
 ## What is still open
 
 - **17 of 59 real changes are questions.** In `dev`, where the cases were read, the rules could not prove changes that are only in words, such as
   "contractors" becoming "contractors and suppliers", or in times of day, such as 15:00 becoming 13:00.
-  A model is made for these. It was not measured here.
+  A model is made for these: see the next part.
 - **11 of 22 harmless edits are questions too.** In `dev` these were edits such as "shall be borne by" becoming "shall bear", or one clause that became two.
 - The first page raises about two rows for each document, for its new date and its new line in the revision history.
 - Six documents by one author say little about real ones. They have no footnotes, tracked changes, long schedules or scanned pages.
 
-Repeat it with `python evals/run_company.py heldout`. The run took less than a second.
+Repeat it with `python evals/run_company.py heldout`. The run took less than a second. With `--model gpt-6-luna --max-total-usd LIMIT` it also asks the model, which costs money.

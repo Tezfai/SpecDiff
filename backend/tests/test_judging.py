@@ -14,6 +14,7 @@ from conftest import Workspace, record_waits
 from specdiff.asking import NoAnswerError
 from specdiff.compare.judgement import SIMULATED_ANSWER, Judgement
 from specdiff.judging import Judge, NotUncertainError
+from specdiff.library import Library
 from specdiff.models.provider import ModelError, ModelRequest, Reply
 from specdiff.storage.documents import store_document
 from specdiff.storage.model_runs import AlreadyRunningError, LimitReachedError, Limits, Pair
@@ -74,7 +75,7 @@ def waits(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     return record_waits(monkeypatch, "specdiff.asking")
 
 
-def store(workspace: Workspace) -> Pair:
+def store(workspace: Workspace, texts: tuple[str, str] = (OLD, NEW)) -> Pair:
     ids = [
         store_document(
             workspace.engine,
@@ -84,7 +85,7 @@ def store(workspace: Workspace) -> Pair:
             data=text.encode(),
             source_format="markdown",
         ).id
-        for text in (OLD, NEW)
+        for text in texts
     ]
     return Pair(ids[0], ids[1], 0, 0)
 
@@ -92,6 +93,10 @@ def store(workspace: Workspace) -> Pair:
 @pytest.fixture
 def pair(workspace: Workspace) -> Pair:
     return store(workspace)
+
+
+def library(workspace: Workspace) -> Library:
+    return Library(workspace.engine, workspace.files)
 
 
 def runs(workspace: Workspace) -> list[Any]:
@@ -102,8 +107,8 @@ def runs(workspace: Workspace) -> list[Any]:
 
 def test_an_answer_is_checked_recorded_and_reused(workspace: Workspace, pair: Pair) -> None:
     provider = FakeProvider(reply())
-    first = judge(provider).judge(workspace.engine, workspace.tenant_id, pair)
-    second = judge(provider).judge(workspace.engine, workspace.tenant_id, pair)
+    first = judge(provider).judge(library(workspace), workspace.tenant_id, pair)
+    second = judge(provider).judge(library(workspace), workspace.tenant_id, pair)
 
     assert first == second
     assert (first.verdict, first.new[0].text) == ("material", "Guests")
@@ -129,18 +134,18 @@ def test_no_transaction_is_open_during_the_call(workspace: Workspace, pair: Pair
         assert (run.status, run.cost_usd) == ("running", Decimal("0.1"))
         return reply()
 
-    assert judge(FakeProvider(look)).judge(workspace.engine, workspace.tenant_id, pair)
+    assert judge(FakeProvider(look)).judge(library(workspace), workspace.tenant_id, pair)
 
 
 def test_answers_are_not_shared_between_models_or_tenants(
     workspace: Workspace, stranger: Workspace, pair: Pair
 ) -> None:
-    judge(FakeProvider(reply())).judge(workspace.engine, workspace.tenant_id, pair)
+    judge(FakeProvider(reply())).judge(library(workspace), workspace.tenant_id, pair)
 
     other_model = FakeProvider(reply(), model="m2")
-    judge(other_model).judge(workspace.engine, workspace.tenant_id, pair)
+    judge(other_model).judge(library(workspace), workspace.tenant_id, pair)
     other_tenant = FakeProvider(reply())
-    judge(other_tenant).judge(stranger.engine, stranger.tenant_id, store(stranger))
+    judge(other_tenant).judge(library(stranger), stranger.tenant_id, store(stranger))
 
     assert len(other_model.requests) == len(other_tenant.requests) == 1
 
@@ -150,32 +155,51 @@ def test_another_tenant_cannot_ask_about_a_document(
 ) -> None:
     provider = FakeProvider()
     with pytest.raises(NotFoundError):
-        judge(provider).judge(stranger.engine, stranger.tenant_id, pair)
+        judge(provider).judge(library(stranger), stranger.tenant_id, pair)
     assert runs(stranger) == []
 
 
-@pytest.mark.parametrize("position", [-1, 3])
-def test_a_position_outside_the_document_is_not_found(
-    workspace: Workspace, pair: Pair, position: int
+@pytest.mark.parametrize("place", [-1, 3])
+def test_a_place_outside_the_document_is_not_found(
+    workspace: Workspace, pair: Pair, place: int
 ) -> None:
     with pytest.raises(NotFoundError):
         judge(FakeProvider()).judge(
-            workspace.engine, workspace.tenant_id, replace(pair, new_position=position)
+            library(workspace), workspace.tenant_id, replace(pair, new_place=place)
         )
 
 
 def test_the_model_is_not_asked_when_rules_decided(workspace: Workspace, pair: Pair) -> None:
-    decided = replace(pair, old_position=1, new_position=1)
+    decided = replace(pair, old_place=1, new_place=1)
     with pytest.raises(NotUncertainError):
-        judge(FakeProvider()).judge(workspace.engine, workspace.tenant_id, decided)
+        judge(FakeProvider()).judge(library(workspace), workspace.tenant_id, decided)
     assert runs(workspace) == []
+
+
+def test_any_text_can_be_asked_about_except_a_heading(workspace: Workspace) -> None:
+    texts = (
+        "# Goods in\n\nPartial deliveries are accepted.\n",
+        "# Goods inwards\n\nPartial deliveries are welcome.\n",
+    )
+    pair = store(workspace, texts)
+    with pytest.raises(NotUncertainError):
+        judge(FakeProvider()).judge(library(workspace), workspace.tenant_id, pair)
+    assert runs(workspace) == []
+
+    provider = FakeProvider(reply(SIMULATED_ANSWER))
+    sentence = replace(pair, old_place=1, new_place=1)
+    judge(provider).judge(library(workspace), workspace.tenant_id, sentence)
+    sent = json.loads(provider.requests[0].text)
+    assert sent["new_requirement"] == "Partial deliveries are welcome."
+    [run] = runs(workspace)
+    assert (run.old_place, run.new_place, run.old_position, run.new_position) == (1, 1, None, None)
 
 
 def test_an_invalid_answer_is_asked_again_once(
     workspace: Workspace, pair: Pair, waits: list[float]
 ) -> None:
     provider = FakeProvider(reply(INVENTED), reply())
-    result = judge(provider).judge(workspace.engine, workspace.tenant_id, pair)
+    result = judge(provider).judge(library(workspace), workspace.tenant_id, pair)
 
     assert result.verdict == "material"
     assert [run.status for run in runs(workspace)] == ["invalid", "valid"]
@@ -183,7 +207,7 @@ def test_an_invalid_answer_is_asked_again_once(
 
     provider = FakeProvider(reply("x"), reply("y"), reply(), model="m2")
     with pytest.raises(NoAnswerError, match="discarded") as raised:
-        judge(provider).judge(workspace.engine, workspace.tenant_id, pair)
+        judge(provider).judge(library(workspace), workspace.tenant_id, pair)
     assert raised.value.retry_after is None
     assert len(provider.requests) == 2
 
@@ -210,7 +234,7 @@ def test_a_failed_call_is_recorded_with_what_it_may_have_cost(
 ) -> None:
     provider = FakeProvider(error, error, error)
     with pytest.raises(NoAnswerError, match=error.code) as raised:
-        judge(provider).judge(workspace.engine, workspace.tenant_id, pair)
+        judge(provider).judge(library(workspace), workspace.tenant_id, pair)
     assert raised.value.retry_after == later
 
     found = [(run.status, run.error, run.cost_usd) for run in runs(workspace)]
@@ -224,7 +248,7 @@ def test_no_answer_is_not_asked_again_and_still_costs(
 ) -> None:
     provider = FakeProvider(reply("\0", outcome=outcome), reply())
     with pytest.raises(NoAnswerError):
-        judge(provider).judge(workspace.engine, workspace.tenant_id, pair)
+        judge(provider).judge(library(workspace), workspace.tenant_id, pair)
 
     [run] = runs(workspace)
     assert (run.status, run.cost_usd, run.output) == (outcome, Decimal("0.010001"), "\ufffd")
@@ -233,9 +257,9 @@ def test_no_answer_is_not_asked_again_and_still_costs(
 def test_an_unfinished_answer_is_never_reused(workspace: Workspace, pair: Pair) -> None:
     provider = FakeProvider(reply(outcome="incomplete"), reply(SIMULATED_ANSWER))
     with pytest.raises(NoAnswerError):
-        judge(provider).judge(workspace.engine, workspace.tenant_id, pair)
+        judge(provider).judge(library(workspace), workspace.tenant_id, pair)
 
-    again = judge(provider).judge(workspace.engine, workspace.tenant_id, pair)
+    again = judge(provider).judge(library(workspace), workspace.tenant_id, pair)
     assert again.verdict == "uncertain"
 
 
@@ -243,15 +267,15 @@ def test_the_call_limit_covers_failures_and_other_changes(workspace: Workspace, 
     provider = FakeProvider(ModelError("http_400"), reply(SIMULATED_ANSWER), reply())
     limited = judge(provider, calls=2)
     with pytest.raises(NoAnswerError):
-        limited.judge(workspace.engine, workspace.tenant_id, pair)
-    third = replace(pair, old_position=2, new_position=2)
-    assert limited.judge(workspace.engine, workspace.tenant_id, third).verdict == "uncertain"
+        limited.judge(library(workspace), workspace.tenant_id, pair)
+    third = replace(pair, old_place=2, new_place=2)
+    assert limited.judge(library(workspace), workspace.tenant_id, third).verdict == "uncertain"
 
     with pytest.raises(LimitReachedError, match="2 model calls"):
-        limited.judge(workspace.engine, workspace.tenant_id, pair)
+        limited.judge(library(workspace), workspace.tenant_id, pair)
     assert len(provider.requests) == 2
     # An answer that is known already needs no call.
-    assert limited.judge(workspace.engine, workspace.tenant_id, third).verdict == "uncertain"
+    assert limited.judge(library(workspace), workspace.tenant_id, third).verdict == "uncertain"
 
 
 def test_the_monthly_limit_counts_the_highest_possible_cost(
@@ -259,11 +283,11 @@ def test_the_monthly_limit_counts_the_highest_possible_cost(
 ) -> None:
     provider = FakeProvider(reply(SIMULATED_ANSWER), reply(SIMULATED_ANSWER))
     limited = judge(provider, monthly="0.105")
-    limited.judge(workspace.engine, workspace.tenant_id, pair)
+    limited.judge(library(workspace), workspace.tenant_id, pair)
 
-    third = replace(pair, old_position=2, new_position=2)
+    third = replace(pair, old_place=2, new_place=2)
     with pytest.raises(LimitReachedError, match=r"\$0.105"):
-        limited.judge(workspace.engine, workspace.tenant_id, third)
+        limited.judge(library(workspace), workspace.tenant_id, third)
 
     with workspace.engine.begin() as connection:  # The same calls, but a month ago.
         connection.execute(
@@ -271,7 +295,7 @@ def test_the_monthly_limit_counts_the_highest_possible_cost(
             .where(model_run.c.tenant_id == workspace.tenant_id)
             .values(created_at=sa.func.now() - sa.text("interval '32 days'"))
         )
-    assert limited.judge(workspace.engine, workspace.tenant_id, third)
+    assert limited.judge(library(workspace), workspace.tenant_id, third)
 
 
 def test_calls_at_the_same_time_cannot_pass_a_limit_together(
@@ -284,11 +308,11 @@ def test_calls_at_the_same_time_cannot_pass_a_limit_together(
         return reply(SIMULATED_ANSWER)
 
     limited = judge(FakeProvider(*[slow] * 6, cost="0.10"), monthly="0.25")  # Room for two calls.
-    pairs = [replace(pair, old_position=x, new_position=y) for x in (0, 2) for y in (0, 2)]
+    pairs = [replace(pair, old_place=x, new_place=y) for x in (0, 2) for y in (0, 2)]
 
     def ask(item: Pair) -> str:
         try:
-            return limited.judge(workspace.engine, workspace.tenant_id, item).verdict
+            return limited.judge(library(workspace), workspace.tenant_id, item).verdict
         except LimitReachedError:
             return "limit"
 
@@ -302,7 +326,7 @@ def test_limits_are_checked_by_one_call_at_a_time(workspace: Workspace, pair: Pa
     with ThreadPoolExecutor(1) as pool:
         with workspace.engine.begin() as connection:
             connection.execute(lock)
-            result = pool.submit(asking.judge, workspace.engine, workspace.tenant_id, pair)
+            result = pool.submit(asking.judge, library(workspace), workspace.tenant_id, pair)
             with pytest.raises(TimeoutError):
                 result.result(timeout=0.5)
         assert result.result(timeout=10).verdict == "material"
@@ -313,10 +337,10 @@ def test_the_same_question_is_not_asked_twice_at_once(workspace: Workspace, pair
 
     def ask_again() -> Reply:
         with pytest.raises(AlreadyRunningError):
-            judge(second).judge(workspace.engine, workspace.tenant_id, pair)
+            judge(second).judge(library(workspace), workspace.tenant_id, pair)
         return reply()
 
-    judge(FakeProvider(ask_again)).judge(workspace.engine, workspace.tenant_id, pair)
+    judge(FakeProvider(ask_again)).judge(library(workspace), workspace.tenant_id, pair)
     assert second.requests == []
 
 
@@ -327,9 +351,9 @@ def test_an_abandoned_call_keeps_its_cost_and_stops_blocking(
         raise KeyboardInterrupt
 
     with pytest.raises(KeyboardInterrupt):
-        judge(FakeProvider(crash)).judge(workspace.engine, workspace.tenant_id, pair)
+        judge(FakeProvider(crash)).judge(library(workspace), workspace.tenant_id, pair)
     with pytest.raises(AlreadyRunningError):
-        judge(FakeProvider()).judge(workspace.engine, workspace.tenant_id, pair)
+        judge(FakeProvider()).judge(library(workspace), workspace.tenant_id, pair)
 
     with workspace.engine.begin() as connection:
         connection.execute(
@@ -337,7 +361,7 @@ def test_an_abandoned_call_keeps_its_cost_and_stops_blocking(
             .where(model_run.c.tenant_id == workspace.tenant_id)
             .values(created_at=sa.func.now() - sa.text("interval '11 minutes'"))
         )
-    judge(FakeProvider(reply())).judge(workspace.engine, workspace.tenant_id, pair)
+    judge(FakeProvider(reply())).judge(library(workspace), workspace.tenant_id, pair)
     abandoned, valid = runs(workspace)
     assert (abandoned.status, abandoned.cost_usd) == ("unknown", Decimal("0.1"))
     assert valid.status == "valid"
@@ -346,7 +370,7 @@ def test_an_abandoned_call_keeps_its_cost_and_stops_blocking(
 def test_a_stored_answer_that_breaks_newer_checks_is_not_shown(
     workspace: Workspace, pair: Pair
 ) -> None:
-    judge(FakeProvider(reply())).judge(workspace.engine, workspace.tenant_id, pair)
+    judge(FakeProvider(reply())).judge(library(workspace), workspace.tenant_id, pair)
     with workspace.engine.begin() as connection:
         connection.execute(
             sa.update(model_run)
@@ -354,14 +378,16 @@ def test_a_stored_answer_that_breaks_newer_checks_is_not_shown(
             .values(output=INVENTED)
         )
     provider = FakeProvider(reply())
-    assert isinstance(judge(provider).judge(workspace.engine, workspace.tenant_id, pair), Judgement)
+    assert isinstance(
+        judge(provider).judge(library(workspace), workspace.tenant_id, pair), Judgement
+    )
     assert len(provider.requests) == 1
 
 
 def test_a_run_must_belong_to_documents_of_its_tenant(
     workspace: Workspace, stranger: Workspace, pair: Pair
 ) -> None:
-    judge(FakeProvider(reply())).judge(workspace.engine, workspace.tenant_id, pair)
+    judge(FakeProvider(reply())).judge(library(workspace), workspace.tenant_id, pair)
     [run] = runs(workspace)
     values = dict(run._mapping) | {"id": uuid.uuid4(), "tenant_id": stranger.tenant_id}
     with pytest.raises(sa.exc.IntegrityError), workspace.engine.begin() as connection:

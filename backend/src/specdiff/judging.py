@@ -8,20 +8,19 @@ import sqlalchemy as sa
 
 from specdiff.asking import Task, ask_model
 from specdiff.compare.changes import assess_change
+from specdiff.compare.documents import can_ask
 from specdiff.compare.judgement import (
     PROMPT_VERSION,
     SCHEMA_VERSION,
     TASK,
     Judgement,
     build_request,
-    can_judge,
     check_answer,
 )
 from specdiff.ingest.requirements import Requirement
+from specdiff.library import Library
 from specdiff.models.provider import InvalidAnswerError, Provider, fingerprint
-from specdiff.storage.documents import load_document
 from specdiff.storage.model_runs import Limits, Pair, find_answers
-from specdiff.storage.ownership import NotFoundError
 
 
 class NotUncertainError(ValueError):
@@ -33,18 +32,23 @@ class Judge:
     provider: Provider
     limits: Limits
 
-    def judge(self, engine: sa.Engine, tenant_id: UUID, pair: Pair) -> Judgement:
-        with engine.connect() as connection:
-            old = _requirement(connection, tenant_id, pair.old_version_id, pair.old_position)
-            new = _requirement(connection, tenant_id, pair.new_version_id, pair.new_position)
-            assessment = assess_change(old, new)
-            if not can_judge(old, new, assessment):
-                raise NotUncertainError("no model is needed for this change")
+    def judge(self, library: Library, tenant_id: UUID, pair: Pair) -> Judgement:
+        """The library reads the passages, so the texts are exactly those of the comparison."""
+        [before], [after] = library.passages(
+            tenant_id,
+            (pair.old_version_id, pair.new_version_id),
+            ((pair.old_place,), (pair.new_place,)),
+        )
+        old, new = before.item, after.item
+        assessment = assess_change(old, new)
+        if not can_ask(before, after, assessment):
+            raise NotUncertainError("no model is needed for this change")
+        with library.engine.connect() as connection:
             [known] = self.recall(connection, tenant_id, [(old, new)])
         if known:
             return known
         return ask_model(
-            engine,
+            library.engine,
             tenant_id,
             self.provider,
             self.limits,
@@ -77,12 +81,3 @@ def _checked(output: str | None, old: Requirement, new: Requirement) -> Judgemen
         return None if output is None else check_answer(output, old, new)
     except InvalidAnswerError:
         return None  # The checks became stricter after this answer was stored.
-
-
-def _requirement(
-    connection: sa.Connection, tenant_id: UUID, version_id: UUID, position: int
-) -> Requirement:
-    requirements = load_document(connection, tenant_id, version_id).requirements
-    if not 0 <= position < len(requirements):
-        raise NotFoundError("requirement not found")
-    return requirements[position]
