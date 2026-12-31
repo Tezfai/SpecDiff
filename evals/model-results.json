@@ -1,10 +1,10 @@
 [
  {
   "split": "heldout-2",
-  "date": "2026-12-24",
+  "date": "2026-12-30",
   "model": "gpt-6-luna",
   "versions": [
-   "changes-v1",
+   "changes-v2",
    "change-prompt-v1",
    "change-schema-v1"
   ],
@@ -14,8 +14,8 @@
    "voting": "023010246223b4bf14a513383edde69029860fcff15fb350c61db34eaba978c8"
   },
   "calls": 45,
-  "dollars": "0.0047360",
-  "median_seconds": 1.27,
+  "dollars": "0.0048599",
+  "median_seconds": 1.28,
   "real_changes_found": 24,
   "real_changes_hidden": 0,
   "false_alarms": 0,
@@ -23,10 +23,10 @@
  },
  {
   "split": "heldout-2",
-  "date": "2026-12-24",
+  "date": "2026-12-30",
   "model": "gpt-6-luna",
   "versions": [
-   "changes-v1",
+   "changes-v2",
    "change-prompt-v1",
    "change-schema-v1"
   ],
@@ -36,77 +36,55 @@
    "voting": "023010246223b4bf14a513383edde69029860fcff15fb350c61db34eaba978c8"
   },
   "calls": 45,
-  "dollars": "0.0045215",
-  "median_seconds": 1.27,
+  "dollars": "0.0048104",
+  "median_seconds": 1.32,
   "real_changes_found": 24,
   "real_changes_hidden": 0,
   "false_alarms": 1,
   "rewording_recognized": 14
  },
  {
-  "split": "heldout-2",
-  "date": "2026-12-24",
+  "split": "heldout-3",
+  "date": "2026-12-30",
   "model": "gpt-6-luna",
   "versions": [
-   "changes-v1",
+   "changes-v2",
    "change-prompt-v1",
    "change-schema-v1"
   ],
   "files": {
-   "airline": "0b486a5e72a0458b472f071b63efd91ff45e66f4668d3202edd0d1c931b5e669",
-   "bakery": "9054a090e0c8925a29148e2f545f6c285046050f8e2de68e1b6223a4aadc29af",
-   "voting": "023010246223b4bf14a513383edde69029860fcff15fb350c61db34eaba978c8"
-  },
-  "calls": 45,
-  "dollars": "0.0045455",
-  "median_seconds": 1.24,
-  "real_changes_found": 24,
-  "real_changes_hidden": 0,
-  "false_alarms": 1,
-  "rewording_recognized": 14
- },
- {
-  "split": "heldout-2",
-  "date": "2026-12-24",
-  "model": "gpt-6-luna",
-  "versions": [
-   "changes-v1",
-   "change-prompt-v1",
-   "change-schema-v1"
-  ],
-  "files": {
-   "airline": "0b486a5e72a0458b472f071b63efd91ff45e66f4668d3202edd0d1c931b5e669",
-   "bakery": "9054a090e0c8925a29148e2f545f6c285046050f8e2de68e1b6223a4aadc29af",
-   "voting": "023010246223b4bf14a513383edde69029860fcff15fb350c61db34eaba978c8"
-  },
-  "calls": 45,
-  "dollars": "0.0045675",
-  "median_seconds": 1.22,
-  "real_changes_found": 24,
-  "real_changes_hidden": 0,
-  "false_alarms": 1,
-  "rewording_recognized": 14
- },
- {
-  "split": "heldout",
-  "date": "2026-12-24",
-  "model": "gpt-6-luna",
-  "versions": [
-   "changes-v1",
-   "change-prompt-v1",
-   "change-schema-v1"
-  ],
-  "files": {
-   "energy": "2d9422e2717434e5814b736cfffd38451e1d3b02298ffbf2bf4677d37e63e525",
-   "museum": "d06cc21afdc5688895d11d071634e2772379a7ebdefb151dc946d28043797476",
-   "railway": "4a9d3f473e3a83323c267e84711213b901bbed558f4b42d4a2a5adb4c610d18d"
+   "employment": "12d8273965a853cb3473361e452fd3445714ec1376d677bf0730fb533b92e25d",
+   "facilities": "526f1609aba14258af6544b325f013bbe43fe70419f309a34a7186a14642f6ff",
+   "purchasing": "ab2496774edc09694cd2f7db6482900097c42ffb82dd2e56dbd99c412e20f1f2"
   },
   "calls": 60,
-  "dollars": "0.0057597",
-  "median_seconds": 1.22,
-  "real_changes_found": 37,
+  "dollars": "0.0066714",
+  "median_seconds": 1.35,
+  "real_changes_found": 35,
   "real_changes_hidden": 0,
-  "false_alarms": 0,
+  "false_alarms": 3,
   "rewording_recognized": 18
+ },
+ {
+  "split": "heldout-3",
+  "date": "2026-12-30",
+  "model": "gpt-6-luna",
+  "versions": [
+   "changes-v2",
+   "change-prompt-v1",
+   "change-schema-v1"
+  ],
+  "files": {
+   "employment": "12d8273965a853cb3473361e452fd3445714ec1376d677bf0730fb533b92e25d",
+   "facilities": "526f1609aba14258af6544b325f013bbe43fe70419f309a34a7186a14642f6ff",
+   "purchasing": "ab2496774edc09694cd2f7db6482900097c42ffb82dd2e56dbd99c412e20f1f2"
+  },
+  "calls": 60,
+  "dollars": "0.0066919",
+  "median_seconds": 1.37,
+  "real_changes_found": 35,
+  "real_changes_hidden": 0,
+  "false_alarms": 4,
+  "rewording_recognized": 19
  }
 ]

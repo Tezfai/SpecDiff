@@ -30,14 +30,14 @@ Each method is compared with a simpler one:
 
 | Question | Simple method | SpecDiff | Target |
 |---|---|---|---|
-| Changes of meaning found, of 61 ([report](evals/reports/2026-12-24-model.md)) | 17, comparing numbers | 30 with rules, 61 with rules and AI | 95% |
+| Changes of meaning found, of 59 ([report](evals/reports/2026-12-30-better-rules.md)) | 11, comparing numbers | 36 with rules, 59 with rules and AI, which also gave 5 false alarms | 95% |
 | Matching renumbered, moved, split or merged requirements, F1 ([report](evals/reports/2026-12-23-alignment.md)) | 0.256, same label | 0.949 | 0.90 |
 | Replaced document suggested, of 8 ([report](evals/reports/2026-12-24-recognition.md)) | 6, same title | 7, and 0 wrong in 22 | none set |
 | Affected code, tests and documents in the first 10 results, of 74 ([report](evals/reports/2026-12-24-new-projects.md)) | 47, counting shared words | 54 (73%), and 67 (91%) with [search by meaning](evals/reports/2026-12-25-search-by-meaning.md), which is off by default. It often suggests something when nothing is affected | 80% |
 | Suggested files pointed out that really need work ([report](evals/reports/2026-12-26-checking-suggestions.md)) | 20%, trusting the whole list | 97% (88 of 91) with AI, off by default; none of 88 missed | 40% |
 | Approved issues created exactly once, of 30 cases with failures ([report](evals/reports/2026-12-28-search-methods-and-issues.md)) | 12, trying again | 30, with a stand-in for GitHub | 100% |
 | Passages raised for a reader that really changed, in 4 Word documents with 59 real changes ([report](evals/reports/2026-12-28-company-documents.md)) | 63%, any difference | 84%, and none of the 59 hidden | none set |
-| Quotes found again at their exact place, of 134 | | 134 | 100% |
+| Quotes found again at their exact place, of 167 | | 167 | 100% |
 
 
 **These sets are small and synthetic, and an AI agent labeled them.** They show how the method works. They are not evidence about real documents. No public benchmark was

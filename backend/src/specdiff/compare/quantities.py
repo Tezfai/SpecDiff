@@ -37,7 +37,7 @@ _SECONDS = {
 _MONTHS = {"month": 1, "year": 12}
 TIME_UNITS = frozenset(_SECONDS) | frozenset(_MONTHS)
 _SYMBOLS = {"%": "percent", "€": "euro", "$": "dollar", "£": "pound"}
-_WORDS = {
+NUMBER_WORDS = {
     word: value
     for value, word in enumerate(
         "one two three four five six seven eight nine ten eleven twelve".split(), start=1
@@ -55,7 +55,7 @@ _MONTH_NAMES = (
 _AMOUNT = (
     r"(?P<symbol>[€$£])?"
     r"(?:(?P<digits>(?>\d+(?:,\d{3})*(?:\.\d+)?))(?![.:/]\d)"
-    rf"|(?P<word>{'|'.join(_WORDS)})\b(?!-time))"
+    rf"|(?P<word>{'|'.join(NUMBER_WORDS)})\b(?!-time))"
     r"(?:[ \t-]?(?P<percent>%)|[ \t-]+(?P<unit>[^\W\d_]+)|(?P<joined>[^\W\d_]+))?"
     r"(?:[ \t]+(?P<next>[^\W\d_]+))?"
 )
@@ -103,7 +103,7 @@ def find_quantities(text: str) -> tuple[Quantity, ...]:
 
 def _number(match: re.Match[str]) -> float:
     if match["word"]:
-        return float(_WORDS[match["word"].lower()])
+        return float(NUMBER_WORDS[match["word"].lower()])
     return float(match["digits"].replace(",", ""))
 
 

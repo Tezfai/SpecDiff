@@ -7,7 +7,8 @@ alignment/dev/        labeled documents for choosing weights and thresholds
 alignment/heldout/    labeled documents used only to report a result; never tune on them
 changes/dev/          labeled sentence pairs for improving the change rules
 changes/heldout/      labeled sentence pairs used only to report a result; read, so do not use it for a new claim
-changes/heldout-2/    new pairs for the model, chosen because rules alone should not decide them
+changes/heldout-2/    new pairs for the model, chosen because rules alone should not decide them. Published
+changes/heldout-3/    pairs like those in company documents, written before the rules of 2026-12-30. Published. Do not read its misses
 changes/hostile/      pairs with hidden instructions; the verdict is what the requirement itself says
 changes/hostile-2/    harder ones
 company/              synthetic company documents with the effect of every edit; `company_documents.py` explains the format, and `make.ps1` lets
@@ -68,5 +69,5 @@ lines that it makes wrong. An empty list means that nothing is affected.
 
 In `changes/`, each pair has a `verdict` (`material`, `non_material` or `uncertain`) and the `types` of change in the words of
 the table in `run_changes.py`. `alignment/heldout` and `changes/heldout` have been read
-by the agent that wrote the code. `heldout-2` and `hostile` were written by it before the model code. All
-sets were measured with real models on 2026-12-24, so write new pairs before judging the next version.
+by the agent that wrote the code. `heldout-2` and `hostile` were written by it before the model code, and `heldout-3`
+before the rules of 2026-12-30. All have been measured now, so write new pairs before judging the next version.

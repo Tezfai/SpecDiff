@@ -10,12 +10,14 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from specdiff.compare.additions import added_clause, added_item
 from specdiff.compare.quantities import TIME_UNITS, singular
 from specdiff.compare.quotes import Quote, quote_place
+from specdiff.compare.restating import is_other_voice
+from specdiff.compare.schedule import FREQUENCIES, TIME_OF_DAY, may_be_the_same_time
 from specdiff.compare.sentences import (
     AMOUNT_WORDS,
     CONDITIONS,
-    EXCEPTIONS,
     JOINERS,
     Amount,
     Sentence,
@@ -25,7 +27,7 @@ from specdiff.compare.sentences import (
 from specdiff.ingest.requirements import Requirement
 
 # Store with every saved result. Change it whenever the same input could give another result.
-CHANGE_RULES_VERSION = "changes-v1"
+CHANGE_RULES_VERSION = "changes-v2"
 
 # Longer requirements are left `uncertain`, so that a hostile document cannot take long.
 MAX_TEXT = 20_000
@@ -34,7 +36,9 @@ MAX_SENTENCES = 40
 MAX_AMOUNTS = 100
 
 Verdict = Literal["material", "non_material", "uncertain"]
-ChangeKind = Literal["amount", "strength", "negation", "condition", "exception", "obligation"]
+ChangeKind = Literal[
+    "amount", "strength", "negation", "condition", "exception", "item", "obligation"
+]
 Direction = Literal["higher", "lower", "stronger", "weaker"]
 
 
@@ -88,10 +92,13 @@ class _Comparison:
         self.explained = True
 
     def run(self) -> Assessment:
-        same = [_keys(x) for x in self.before] == [_keys(x) for x in self.after]
+        same = len(self.before) == len(self.after) and all(
+            _keys(x) == _keys(y) or is_other_voice(x, y)
+            for x, y in zip(self.before, self.after, strict=True)
+        )
         pairs = _pair(self.before, self.after)
         for first, second in pairs:
-            self._clause(first, second)
+            self._addition(first, second)
         self._amounts(pairs)
         for first, second in pairs:
             self._strength(first, second)
@@ -101,9 +108,11 @@ class _Comparison:
             verdict: Verdict = "material"
         else:
             verdict = "non_material" if same else "uncertain"
-        explained = same or (verdict == "material" and self.explained)
-        for first, second in pairs:
-            explained = explained and _masks(first.rest()) == _masks(second.rest())
+        explained = same or (
+            verdict == "material"
+            and self.explained
+            and all(_masks(x.rest()) == _masks(y.rest()) for x, y in pairs)
+        )
         return Assessment(verdict, tuple(self.differences), explained)
 
     def _add(
@@ -119,17 +128,24 @@ class _Comparison:
         after = quote_place(self.new, *new) if new else None
         self.differences.append(Difference(kind, before, after, material, direction))
 
-    def _clause(self, first: Sentence, second: Sentence) -> None:
-        """Find one added or removed condition or exception in an otherwise equal sentence."""
+    def _addition(self, first: Sentence, second: Sentence) -> None:
+        """Find one condition, exception or part of a list that only one sentence has."""
         added = len(second.tokens) > len(first.tokens)
         short, long = (first, second) if added else (second, first)
-        clause = _inserted(short.tokens, long.tokens)
-        if not clause:
-            return
-        word = clause[1 if clause[0].key == ("only",) else 0].key[0]
-        kind: ChangeKind = "exception" if word in EXCEPTIONS else "condition"
-        span = (min(token.start for token in clause), max(token.end for token in clause))
-        long.skipped |= {token.start for token in clause}
+        kind: ChangeKind
+        if clause := added_clause(short.tokens, long.tokens):
+            kind, tokens = clause
+        else:
+            others = self.before if added else self.after
+            known = frozenset[str]().union(*(sentence.words for sentence in others))
+            item = added_item(short.tokens, long.tokens, known)
+            if item is None:
+                return
+            kind, tokens = "item", item.added
+            long.skipped |= {token.start for token in item.long_separators}
+            short.skipped |= {token.start for token in item.short_separators}
+        span = (min(token.start for token in tokens), max(token.end for token in tokens))
+        long.skipped |= {token.start for token in tokens}
         self._add(kind, None if added else span, span if added else None)
 
     def _amounts(self, pairs: Sequence[tuple[Sentence, Sentence]]) -> None:
@@ -190,6 +206,8 @@ class _Comparison:
 
     def _is_new_amount(self, token: Amount, item: Requirement, other: list[Sentence]) -> bool:
         """Whether the other version neither repeats this amount nor could mean it with words."""
+        if token.item.kind == TIME_OF_DAY:
+            return False  # "By 17:00" can be "by the end of the working day".
         written = item.text[token.item.start : token.item.end]
         if not any(character.isdigit() for character in written) and token.item.kind not in (
             "duration",
@@ -208,7 +226,9 @@ class _Comparison:
         """Whether two amounts measure the same thing, as far as their units show."""
         if (x.item.high is None) != (y.item.high is None):
             return False  # "8 to 64" can be "at least 8 and at most 64".
-        if x.item.kind == y.item.kind:
+        if x.item.kind == y.item.kind == TIME_OF_DAY:
+            return _zone(x, first) == _zone(y, second)  # 15:00 CET is 14:00 UTC.
+        if x.item.kind == y.item.kind or {x.item.kind, y.item.kind} <= FREQUENCIES:
             return True
         if {x.item.kind, y.item.kind} & _KNOWN_UNITS:
             return False
@@ -218,6 +238,9 @@ class _Comparison:
     def _amount(self, x: Amount, y: Amount, first: Sentence, second: Sentence) -> None:
         old, new = (x.shown, x.end), (y.shown, y.end)
         before, after = x.value, y.value
+        if self._may_be_equal(x, y):
+            self.explained = False
+            return
         if before == after:
             if x.bound == y.bound:
                 if self.old.text[slice(*old)].lower() != self.new.text[slice(*new)].lower():
@@ -231,9 +254,18 @@ class _Comparison:
             self.explained = False  # "More than 4 attempts" is "at least 5 attempts".
             return
         direction: Direction | None = None
-        if x.item.kind != "date" and before[1] is None and after[1] is None:
+        has_direction = x.item.kind not in FREQUENCIES | {TIME_OF_DAY, "date"}
+        if has_direction and before[1] is None and after[1] is None:
             direction = "higher" if after[0] > before[0] else "lower"
         self._add("amount", old, new, direction=direction)
+
+    def _may_be_equal(self, x: Amount, y: Amount) -> bool:
+        """Whether different amounts can mean the same, such as "monthly" and "every 30 days"."""
+        if x.item.kind == TIME_OF_DAY and x.value != y.value:
+            old = self.old.text[x.item.start : x.item.end]
+            return may_be_the_same_time(old, self.new.text[y.item.start : y.item.end])
+        low, high = sorted((x.item.value, y.item.value))
+        return x.item.kind != y.item.kind and x.item.kind in FREQUENCIES and high < low * 1.15
 
     def _strength(self, first: Sentence, second: Sentence) -> None:
         old, new = first.modals(), second.modals()
@@ -289,6 +321,8 @@ class _Comparison:
 
 _KNOWN_UNITS = frozenset(
     {"duration", "month", "business day", "percent", "euro", "dollar", "pound", "date", "count"}
+    | FREQUENCIES
+    | {TIME_OF_DAY}
 )
 
 
@@ -345,29 +379,6 @@ def _pair(before: list[Sentence], after: list[Sentence]) -> list[tuple[Sentence,
     return [(before[x], after[y]) for x, y in sorted(pairs)]
 
 
-def _inserted(short: list[Token], long: list[Token]) -> list[Token]:
-    """The condition or exception that makes the short sentence into the long one, if any."""
-    short = [token for token in short if token.key != (",",)]
-    long = [token for token in long if token.key != (",",)]
-    extra = len(long) - len(short)
-    if extra < 2:
-        return []
-    a, b = _masks(short), _masks(long)
-    prefix = 0
-    while prefix < len(a) and a[prefix] == b[prefix]:
-        prefix += 1
-    suffix = 0
-    while suffix < len(a) and a[-1 - suffix] == b[-1 - suffix]:
-        suffix += 1
-    for place in range(len(a) - suffix, prefix + 1):
-        words = [token.key[0] for token in long[place : place + 2]]
-        if words[0] == "only":
-            words.pop(0)
-        if words and words[0] in EXCEPTIONS | CONDITIONS:
-            return long[place : place + extra]
-    return []
-
-
 def _take_equal(
     old: list[Amount], new: list[Amount]
 ) -> tuple[list[tuple[Amount, Amount]], list[Amount], list[Amount]]:
@@ -390,6 +401,12 @@ def _following(token: Amount, sentence: Sentence) -> set[str]:
     return words - JOINERS - CONDITIONS | {token.item.kind}
 
 
+def _zone(token: Amount, sentence: Sentence) -> object:
+    """The time zone after a time of day: "CET" in "15:00 CET"."""
+    after = next((x for x in sentence.tokens if x.start >= token.end), None)
+    return after.key[0] if after and str(after.key[0]).isupper() else None
+
+
 def _changed_rates(
     pairs: Sequence[tuple[Amount, Amount]], first: Sentence, second: Sentence
 ) -> set[int]:
@@ -410,6 +427,8 @@ def _per(token: Amount, sentence: Sentence) -> Token | None:
     """The period in "5 requests per minute", "twice a year" or "3 checks every 2 hours"."""
     later = [x for x in sentence.tokens if x.start >= token.end][:4]
     for before, period in itertools.pairwise([token, *later]):
+        if isinstance(period, Amount) and period.item.kind in FREQUENCIES:
+            return period
         if before.key[0] in ("per", "every", "each") or period.key[0] in TIME_UNITS:
             return period
     return None

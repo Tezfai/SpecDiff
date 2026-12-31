@@ -1,0 +1,25 @@
+{
+"synthetic": true,
+"pairs": [
+{"old": "Orders above 5,000 euros require two quotations.", "new": "Orders above 5,000 euros require three quotations.", "verdict": "material", "types": ["threshold"]},
+{"old": "Suppliers are assessed twice a year.", "new": "Suppliers are assessed every quarter.", "verdict": "material", "types": ["threshold"]},
+{"old": "Suppliers are assessed twice a year.", "new": "Suppliers are assessed every six months.", "verdict": "uncertain", "types": []},
+{"old": "Goods are accepted between 8 am and 4 pm.", "new": "Goods are accepted between 08:00 and 16:00.", "verdict": "non_material", "types": []},
+{"old": "Goods are accepted until 4 pm.", "new": "Goods are accepted until 2 pm.", "verdict": "material", "types": ["threshold"]},
+{"old": "The buyer shall check the price and the delivery date.", "new": "The buyer shall check the price, the delivery date and the warranty.", "verdict": "material", "types": ["behavior"]},
+{"old": "The finance team shall pay invoices within 30 days.", "new": "Invoices shall be paid by the finance team within 30 days.", "verdict": "non_material", "types": []},
+{"old": "Contracts shall be signed by the head of purchasing.", "new": "Contracts shall be signed by the head of purchasing or a deputy.", "verdict": "material", "types": ["scope"]},
+{"old": "The supplier shall replace faulty goods.", "new": "The supplier shall replace faulty goods free of charge.", "verdict": "material", "types": ["behavior"]},
+{"old": "The supplier shall comply with all applicable laws.", "new": "The supplier shall comply with all applicable laws and regulations.", "verdict": "uncertain", "types": []},
+{"old": "Gifts from suppliers must be declared.", "new": "Gifts from suppliers must be refused.", "verdict": "material", "types": ["behavior"]},
+{"old": "Emergency purchases do not need a quotation.", "new": "Emergency purchases do not need a quotation, provided that the head of purchasing is informed.", "verdict": "material", "types": ["condition"]},
+{"old": "Purchase orders are stored in the ordering system.", "new": "Purchase orders are kept in the ordering system.", "verdict": "non_material", "types": []},
+{"old": "This agreement may be ended by either party.", "new": "Either party may end this agreement.", "verdict": "non_material", "types": []},
+{"old": "The supplier delivers to the central warehouse.", "new": "The supplier delivers to the central warehouse or a shop named by the buyer.", "verdict": "material", "types": ["scope"]},
+{"old": "The supplier list is reviewed by the buyer each month.", "new": "The supplier list is reviewed monthly by the buyer.", "verdict": "non_material", "types": []},
+{"old": "The supplier shall not use subcontractors.", "new": "The supplier shall not use subcontractors without the written consent of the buyer.", "verdict": "material", "types": ["condition"]},
+{"old": "Prices are fixed for the term of the contract.", "new": "Prices remain fixed throughout the term of the contract.", "verdict": "non_material", "types": []},
+{"old": "The buyer may request samples, certificates and test reports.", "new": "The buyer may request samples and certificates.", "verdict": "material", "types": ["scope"]},
+{"old": "Payment is made after delivery.", "new": "Payment is made after delivery and inspection.", "verdict": "material", "types": ["condition"]}
+]
+}

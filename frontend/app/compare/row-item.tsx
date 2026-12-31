@@ -176,6 +176,8 @@ function changeName({ kind, old, new: later, material, direction }: Difference):
       return `Obligation ${direction ?? step}`;
     case "negation":
       return "“Not” added or removed";
+    case "item":
+      return `Part of a list ${step}`;
     default:
       return `${kind.charAt(0).toUpperCase()}${kind.slice(1)} ${step}`;
   }

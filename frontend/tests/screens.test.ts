@@ -261,8 +261,13 @@ test("an agreement in Word shows its changes, not its new clause numbers", async
   await shown(same.getByRole("heading", { name: "4.2" }));
   assert.equal(await same.getByText("Changed meaning").count(), 0);
 
+  // Rules prove an added condition, a new part of a list and another time of day.
+  await shown(row("Partial deliveries are accepted").getByText("Condition added"));
+  await shown(row("to meet its specification").getByText("Part of a list added"));
+  await shown(row("stated in the purchase order between").getByText("Amount changed"));
+
   // An ordinary sentence without "shall". The answer is stored, so it is there after loading again.
-  const sentence = row("Partial deliveries are accepted");
+  const sentence = row("supplier named in Schedule 1");
   await button(/^Ask AI about/, sentence).click();
   await shown(sentence.getByText("AI cannot tell either"));
   await page.reload();

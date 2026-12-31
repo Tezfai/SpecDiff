@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from specdiff.compare.quantities import TIME_UNITS, Quantity, find_quantities
+from specdiff.compare.schedule import find_schedule
 from specdiff.compare.wording import content_words
 
 
@@ -105,6 +106,8 @@ _REFERENCE = re.compile(
     re.IGNORECASE,
 )
 
+_SMALL_WORDS = frozenset("and for in of on to with".split())  # Often left out of abbreviations.
+
 EXCEPTIONS = frozenset({"unless", "except", "excluding"})
 CONDITIONS = frozenset(
     "if when whenever while until once where provided during after before".split()
@@ -121,7 +124,7 @@ AMOUNT_WORDS = (
         "hourly daily nightly weekly monthly quarterly yearly annual annually every each per both "
         "half quarter dozen pair single double triple zero hundred thousand million first second "
         "third one fifteen twenty thirty forty fifty sixty seventy eighty ninety always "
-        "immediately continuous continuously".split()
+        "immediately continuous continuously noon midday midnight morning afternoon evening".split()
     )
 )
 
@@ -188,7 +191,7 @@ def _amounts(text: str) -> tuple[dict[int, Amount], set[int]]:
     found: dict[int, Amount] = {}
     dropped: set[int] = set()
     reached = 0
-    for item in find_quantities(text):
+    for item in _find_amounts(text):
         lead = text[max(reached, item.start - 60) : item.start]
         if item.start < reached or _REFERENCE.search(lead):
             continue
@@ -219,6 +222,21 @@ def _amounts(text: str) -> tuple[dict[int, Amount], set[int]]:
     return found, dropped
 
 
+def _find_amounts(text: str) -> list[Quantity]:
+    """All amounts. "Every 5 days" is one, and not also 5 days."""
+    schedule, plain = find_schedule(text), []
+    n = 0
+    for item in find_quantities(text):
+        while n < len(schedule) and schedule[n].end <= item.start:
+            n += 1
+        if n == len(schedule) or item.end <= schedule[n].start:
+            plain.append(item)
+        elif item.high is not None:  # "8 to 10 am" stays one range.
+            plain.append(item)
+            schedule = tuple(x for x in schedule if x.end <= item.start or x.start >= item.end)
+    return sorted([*plain, *schedule], key=lambda item: item.start)
+
+
 def _space_before(text: str, place: int) -> int:
     while place > 0 and text[place - 1] == " ":
         place -= 1
@@ -227,7 +245,29 @@ def _space_before(text: str, place: int) -> int:
 
 def _sentence(text: str, tokens: list[Token]) -> Sentence:
     start, end = tokens[0].start, tokens[-1].end
-    return Sentence(_main_part_first(tokens), start, end, content_words(text[start:end]))
+    words = content_words(text[start:end])
+    return Sentence(_main_part_first(_without_abbreviations(tokens)), start, end, words)
+
+
+def _without_abbreviations(tokens: list[Token]) -> list[Token]:
+    """Drop "(FMT)" after "Facility Management Team". It names something and requires nothing."""
+    kept: list[Token] = []
+    n = 0
+    while n < len(tokens):
+        short = str(tokens[n + 1].key[0]) if n + 2 < len(tokens) else ""
+        is_enclosed = tokens[n].key == ("(",) and short and tokens[n + 2].key == (")",)
+        if is_enclosed and short.isupper() and 2 <= len(short) <= 8 and short.isalpha():
+            words = [str(x.key[0]) for x in kept[-2 * len(short) :] if not isinstance(x, Amount)]
+            full = [word for word in words if word not in _SMALL_WORDS]
+            if any(
+                "".join(word[0] for word in names[-len(short) :]).upper() == short
+                for names in (words, full)
+            ):
+                n += 3
+                continue
+        kept.append(tokens[n])
+        n += 1
+    return kept
 
 
 def _main_part_first(tokens: list[Token]) -> list[Token]:

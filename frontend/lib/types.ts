@@ -95,7 +95,7 @@ export type Quote = {
 
 /** Old is null if something was added, new if it was removed. */
 export type Difference = {
-  kind: "amount" | "strength" | "negation" | "condition" | "exception" | "obligation";
+  kind: "amount" | "strength" | "negation" | "condition" | "exception" | "item" | "obligation";
   old: Quote | null;
   new: Quote | null;
   material: boolean;

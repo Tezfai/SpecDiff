@@ -1,0 +1,25 @@
+{
+"synthetic": true,
+"pairs": [
+{"old": "The building is locked at 20:00.", "new": "The building is locked at 21:30.", "verdict": "material", "types": ["threshold"]},
+{"old": "The building is locked at 20:00.", "new": "The building is locked at 8 p.m.", "verdict": "non_material", "types": []},
+{"old": "Fire extinguishers are inspected yearly.", "new": "Fire extinguishers are inspected quarterly.", "verdict": "material", "types": ["threshold"]},
+{"old": "Emergency exits are checked weekly.", "new": "Emergency exits are checked every 7 days.", "verdict": "uncertain", "types": []},
+{"old": "Visitors shall sign in at reception.", "new": "Visitors shall sign in at reception and wear a badge.", "verdict": "material", "types": ["behavior"]},
+{"old": "Visitors shall be accompanied by their host.", "new": "Their host shall accompany visitors.", "verdict": "non_material", "types": []},
+{"old": "Smoking is allowed in the courtyard.", "new": "Smoking is allowed in the courtyard and on the roof terrace.", "verdict": "material", "types": ["scope"]},
+{"old": "Bicycles may be parked in the garage.", "new": "Bicycles and scooters may be parked in the garage.", "verdict": "material", "types": ["scope"]},
+{"old": "The facility manager keeps the keys.", "new": "The facility manager is responsible for keeping the keys.", "verdict": "non_material", "types": []},
+{"old": "Deliveries go to the loading bay.", "new": "Deliveries go to the loading bay, not to reception.", "verdict": "non_material", "types": []},
+{"old": "The server room shall be entered by technicians.", "new": "The server room shall be entered only by technicians.", "verdict": "material", "types": ["condition"]},
+{"old": "Meeting rooms can be booked by employees.", "new": "Meeting rooms can be booked by employees and tenants.", "verdict": "material", "types": ["scope"]},
+{"old": "Waste is separated into paper, glass and plastic.", "new": "Waste is separated into paper, glass, plastic and metal.", "verdict": "material", "types": ["behavior"]},
+{"old": "Heating is reduced at night.", "new": "Heating is reduced at night and at weekends.", "verdict": "material", "types": ["condition"]},
+{"old": "Lost items are kept for a reasonable time.", "new": "Lost items are kept for an appropriate time.", "verdict": "uncertain", "types": []},
+{"old": "Damage must be reported and documented.", "new": "Damage must be documented and reported.", "verdict": "non_material", "types": []},
+{"old": "Elevators are serviced by a certified company.", "new": "Elevators are serviced by a certified company at least four times a year.", "verdict": "material", "types": ["threshold"]},
+{"old": "The alarm is tested on the first Monday of each month.", "new": "The alarm is tested on the first Monday of every month.", "verdict": "non_material", "types": []},
+{"old": "Access cards are personal.", "new": "Access cards are personal and must not be shared.", "verdict": "material", "types": ["behavior"]},
+{"old": "The Facility Management Team (FMT) handles repairs.", "new": "The Facility Management Team handles repairs.", "verdict": "non_material", "types": []}
+]
+}

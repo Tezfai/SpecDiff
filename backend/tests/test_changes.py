@@ -107,6 +107,70 @@ def shown(item: Difference) -> Shown:
             "Tickets shall be checked. Inspectors shall photograph damage.",
             ("obligation", None, "Inspectors shall photograph damage", None),
         ),
+        (
+            "Goods are accepted between 07:00 and 15:00.",
+            "Goods are accepted between 07:00 and 13:00.",
+            ("amount", "15:00", "13:00", None),
+        ),
+        ("The desk opens at 8 am.", "The desk opens at 8 pm.", ("amount", "8 am", "8 pm", None)),
+        ("Open 09:00-17:00.", "Open 09:00-16:30.", ("amount", "17:00", "16:30", None)),
+        (
+            "The desk closes at 15:00 CET.",
+            "The desk closes at 14:00 CET.",
+            ("amount", "15:00", "14:00", None),
+        ),
+        (
+            "Rights are reviewed annually.",
+            "Rights are reviewed every six months.",
+            ("amount", "annually", "every six months", None),
+        ),
+        (
+            "Reports are sent monthly.",
+            "Reports are sent quarterly.",
+            ("amount", "monthly", "quarterly", None),
+        ),
+        (
+            "Audit it at least twice a year.",
+            "Audit it at least 4 times a year.",
+            ("amount", "at least twice a year", "at least 4 times a year", None),
+        ),
+        ("Take it twice daily.", "Take it daily.", ("amount", "twice daily", "daily", None)),
+        (
+            "Accept cards and cash.",
+            "Accept cards, cash and vouchers.",
+            ("item", None, "vouchers", None),
+        ),
+        (
+            "Accept cards, vouchers or cash.",
+            "Accept cards or cash.",
+            ("item", "vouchers", None, None),
+        ),
+        ("Goats are weighed.", "Cows and goats are weighed.", ("item", None, "Cows", None)),
+        (
+            "A code is required for remote access.",
+            "A code is required for remote access, email and all administrator accounts.",
+            ("item", None, "email and all administrator accounts", None),
+        ),
+        (
+            '"Defect" means any failure of a Product to meet its specification.',
+            '"Defect" means any failure of a Product or its packaging to meet its specification.',
+            ("item", None, "its packaging", None),
+        ),
+        (
+            "Encrypt always and log every access.",
+            "Encrypt always, log every access and delete after 90 days.",
+            ("item", None, "delete after 90 days", None),
+        ),
+        (
+            "Partial deliveries are accepted.",
+            "Partial deliveries are accepted only with the prior agreement of the buyer.",
+            ("condition", None, "only with the prior agreement of the buyer", None),
+        ),
+        (
+            "Keys shall not be copied without written approval.",
+            "Keys shall not be copied.",
+            ("condition", "without written approval", None, None),
+        ),
     ],
 )
 def test_one_proven_change(old: str, new: str, expected: Shown) -> None:
@@ -133,6 +197,19 @@ def test_one_proven_change(old: str, new: str, expected: Shown) -> None:
             "The user's multi-factor code shall work.",
             "The user\u2019s multi factor code shall work.",
         ),
+        ("Open until 4 pm.", "Open until 16:00."),
+        ("Open until 4 p.m. on Mondays.", "Open until 4 pm on Mondays."),
+        ("Reports are sent monthly.", "Reports are sent every month."),
+        ("Tanks are emptied every 14 days.", "Tanks are emptied every 2 weeks."),
+        ("Review it at least once a year.", "Review it at least once every year."),
+        ("The Safety Officer (SO) decides.", "The Safety Officer decides."),
+        ("The Head of Security (HS) decides.", "The Head of Security decides."),
+        ("The Supplier shall bear the costs.", "The costs shall be borne by the Supplier."),
+        (
+            "Finance shall pay invoices within 30 days.",
+            "Invoices shall be paid by finance within 30 days.",
+        ),
+        ("Staff shall not copy keys.", "Keys shall not be copied by staff."),
     ],
 )
 def test_rewording_with_the_same_meaning(old: str, new: str) -> None:
@@ -170,7 +247,39 @@ def test_rewording_with_the_same_meaning(old: str, new: str) -> None:
             "It shall log in users. It shall record the time.",
             "It shall log in users and record the time.",
         ),
+        ("Open until 3:00.", "Open until 15:00."),
+        ("Closed from 24:00.", "Closed from 00:00."),
+        ("Open until 15:00 CET.", "Open until 14:00 UTC."),
+        ("Call by 12:00.", "Call by noon."),
+        ("Call by 17:00.", "Call by the end of the working day."),
+        ("Check it monthly.", "Check it every 30 days."),
+        ("Check it monthly.", "Check it every 4 weeks."),
+        ("Check it twice a year.", "Check it every 6 months."),
+        ("Check it once a year.", "Check it every 12 months."),
+        ("Meet every second week.", "Meet every fortnight."),
+        ("Make 3 checks every 2 hours.", "Make 6 checks every 4 hours."),
+        ("Pay 50 euros daily.", "Pay 350 euros weekly."),
+        ("Check it every 5 days.", "Check it at intervals of 5 days."),
+        ("Follow the terms.", "Follow the terms and conditions."),
+        ("Accept cards.", "Accept cards and not cash."),
+        ("A quorum shall vote.", "A quorum, or minimum number, shall vote."),
+        ("The CISO signs and files it.", "The CISO, the head of security, signs and files it."),
+        ("The CISO and the board sign.", "The CISO, the head of security, and the board sign."),
+        ("Keep paper and glass.", "Keep paper and brown glass."),
+        ("Reports shall be sent.", "Reports shall be sent without exception."),
+        (
+            "It shall record the time. It shall log in users.",
+            "It shall log in users and record the time.",
+        ),
+        ("Each guard shall open one door.", "One door shall be opened by each guard."),
+        ("The fee (EUR) is fixed.", "The fee is fixed."),
         # Different, but the rules cannot be sure of it. Hiding the change would be wrong.
+        ("Meet half-yearly.", "Meet yearly."),
+        ("The buyer shall pay the seller.", "The seller shall pay the buyer."),
+        ("The buyer shall bear the costs.", "The costs shall be borne by the seller."),
+        ("Staff shall open doors.", "Doors shall be closed by staff."),
+        ("Accept cards or cash.", "Accept cards and cash and vouchers."),
+        ("The fee (EUR) is fixed.", "The fee (USD) is fixed."),
         ("Encrypt US data.", "Encrypt us data."),
         ("Stay above -5 degrees.", "Stay above 5 degrees."),
         ("Use version 1.2.3.", "Use version 1.3.0."),
@@ -209,6 +318,14 @@ def test_a_proven_change_does_not_hide_other_wording() -> None:
     assert assess("Guests may smoke.", "Guests shall not smoke.").explained
 
 
+def test_a_longer_list_is_fully_explained() -> None:
+    """Commas and "and" moved only because the list became longer."""
+    result = assess("Keep a phone and a badge.", "Keep a phone, a badge and a key.")
+    assert (result.verdict, result.explained) == ("material", True)
+    mixed = assess("Keep a phone and a badge.", "Carry a phone, a badge and a key.")
+    assert mixed.verdict == "uncertain"
+
+
 def test_equal_text_needs_no_rules() -> None:
     assert assess("Anything at all", "Anything at all") == Assessment("non_material", (), True)
 
@@ -240,7 +357,9 @@ def test_an_unclear_place_is_quoted_as_the_whole_requirement() -> None:
 WORDS = (
     "the a user system shall must should may not never no if when unless after before within at "
     "most least more than up to exceed 5 10 60 1.5 1,000 minutes hour days percent % $ or and , . "
-    "; ( ) - between per every each twice one 2027-03-05 5 March 2027 required is are lock log"
+    "; ( ) - between per every each twice one 2027-03-05 5 March 2027 required is are lock log "
+    "logged by only with approval cards cash or times daily monthly year 3:00 15:00 8 am "
+    "pm CET (LU) users"
 ).split()
 
 
@@ -287,6 +406,14 @@ def test_rules_that_hold_for_any_text() -> None:
         "* ",
         "\u00e9",
         "5 or ",
+        "a and ",
+        "a, ",
+        "log and b, ",
+        "every 5 days ",
+        "12:00 ",
+        "twice a ",
+        "by a ",
+        "A (A) ",
     ],
 )
 def test_hostile_text_finishes_quickly(piece: str) -> None:

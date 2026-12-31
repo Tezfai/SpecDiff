@@ -143,7 +143,7 @@ def test_the_schema_follows_the_strict_rules_of_openai() -> None:
 @pytest.mark.parametrize(
     ("old", "new", "expected"),
     [
-        ("Staff may open the safe.", "Staff and guests may open the safe.", True),
+        ("Staff may open the safe.", "Guests may open the safe.", True),
         ("Reply in 5 minutes.", "Reply in 9 minutes.", False),
         ("Reply in 60 seconds.", "Reply in 1 minute.", False),
         ("Staff may open " + "a " * (MAX_TEXT // 2), "Guests may open the safe.", False),

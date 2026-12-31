@@ -90,7 +90,8 @@ METHODS: tuple[tuple[str, str, Literal["baseline", "rules", "ai"], bool], ...] =
 MODEL_RUNS = EVALS / "model-results.json"
 SEARCH_RUN = EVALS / "search-results.json"
 IMPACT_RUNS = EVALS / "impact-results.json"
-CHANGE_SPLITS = ("heldout", "heldout-2")
+# The misses of `heldout` have been read, and its pairs helped to choose the rules.
+CHANGE_SPLITS = ("heldout-2", "heldout-3")
 # The first set, `heldout`, led to a fix, so it is no longer unseen and is left out here.
 LIBRARY_SPLIT = "heldout-2"
 RETRIEVAL_SPLIT = "heldout-2"

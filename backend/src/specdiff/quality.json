@@ -1,5 +1,5 @@
 {
- "model_measured_on": "2026-12-26",
+ "model_measured_on": "2026-12-30",
  "limits": "These documents are synthetic. An AI agent wrote and labeled them, and no person has reviewed the labels. The numbers show how the method works, not how well it does on your documents.",
  "measurements": [
   {
@@ -7,35 +7,35 @@
    "title": "Finding changes that alter the meaning",
    "measure": "Share of real changes found",
    "target": 0.95,
-   "cases": "61 real changes among 105 sentence pairs",
+   "cases": "59 real changes among 105 sentence pairs",
    "results": [
     {
      "system": "Any difference in the text",
      "role": "baseline",
      "value": 1.0,
-     "counts": "61 of 61",
-     "mistakes": "0 called harmless, 44 false alarms"
+     "counts": "59 of 59",
+     "mistakes": "0 called harmless, 46 false alarms"
     },
     {
      "system": "Different numbers",
      "role": "baseline",
-     "value": 0.2787,
-     "counts": "17 of 61",
-     "mistakes": "44 called harmless, 1 false alarm"
+     "value": 0.1864,
+     "counts": "11 of 59",
+     "mistakes": "48 called harmless, 4 false alarms"
     },
     {
      "system": "SpecDiff, rules only",
      "role": "rules",
-     "value": 0.4918,
-     "counts": "30 of 61",
+     "value": 0.6102,
+     "counts": "36 of 59",
      "mistakes": "0 called harmless, 0 false alarms"
     },
     {
      "system": "SpecDiff, rules and gpt-6-luna",
      "role": "ai",
      "value": 1.0,
-     "counts": "61 of 61",
-     "mistakes": "0 called harmless, 1 false alarm"
+     "counts": "59 of 59",
+     "mistakes": "0 called harmless, 5 false alarms"
     }
    ],
    "note": "The rules leave what they cannot prove to the model or to a person. For the model, this is the worst of its runs."
@@ -45,34 +45,34 @@
    "title": "Recognizing text that was only reworded",
    "measure": "Share of harmless edits recognized",
    "target": null,
-   "cases": "34 harmless edits among the same pairs",
+   "cases": "35 harmless edits among the same pairs",
    "results": [
     {
      "system": "Any difference in the text",
      "role": "baseline",
      "value": 0.0,
-     "counts": "0 of 34",
+     "counts": "0 of 35",
      "mistakes": null
     },
     {
      "system": "Different numbers",
      "role": "baseline",
-     "value": 0.9706,
-     "counts": "33 of 34",
+     "value": 0.9429,
+     "counts": "33 of 35",
      "mistakes": null
     },
     {
      "system": "SpecDiff, rules only",
      "role": "rules",
-     "value": 0.3235,
-     "counts": "11 of 34",
+     "value": 0.3143,
+     "counts": "11 of 35",
      "mistakes": null
     },
     {
      "system": "SpecDiff, rules and gpt-6-luna",
      "role": "ai",
-     "value": 0.9412,
-     "counts": "32 of 34",
+     "value": 0.9143,
+     "counts": "32 of 35",
      "mistakes": null
     }
    ],
@@ -190,7 +190,7 @@
      "role": "rules",
      "value": 0.8429,
      "counts": "59 of 70",
-     "mistakes": "0 real changes hidden, 17 shown as a question"
+     "mistakes": "0 real changes hidden, 11 shown as a question"
     }
    ],
    "note": "The documents are a retention standard, a travel policy, a hosting agreement and an incident procedure of a company that does not exist. Without a model, SpecDiff asks a person about changes that its rules cannot prove. Its first try also raised 9 unchanged clauses, only because their numbers moved. That was found and fixed with two other documents."
@@ -231,13 +231,13 @@
    "title": "Quoting changed words at their exact place",
    "measure": "Share of quotes found again in the original file",
    "target": 1.0,
-   "cases": "134 quotes in 32 pairs of documents",
+   "cases": "167 quotes in 32 pairs of documents",
    "results": [
     {
      "system": "SpecDiff",
      "role": "rules",
      "value": 1.0,
-     "counts": "134 of 134",
+     "counts": "167 of 167",
      "mistakes": null
     }
    ],
@@ -331,9 +331,9 @@
  },
  "model_speed": {
   "model": "gpt-6-luna",
-  "calls": 240,
-  "dollars_per_call": 0.000101,
-  "median_seconds": 1.24
+  "calls": 210,
+  "dollars_per_call": 0.00011,
+  "median_seconds": 1.35
  },
  "not_measured": [
   {

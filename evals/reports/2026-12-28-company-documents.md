@@ -57,6 +57,8 @@ became two, and a pair that SpecDiff was not sure belongs together.
 
 These are 26 cases by one author. One different answer moves the result by 4 points.
 
+**Newer rules prove more:** see [2026-12-30](2026-12-30-better-rules.md). This report is about the rules of its day.
+
 ## What is still open
 
 - **17 of 59 real changes are questions.** In `dev`, where the cases were read, the rules could not prove changes that are only in words, such as

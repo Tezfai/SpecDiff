@@ -70,8 +70,9 @@ class Office:
             "new_places": [x["place"] for x in row["new"]],
             "repository": self.repository,
         }
-        found = self.post("affected").json()["results"]
-        self.pieces = {x["path"]: x["chunk_id"] for x in found}
+        found = self.post("affected")
+        assert found.status_code == 200, found.text
+        self.pieces = {x["path"]: x["chunk_id"] for x in found.json()["results"]}
 
     def post(self, path: str, client: TestClient | None = None, **more: Any) -> httpx2.Response:
         who = client or self.client

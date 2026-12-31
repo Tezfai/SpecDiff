@@ -1,0 +1,25 @@
+{
+"synthetic": true,
+"pairs": [
+{"old": "Core working hours are from 09:30 to 15:30.", "new": "Core working hours are from 10:00 to 15:00.", "verdict": "material", "types": ["threshold"]},
+{"old": "Employees may work from home on two days a week.", "new": "Employees may work from home on three days a week.", "verdict": "material", "types": ["threshold"]},
+{"old": "Salaries are paid monthly.", "new": "Salaries are paid every two weeks.", "verdict": "material", "types": ["threshold"]},
+{"old": "Performance reviews take place annually.", "new": "Performance reviews take place every year.", "verdict": "non_material", "types": []},
+{"old": "This handbook applies to full-time and part-time employees.", "new": "This handbook applies to full-time and part-time employees, interns and agency workers.", "verdict": "material", "types": ["scope"]},
+{"old": "Sick leave must be reported to the line manager.", "new": "Sick leave must be reported to the line manager and the HR department.", "verdict": "material", "types": ["behavior"]},
+{"old": "Unused leave expires at the end of March.", "new": "Unused leave lapses at the end of March.", "verdict": "non_material", "types": []},
+{"old": "Overtime is compensated.", "new": "Overtime is compensated only if the line manager approved it in advance.", "verdict": "material", "types": ["condition"]},
+{"old": "Overtime is paid.", "new": "Overtime is paid only with written approval from the line manager.", "verdict": "material", "types": ["condition"]},
+{"old": "The company provides a laptop, a phone and a headset.", "new": "The company provides a laptop and a headset.", "verdict": "material", "types": ["behavior"]},
+{"old": "The HR department shall keep personnel files.", "new": "Personnel files shall be kept by the HR department.", "verdict": "non_material", "types": []},
+{"old": "New employees receive a mentor.", "new": "New employees are assigned a mentor.", "verdict": "non_material", "types": []},
+{"old": "Employees shall lock their screens when leaving the desk.", "new": "Employees shall lock their screens whenever they leave the desk.", "verdict": "non_material", "types": []},
+{"old": "\"Dependant\" means a spouse or a child of an employee.", "new": "\"Dependant\" means a spouse, a child or a parent of an employee.", "verdict": "material", "types": ["scope"]},
+{"old": "The notice period is three months.", "new": "The notice period is six weeks.", "verdict": "material", "types": ["threshold"]},
+{"old": "Travel is booked by the office team.", "new": "Travel is booked by the travel agency.", "verdict": "material", "types": ["behavior"]},
+{"old": "Employees should take breaks from time to time.", "new": "Employees should take regular breaks.", "verdict": "uncertain", "types": []},
+{"old": "The Works Council must be consulted.", "new": "The Works Council (WC) must be consulted.", "verdict": "non_material", "types": []},
+{"old": "The canteen is open to staff and visitors.", "new": "The canteen is open to visitors and staff.", "verdict": "non_material", "types": []},
+{"old": "Bonuses are paid at the discretion of the board.", "new": "Bonuses are paid in accordance with the bonus plan.", "verdict": "material", "types": ["condition"]}
+]
+}
