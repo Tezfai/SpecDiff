@@ -9,12 +9,15 @@ Usage: uv run --project backend python evals/publish.py [--check]
        uv run --project backend python evals/publish.py --model-runs FILE...
        uv run --project backend python evals/publish.py --search-run FILE [PAID]
        uv run --project backend python evals/publish.py --impact-runs FILE...
+       uv run --project backend python evals/publish.py --ebt-runs FILE FILE
 
 `--check` only compares, and fails if the published file is out of date.
 `--model-runs` first replaces the recorded results with these files from evals/runs. `--search-run`
 does the same for search by meaning, with one file of `run_retrieval.py --embedder`. If all its
 vectors were known already, PAID is the earlier run that asked the model for them. And
 `--impact-runs` for the check of suggested files, with one file of `run_impact.py --model` per set.
+`--ebt-runs` takes one file of `run_ebt.py` without and one with `--libraries`. They are free, but
+the public dataset is not in this repository, so its totals are recorded too.
 """
 
 import importlib.metadata
@@ -34,6 +37,7 @@ from run_changes import measure as measure_changes
 from run_company import SYSTEMS as COMPANY_SYSTEMS
 from run_company import load_cases as load_company
 from run_company import measure as measure_company
+from run_ebt import SHA256 as EBT_FILES
 from run_impact import (
     by_the_earlier_amount,
     by_trusting_the_search,
@@ -90,6 +94,7 @@ METHODS: tuple[tuple[str, str, Literal["baseline", "rules", "ai"], bool], ...] =
 MODEL_RUNS = EVALS / "model-results.json"
 SEARCH_RUN = EVALS / "search-results.json"
 IMPACT_RUNS = EVALS / "impact-results.json"
+EBT_RUNS = EVALS / "ebt-results.json"
 # The misses of `heldout` have been read, and its pairs helped to choose the rules.
 CHANGE_SPLITS = ("heldout-2", "heldout-3")
 # The first set, `heldout`, led to a fix, so it is no longer unseen and is left out here.
@@ -97,8 +102,9 @@ LIBRARY_SPLIT = "heldout-2"
 RETRIEVAL_SPLIT = "heldout-2"
 IMPACT_SPLITS = ("heldout-2", "heldout-3")
 LIMITS = (
-    "These documents are synthetic. An AI agent wrote and labeled them, and no person has reviewed "
-    "the labels. The numbers show how the method works, not how well it does on your documents."
+    "Except for one public dataset, which is named, these documents are synthetic. An AI agent "
+    "wrote and labeled them, and no person has reviewed the labels. The numbers show how the "
+    "method works, not how well it does on your documents."
 )
 
 
@@ -214,6 +220,40 @@ def load_impact_runs() -> list[dict[str, Any]]:
             f"The recorded check of suggested files does not fit any more. Run evals/run_impact.py "
             f"--model again for {' and '.join(IMPACT_SPLITS)} (it costs money), then publish.py "
             "--impact-runs."
+        )
+    return runs
+
+
+def record_ebt_runs(paths: list[str]) -> None:
+    runs = [json.loads(Path(name).read_text(encoding="utf-8")) for name in paths]
+    runs.sort(key=lambda run: bool(run["libraries"]))
+    if [bool(run["libraries"]) for run in runs] != [False, True]:
+        raise SystemExit("Give one run without and one with --libraries.")
+    kept = ("date", "source", "sha256", "versions", "libraries", "files", "pieces", "requirements")
+    recorded = [
+        {key: run[key] for key in kept}
+        | {
+            "results": {
+                kind: {
+                    title: {key: value for key, value in table.items() if key != "ranks"}
+                    for title, table in tables.items()
+                }
+                for kind, tables in run["results"].items()
+            }
+        }
+        for run in runs
+    ]
+    EBT_RUNS.write_text(json.dumps(recorded, indent=1) + "\n", encoding="utf-8", newline="\n")
+
+
+def load_ebt_runs() -> list[dict[str, Any]]:
+    runs: list[dict[str, Any]] = json.loads(EBT_RUNS.read_text(encoding="utf-8"))
+    versions = [INDEXER_VERSION, CLUES_VERSION, SEARCH_VERSION]
+    if any(run["versions"] != versions or run["sha256"] != EBT_FILES for run in runs):
+        raise SystemExit(
+            "The recorded results on EBT are for another version of the search. Run "
+            "evals/run_ebt.py again, without and with --libraries (it is free), then publish.py "
+            "--ebt-runs."
         )
     return runs
 
@@ -490,6 +530,37 @@ def search_method(
     )
 
 
+def public_benchmark(runs: list[dict[str, Any]]) -> Measurement:
+    alone, hidden = runs
+    results = []
+    for key, system, role, asks_model in METHODS:
+        if asks_model:
+            continue
+        table, among = (run["results"]["tests"][key] for run in (alone, hidden))
+        mistakes = f"{among['found in the first 10']} when hidden among library code"
+        results.append(
+            share(system, role, table["found in the first 10"], table["links"], mistakes)
+        )
+    table = alone["results"]["tests"]["search"]
+    low, high = (round(100 * x) for x in table["95% interval of recall@10"])
+    code = alone["results"]["code through a test"]["search"]
+    return Measurement(
+        id="public",
+        title="Finding the tests of a requirement in a public dataset",
+        measure="Share of the tests that belong to a requirement among the first 10 files",
+        target=0.80,
+        cases=f"{table['links']} links of {table['requirements']} requirements to tests, "
+        f"{alone['files']} files",
+        results=tuple(results),
+        note="EBT, by Cleland-Huang, Chang and Christensen (2003). People made its links, not the "
+        f"author of SpecDiff. SpecDiff reaches the target ({low}% to {high}% is plausible), but it "
+        "is not better than simple search here. There are few files, so each method was also tried "
+        "with them hidden among the code of real libraries. The dataset links code only to tests. "
+        "Of the code that belongs to a requirement through a test, SpecDiff finds "
+        f"{code['found in the first 10']} of {code['links']}.",
+    )
+
+
 def only_once() -> Measurement:
     names = {"trying again": ("Trying again after a failure", "baseline")}
     results = []
@@ -603,7 +674,7 @@ def build() -> Quality:
             )
     if {run["split"] for run in runs} != set(CHANGE_SPLITS):
         raise SystemExit(f"Record model results for each of {CHANGE_SPLITS}.")
-    search, impact = load_search_run(), load_impact_runs()
+    search, impact, ebt = load_search_run(), load_impact_runs(), load_ebt_runs()
     # These wait for databases of their own, so they do not have to wait for each other.
     with ThreadPoolExecutor(3) as pool:
         waiting = pool.submit(affected, search), pool.submit(checking, impact)
@@ -618,6 +689,7 @@ def build() -> Quality:
             *changes(runs),
             matching(),
             found,
+            public_benchmark(ebt),
             checked,
             company_documents(),
             recognition(),
@@ -638,11 +710,6 @@ def build() -> Quality:
                 reason="Needs a repository made for testing",
             ),
             NotMeasured(
-                title="Results on a public benchmark",
-                target="None set",
-                reason="Needs one whose license allows it",
-            ),
-            NotMeasured(
                 title="Results on real documents, labeled by people",
                 target="The same targets as above",
                 reason="Needs real documents and reviewers",
@@ -659,6 +726,8 @@ def main() -> int:
         record_search_run(options[1], options[-1])
     elif options[:1] == ["--impact-runs"] and options[1:]:
         record_impact_runs(options[1:])
+    elif options[:1] == ["--ebt-runs"] and len(options) == 3:
+        record_ebt_runs(options[1:])
     elif options not in ([], ["--check"]):
         print(__doc__)
         return 2

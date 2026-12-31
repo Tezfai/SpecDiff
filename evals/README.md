@@ -25,6 +25,8 @@ retrieval/heldout-3/  written for the check of suggested files, with many remove
 model-results.json    recorded results of the real model, for the metrics screen
 search-results.json   the same for search by meaning
 impact-results.json   the same for the check of suggested files
+ebt-results.json      recorded totals on the public dataset EBT
+datasets/             texts of public datasets (git-ignored)
 run_alignment.py      matching of requirements across versions
 run_changes.py        telling real changes from rewording, rules only
 run_company.py        comparing whole Word documents, from the file to the rows on the screen. `--model` also asks a real model about
@@ -34,6 +36,8 @@ run_retrieval.py      finding the code, tests and documents that a change affect
                       search by meaning; with `openai` it costs money and needs the user's permission
 run_impact.py         telling which suggested files are really affected; needs PostgreSQL. Without `--model` it measures two simpler
                       methods and prints the highest cost of asking; with it, it costs money and needs the user's permission
+run_ebt.py            the search on EBT, a public dataset with links made by people; needs PostgreSQL. `--download` fetches it. Do not
+                      read which links are missed
 run_issues.py         whether an approved issue is created exactly once when attempts fail; needs PostgreSQL. GitHub is a stand-in
 publish.py            measures again and writes what the metrics screen shows; `--check` only compares
 run_model.py          the same as run_changes.py with a real model; costs money and needs the user's permission
@@ -55,6 +59,8 @@ python -m uv run --project backend python evals/publish.py
 After new runs of the real model, give their files to `publish.py --model-runs`. It keeps the worst of several runs of one set.
 A run of `run_retrieval.py heldout-2 --embedder openai` goes to `publish.py --search-run`. Its vectors are kept in `runs/vectors.sqlite`,
 so the same texts are paid for only once. If a newer run sent nothing, name the run that paid as a second file: its cost and waiting time are shown. Runs of `run_impact.py --model` on `heldout-2` and `heldout-3` go to `publish.py --impact-runs`.
+
+Runs of `run_ebt.py`, one without and one with `--libraries`, go to `publish.py --ebt-runs`.
 
 All documents here and in LedgerLite are synthetic. An AI agent wrote and labeled them, the same agent that wrote the
 matching code, and no person has reviewed the labels yet. Results show how the code behaves on these cases. They are

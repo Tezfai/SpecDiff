@@ -1,6 +1,6 @@
 {
  "model_measured_on": "2026-12-30",
- "limits": "These documents are synthetic. An AI agent wrote and labeled them, and no person has reviewed the labels. The numbers show how the method works, not how well it does on your documents.",
+ "limits": "Except for one public dataset, which is named, these documents are synthetic. An AI agent wrote and labeled them, and no person has reviewed the labels. The numbers show how the method works, not how well it does on your documents.",
  "measurements": [
   {
    "id": "changes",
@@ -139,6 +139,37 @@
     }
    ],
    "note": "Each small project is hidden among the code of 6 real libraries, about 11,000 pieces in all. The libraries are about other subjects, so a large real project may be harder. The list usually has more results than affected places, so a person must check it. These projects were written later. On the first ones, SpecDiff found 64 of 69 without a model. The model searches by meaning, which is off until you choose one."
+  },
+  {
+   "id": "public",
+   "title": "Finding the tests of a requirement in a public dataset",
+   "measure": "Share of the tests that belong to a requirement among the first 10 files",
+   "target": 0.8,
+   "cases": "51 links of 39 requirements to tests, 75 files",
+   "results": [
+    {
+     "system": "Counting shared words",
+     "role": "baseline",
+     "value": 0.8824,
+     "counts": "45 of 51",
+     "mistakes": "42 when hidden among library code"
+    },
+    {
+     "system": "PostgreSQL text search",
+     "role": "baseline",
+     "value": 0.9216,
+     "counts": "47 of 51",
+     "mistakes": "42 when hidden among library code"
+    },
+    {
+     "system": "SpecDiff",
+     "role": "rules",
+     "value": 0.8627,
+     "counts": "44 of 51",
+     "mistakes": "41 when hidden among library code"
+    }
+   ],
+   "note": "EBT, by Cleland-Huang, Chang and Christensen (2003). People made its links, not the author of SpecDiff. SpecDiff reaches the target (74% to 96% is plausible), but it is not better than simple search here. There are few files, so each method was also tried with them hidden among the code of real libraries. The dataset links code only to tests. Of the code that belongs to a requirement through a test, SpecDiff finds 58 of 188."
   },
   {
    "id": "checking",
@@ -340,11 +371,6 @@
    "title": "Creating an issue on the real GitHub",
    "target": "Exactly one",
    "reason": "Needs a repository made for testing"
-  },
-  {
-   "title": "Results on a public benchmark",
-   "target": "None set",
-   "reason": "Needs one whose license allows it"
   },
   {
    "title": "Results on real documents, labeled by people",

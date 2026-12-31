@@ -1,0 +1,235 @@
+[
+ {
+  "date": "2026-12-31T02:17:16+00:00",
+  "source": "https://huggingface.co/datasets/thearod5/ebt/resolve/caa5f574fa1dacc308db6b74f243652ed69181e0",
+  "sha256": {
+   "artifacts.csv": "f47ff6a3f80bd6bc2e6967c166d552ee1a125b34d0f47b2c4217ea97364f89a2",
+   "traces.csv": "bb6d001d88812322876f0d078a5638ac5127bf278b91d7014a2c3d21537fe21a"
+  },
+  "versions": [
+   "repository-v1",
+   "clues-v1",
+   "search-v2"
+  ],
+  "libraries": {},
+  "files": 75,
+  "pieces": 127,
+  "requirements": 41,
+  "results": {
+   "tests": {
+    "shared words": {
+     "found in the first 5": 40,
+     "found in the first 10": 45,
+     "found in the first 20": 48,
+     "links": 51,
+     "requirements": 39,
+     "recall@10": 0.8824,
+     "95% interval of recall@10": [
+      0.776,
+      0.962
+     ],
+     "MRR": 0.674,
+     "MAP": 0.677,
+     "files listed, on average": 17.2
+    },
+    "plain text search": {
+     "found in the first 5": 40,
+     "found in the first 10": 47,
+     "found in the first 20": 49,
+     "links": 51,
+     "requirements": 39,
+     "recall@10": 0.9216,
+     "95% interval of recall@10": [
+      0.82,
+      1.0
+     ],
+     "MRR": 0.704,
+     "MAP": 0.707,
+     "files listed, on average": 18.0
+    },
+    "search": {
+     "found in the first 5": 40,
+     "found in the first 10": 44,
+     "found in the first 20": 48,
+     "links": 51,
+     "requirements": 39,
+     "recall@10": 0.8627,
+     "95% interval of recall@10": [
+      0.744,
+      0.96
+     ],
+     "MRR": 0.668,
+     "MAP": 0.66,
+     "files listed, on average": 15.4
+    }
+   },
+   "code through a test": {
+    "shared words": {
+     "found in the first 5": 28,
+     "found in the first 10": 60,
+     "found in the first 20": 84,
+     "links": 188,
+     "requirements": 36,
+     "recall@10": 0.3191,
+     "95% interval of recall@10": [
+      0.241,
+      0.401
+     ],
+     "MRR": 0.261,
+     "MAP": 0.163,
+     "files listed, on average": 17.0
+    },
+    "plain text search": {
+     "found in the first 5": 22,
+     "found in the first 10": 40,
+     "found in the first 20": 78,
+     "links": 188,
+     "requirements": 36,
+     "recall@10": 0.2128,
+     "95% interval of recall@10": [
+      0.146,
+      0.279
+     ],
+     "MRR": 0.218,
+     "MAP": 0.133,
+     "files listed, on average": 17.9
+    },
+    "search": {
+     "found in the first 5": 26,
+     "found in the first 10": 58,
+     "found in the first 20": 83,
+     "links": 188,
+     "requirements": 36,
+     "recall@10": 0.3085,
+     "95% interval of recall@10": [
+      0.226,
+      0.399
+     ],
+     "MRR": 0.22,
+     "MAP": 0.154,
+     "files listed, on average": 15.4
+    }
+   }
+  }
+ },
+ {
+  "date": "2026-12-31T02:18:16+00:00",
+  "source": "https://huggingface.co/datasets/thearod5/ebt/resolve/caa5f574fa1dacc308db6b74f243652ed69181e0",
+  "sha256": {
+   "artifacts.csv": "f47ff6a3f80bd6bc2e6967c166d552ee1a125b34d0f47b2c4217ea97364f89a2",
+   "traces.csv": "bb6d001d88812322876f0d078a5638ac5127bf278b91d7014a2c3d21537fe21a"
+  },
+  "versions": [
+   "repository-v1",
+   "clues-v1",
+   "search-v2"
+  ],
+  "libraries": {
+   "alembic": "1.20.1",
+   "fastapi": "0.168.4",
+   "pydantic": "2.14.4",
+   "sqlalchemy": "2.1.10",
+   "starlette": "1.11.2",
+   "uvicorn": "0.58.0"
+  },
+  "files": 75,
+  "pieces": 10714,
+  "requirements": 41,
+  "results": {
+   "tests": {
+    "shared words": {
+     "found in the first 5": 39,
+     "found in the first 10": 42,
+     "found in the first 20": 44,
+     "links": 51,
+     "requirements": 39,
+     "recall@10": 0.8235,
+     "95% interval of recall@10": [
+      0.678,
+      0.938
+     ],
+     "MRR": 0.617,
+     "MAP": 0.621,
+     "files listed, on average": 17.1
+    },
+    "plain text search": {
+     "found in the first 5": 33,
+     "found in the first 10": 42,
+     "found in the first 20": 44,
+     "links": 51,
+     "requirements": 39,
+     "recall@10": 0.8235,
+     "95% interval of recall@10": [
+      0.69,
+      0.927
+     ],
+     "MRR": 0.574,
+     "MAP": 0.576,
+     "files listed, on average": 15.5
+    },
+    "search": {
+     "found in the first 5": 36,
+     "found in the first 10": 41,
+     "found in the first 20": 43,
+     "links": 51,
+     "requirements": 39,
+     "recall@10": 0.8039,
+     "95% interval of recall@10": [
+      0.667,
+      0.913
+     ],
+     "MRR": 0.652,
+     "MAP": 0.643,
+     "files listed, on average": 17
+    }
+   },
+   "code through a test": {
+    "shared words": {
+     "found in the first 5": 16,
+     "found in the first 10": 22,
+     "found in the first 20": 31,
+     "links": 188,
+     "requirements": 36,
+     "recall@10": 0.117,
+     "95% interval of recall@10": [
+      0.062,
+      0.183
+     ],
+     "MRR": 0.167,
+     "MAP": 0.08,
+     "files listed, on average": 17.1
+    },
+    "plain text search": {
+     "found in the first 5": 6,
+     "found in the first 10": 8,
+     "found in the first 20": 11,
+     "links": 188,
+     "requirements": 36,
+     "recall@10": 0.0426,
+     "95% interval of recall@10": [
+      0.016,
+      0.076
+     ],
+     "MRR": 0.059,
+     "MAP": 0.028,
+     "files listed, on average": 15.6
+    },
+    "search": {
+     "found in the first 5": 20,
+     "found in the first 10": 35,
+     "found in the first 20": 51,
+     "links": 188,
+     "requirements": 36,
+     "recall@10": 0.1862,
+     "95% interval of recall@10": [
+      0.121,
+      0.261
+     ],
+     "MRR": 0.199,
+     "MAP": 0.116,
+     "files listed, on average": 17
+    }
+   }
+  }
+ }
+]

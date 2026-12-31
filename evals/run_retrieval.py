@@ -24,8 +24,8 @@ import statistics
 import sys
 import time
 from array import array
-from collections.abc import Callable, Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -161,9 +161,18 @@ def library_files() -> dict[str, str]:
     return files
 
 
-@contextmanager
 def open_cases(
     split: str, *, alone: bool = False, meaning: Meaning | None = None
+) -> AbstractContextManager[list[Case]]:
+    return open_projects(read_projects(split), alone=alone, meaning=meaning)
+
+
+@contextmanager
+def open_projects(
+    projects: Iterable[tuple[str, dict[str, str], list[Change]]],
+    *,
+    alone: bool = False,
+    meaning: Meaning | None = None,
 ) -> Iterator[list[Case]]:
     others = {} if alone else library_files()
     with temporary_database() as engine, TemporaryDirectory() as folder:
@@ -175,7 +184,7 @@ def open_cases(
         _write(repo, others)
         with engine.connect() as connection:
             cases = []
-            for name, files, changes in read_projects(split):
+            for name, files, changes in projects:
                 project = _store(workspace, repo, connection, name, files)
                 if meaning is not None:
                     ready = meaning.prepare(engine, project.tenant_id, project.snapshot_id)
