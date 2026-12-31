@@ -34,6 +34,7 @@ Each method is compared with a simpler one:
 | Matching renumbered, moved, split or merged requirements, F1 ([report](evals/reports/2026-12-23-alignment.md)) | 0.256, same label | 0.949 | 0.90 |
 | Replaced document suggested, of 8 ([report](evals/reports/2026-12-24-recognition.md)) | 6, same title | 7, and 0 wrong in 22 | none set |
 | Affected code, tests and documents in the first 10 results, of 74 ([report](evals/reports/2026-12-24-new-projects.md)) | 47, counting shared words | 54 (73%), and 67 (91%) with [search by meaning](evals/reports/2026-12-25-search-by-meaning.md), which is off by default. It often suggests something when nothing is affected | 80% |
+| Places that belong to a new, short requirement in the first 10 results, of 69 ([report](evals/reports/2026-12-30-new-requirements.md)) | 48, counting shared words | 55 (80%) | 80% |
 | Tests that belong to a requirement in the first 10 files, of 51 links in the public dataset EBT ([report](evals/reports/2026-12-30-public-dataset.md)) | 47, PostgreSQL text search | 44 (86%), so **no better than simple search here** | 80% |
 | Suggested files pointed out that really need work ([report](evals/reports/2026-12-26-checking-suggestions.md)) | 20%, trusting the whole list | 97% (88 of 91) with AI, off by default; none of 88 missed | 40% |
 | Approved issues created exactly once, of 30 cases with failures ([report](evals/reports/2026-12-28-search-methods-and-issues.md)) | 12, trying again | 30, with a stand-in for GitHub | 100% |

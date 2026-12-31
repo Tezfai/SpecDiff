@@ -18,10 +18,13 @@ from specdiff.storage.embeddings import closest_pieces
 from specdiff.storage.ownership import NotFoundError
 from specdiff.storage.schema import artifact_chunk, artifact_version, repository_snapshot
 
-SEARCH_VERSION = "search-v2"
+SEARCH_VERSION = "search-v3"
 
 MAX_RESULTS = 20
 MIN_CLUES = 2  # One shared word, or one number, says too little.
+# But a new requirement is often short. Pieces with one clue may fill the list up to this length, if
+# so few pieces have the clue that all of them would fit.
+FILL_UP_TO = 10
 MAX_LINES = 3  # Shown of each piece.
 _POOL = 60  # Pieces whose single lines are looked at.
 _CLOSEST = 30  # Pieces that search by meaning may add. A starting value, not tuned.
@@ -104,7 +107,7 @@ _PIECES = sa.text(  # Every value is a parameter.
     ) AS either
     GROUP BY id, place
 ), rarity AS MATERIALIZED (
-    SELECT place, ln(1 + (SELECT pieces FROM size) / count(*)) AS value
+    SELECT place, count(*) AS pieces, ln(1 + (SELECT pieces FROM size) / count(*)) AS value
     FROM hit GROUP BY place
 ), scored AS (
     SELECT hit.id,
@@ -118,7 +121,8 @@ _PIECES = sa.text(  # Every value is a parameter.
 )
 SELECT chunk.id, file.id AS file_id, file.path, chunk.line_start, chunk.line_end, chunk.text,
     scored.score, scored.in_text, scored.in_path,
-    (SELECT jsonb_object_agg(place, value) FROM rarity) AS rarity
+    (SELECT jsonb_object_agg(place, value) FROM rarity) AS rarity,
+    (SELECT jsonb_object_agg(place, pieces) FROM rarity) AS counts
 FROM scored
 JOIN artifact_chunk AS chunk ON chunk.tenant_id = :tenant_id AND chunk.id = scored.id
 JOIN file ON file.id = chunk.artifact_version_id
@@ -154,15 +158,20 @@ def search_snapshot(
     *,
     near: Near | None = None,
     without: Collection[UUID] = (),
+    is_new: bool = False,
     limit: int = MAX_RESULTS,
 ) -> tuple[Found, ...]:
-    """Best first. `without` holds files that a person marked as not related."""
+    """Best first. `without` holds files that a person marked as not related. `is_new` means that
+    the requirement has no earlier version.
+    """
     owned = sa.select(repository_snapshot.c.id).where(
         repository_snapshot.c.tenant_id == tenant_id, repository_snapshot.c.id == snapshot_id
     )
     if connection.scalar(owned) is None:
         raise NotFoundError("snapshot not found")
-    by_text = _search_text(connection, tenant_id, snapshot_id, clues, without)
+    # Search by meaning finds the pieces that share few words, so it needs no filling up.
+    fill = is_new and near is None
+    by_text = _search_text(connection, tenant_id, snapshot_id, clues, without, fill=fill)
     if near is None:
         return tuple(by_text[:limit])
 
@@ -189,6 +198,8 @@ def _search_text(
     snapshot_id: UUID,
     clues: Sequence[Clue],
     without: Collection[UUID],
+    *,
+    fill: bool,
 ) -> list[Found]:
     """A piece scores for every clue in it or in its path, and rare ones count more. Clues that
     stand together in one line count twice.
@@ -224,15 +235,18 @@ def _search_text(
         return names_of(clues[place - 1] for place in places)
 
     amounts = {place for place, clue in enumerate(clues, start=1) if clue.kind == "amount"}
+    rare = {int(place) for place, count in rows[0].counts.items() if count <= FILL_UP_TO}
     needed = min(MIN_CLUES, len({subject_of(clue) for clue in clues}))
-    found = []
+    found: list[Found] = []
+    weak: list[Found] = []
     for row in rows:
         places = [*(row.in_text or ()), *(row.in_path or ())]
-        if len({subject_of(clues[place - 1]) for place in places}) < needed:
+        is_weak = len({subject_of(clues[place - 1]) for place in places}) < needed
+        if is_weak and (not fill or rare.isdisjoint(places)):
             continue
         near = lines[row.id]
         best = max((sum(worth[place] for place in line.places) for line in near), default=0.0)
-        found.append(
+        (weak if is_weak else found).append(
             Found(
                 chunk_id=row.id,
                 file_id=row.file_id,
@@ -250,7 +264,9 @@ def _search_text(
             )
         )
     # Sorting keeps the order of the database for equal scores.
-    return sorted(found, key=lambda item: -item.score)
+    found.sort(key=lambda item: -item.score)
+    weak.sort(key=lambda item: -item.score)
+    return found + weak[: max(0, FILL_UP_TO - len(found))]
 
 
 def _load_pieces(

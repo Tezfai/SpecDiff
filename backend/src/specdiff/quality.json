@@ -141,6 +141,37 @@
    "note": "Each small project is hidden among the code of 6 real libraries, about 11,000 pieces in all. The libraries are about other subjects, so a large real project may be harder. The list usually has more results than affected places, so a person must check it. These projects were written later. On the first ones, SpecDiff found 64 of 69 without a model. The model searches by meaning, which is off until you choose one."
   },
   {
+   "id": "new",
+   "title": "Finding what a new, short requirement concerns",
+   "measure": "Share of the places that belong to it among the first 10 results",
+   "target": 0.8,
+   "cases": "69 places for 34 requirements in 2 projects",
+   "results": [
+    {
+     "system": "Counting shared words",
+     "role": "baseline",
+     "value": 0.6957,
+     "counts": "48 of 69",
+     "mistakes": null
+    },
+    {
+     "system": "PostgreSQL text search",
+     "role": "baseline",
+     "value": 0.4783,
+     "counts": "33 of 69",
+     "mistakes": null
+    },
+    {
+     "system": "SpecDiff",
+     "role": "rules",
+     "value": 0.7971,
+     "counts": "55 of 69",
+     "mistakes": null
+    }
+   ],
+   "note": "These requirements have no earlier version and only a few telling words. Again, the projects are hidden among library code. Without it, SpecDiff finds 66 of 69 and counting shared words 64 of 69. Of the results that SpecDiff lists there, 66 of 272 are right, so a person must check them. It also suggests something for requirements that concern nothing."
+  },
+  {
    "id": "public",
    "title": "Finding the tests of a requirement in a public dataset",
    "measure": "Share of the tests that belong to a requirement among the first 10 files",
@@ -310,7 +341,7 @@
     "found_20": 0.6892,
     "useful": 0.1661,
     "first_right": 0.68,
-    "milliseconds": 11,
+    "milliseconds": 9,
     "highest_dollars": 0.0
    },
    {
@@ -321,7 +352,7 @@
     "found_20": 0.6216,
     "useful": 0.1276,
     "first_right": 0.56,
-    "milliseconds": 26,
+    "milliseconds": 19,
     "highest_dollars": 0.0
    },
    {
@@ -332,7 +363,7 @@
     "found_20": 0.7297,
     "useful": 0.2328,
     "first_right": 0.798,
-    "milliseconds": 41,
+    "milliseconds": 37,
     "highest_dollars": 0.0
    },
    {
@@ -343,7 +374,7 @@
     "found_20": 0.973,
     "useful": 0.2345,
     "first_right": 0.952,
-    "milliseconds": 367,
+    "milliseconds": 357,
     "highest_dollars": 0.00001
    },
    {
@@ -354,7 +385,7 @@
     "found_20": 0.9595,
     "useful": 0.231,
     "first_right": 0.895,
-    "milliseconds": 369,
+    "milliseconds": 358,
     "highest_dollars": 0.00001
    }
   ],

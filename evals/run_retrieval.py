@@ -11,7 +11,7 @@ sends the projects and the libraries to OpenAI. All of these texts are synthetic
 are kept in evals/runs/vectors.sqlite, so the same text is paid for only once.
 
 Usage: uv run --project backend python evals/run_retrieval.py
-       dev|heldout|heldout-2|heldout-3|ledgerlite [--alone] [--details]
+       dev|heldout|heldout-2|heldout-3|short-dev|short-heldout|ledgerlite [--alone] [--details]
        [--embedder simulated|local|openai] [--max-usd 0.50]
 """
 
@@ -53,7 +53,15 @@ sys.path.append(str(ROOT / "backend" / "tests"))
 from conftest import Workspace, make_workspace, migrate, temporary_database
 from gitrepo import GitRepo
 
-SPLITS = ("dev", "heldout", "heldout-2", "heldout-3", "ledgerlite")
+SPLITS = (
+    "dev",
+    "heldout",
+    "heldout-2",
+    "heldout-3",
+    "short-dev",
+    "short-heldout",
+    "ledgerlite",
+)
 LEDGERLITE = ROOT / "examples" / "ledgerlite"
 # Their versions are fixed in uv.lock. An update changes the results a little.
 LIBRARIES = ("alembic", "fastapi", "pydantic", "sqlalchemy", "starlette", "uvicorn")
@@ -346,6 +354,7 @@ def _search(case: Case, near: Near | None) -> list[Piece]:
         case.project.snapshot_id,
         clues,
         near=near,
+        is_new=not case.old,
     )
     return [(item.path, item.line_start, item.line_end) for item in found]
 

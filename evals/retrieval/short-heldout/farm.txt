@@ -1,0 +1,295 @@
+=== README.md
+# Fieldwise
+
+Waters the fields of a farm, watches the weather and the machines, and plans the harvest.
+=== src/Watering/Scheduler.cs
+namespace Fieldwise.Watering;
+
+public class Scheduler
+{
+    private readonly IForecast forecast;
+    private readonly IValves valves;
+
+    public Scheduler(IForecast forecast, IValves valves)
+    {
+        this.forecast = forecast;
+        this.valves = valves;
+    }
+
+    public void RunMorning(Field field)
+    {
+        if (forecast.RainExpected(field.Position))
+        {
+            return;
+        }
+        if (field.Moisture < field.Crop.DriestSoil)
+        {
+            valves.Open(field.ValveId, field.Crop.WateringTime);
+        }
+    }
+}
+=== src/Watering/LeakGuard.cs
+namespace Fieldwise.Watering;
+
+public class LeakGuard
+{
+    private readonly IValves valves;
+    private readonly IPhone phone;
+
+    public LeakGuard(IValves valves, IPhone phone)
+    {
+        this.valves = valves;
+        this.phone = phone;
+    }
+
+    public void OnPressure(Pipe pipe, double bar)
+    {
+        if (bar < pipe.LowestPressure)
+        {
+            valves.CloseAll(pipe);
+            phone.Ring($"Pipe {pipe.Name} is losing water");
+        }
+    }
+}
+=== src/Watering/ManualOverride.cs
+namespace Fieldwise.Watering;
+
+public class ManualOverride
+{
+    public DateTime? PausedUntil { get; private set; }
+
+    public void Pause(TimeSpan length, DateTime now) => PausedUntil = now + length;
+
+    public bool IsPaused(DateTime now) => PausedUntil > now;
+}
+=== src/Watering/Consumption.cs
+namespace Fieldwise.Watering;
+
+public class Consumption
+{
+    public Dictionary<string, double> LitersPerField(IEnumerable<Reading> readings) =>
+        readings.GroupBy(x => x.Field).ToDictionary(x => x.Key, x => x.Sum(y => y.Liters));
+
+    public bool OverPermit(double liters, Permit permit) => liters > permit.YearlyLiters;
+}
+=== src/Weather/FrostAlarm.cs
+namespace Fieldwise.Weather;
+
+public class FrostAlarm
+{
+    private readonly IPhone phone;
+
+    public FrostAlarm(IPhone phone) => this.phone = phone;
+
+    public void OnForecast(Night night)
+    {
+        if (night.LowestCelsius < 0)
+        {
+            phone.Ring("It will freeze tonight. Cover the strawberries.");
+        }
+    }
+}
+=== src/Weather/StationClient.cs
+namespace Fieldwise.Weather;
+
+public class StationClient
+{
+    private readonly HttpClient http;
+    private Forecast? last;
+
+    public StationClient(HttpClient http) => this.http = http;
+
+    public async Task<Forecast> Load()
+    {
+        try
+        {
+            last = await http.GetFromJsonAsync<Forecast>("forecast");
+        }
+        catch (HttpRequestException) when (last is not null)
+        {
+            // The station is offline. Yesterday's numbers are better than none.
+        }
+        return last!;
+    }
+}
+=== src/Spraying/SprayLog.cs
+namespace Fieldwise.Spraying;
+
+public class SprayLog
+{
+    private readonly List<Entry> entries = [];
+
+    public void Add(Field field, string product, double liters, string worker, DateOnly day)
+    {
+        entries.Add(new Entry(field.Name, product, liters, worker, day));
+    }
+
+    public IEnumerable<Entry> ForInspector(int year) => entries.Where(x => x.Day.Year == year);
+}
+=== src/Spraying/WindCheck.cs
+namespace Fieldwise.Spraying;
+
+public class WindCheck
+{
+    public void Require(double metersPerSecond)
+    {
+        if (metersPerSecond > 5)
+        {
+            throw new InvalidOperationException("Too windy to spray");
+        }
+    }
+}
+=== src/Spraying/WaitingPeriod.cs
+namespace Fieldwise.Spraying;
+
+public class WaitingPeriod
+{
+    public DateOnly EarliestHarvest(Entry lastSpraying, Product product) =>
+        lastSpraying.Day.AddDays(product.WaitingDays);
+}
+=== src/Harvest/Planner.cs
+namespace Fieldwise.Harvest;
+
+public class Planner
+{
+    public IEnumerable<Plan> Plan(IEnumerable<Field> fields, IEnumerable<Machine> machines)
+    {
+        var ripe = fields.Where(x => x.IsRipe).OrderBy(x => x.RipeSince);
+        return ripe.Zip(machines.Where(x => !x.InRepair), (field, machine) => new Plan(field, machine));
+    }
+}
+=== src/Harvest/Yield.cs
+namespace Fieldwise.Harvest;
+
+public class Yield
+{
+    public double TonsPerHectare(double tons, Field field) => tons / field.Hectares;
+
+    public double ComparedWithLastYear(double now, double before) => 100 * (now - before) / before;
+}
+=== src/Machines/ServiceBook.cs
+namespace Fieldwise.Machines;
+
+public class ServiceBook
+{
+    public bool IsDue(Machine machine) => machine.EngineHours - machine.HoursAtLastService >= 250;
+}
+=== src/Machines/Tracker.cs
+namespace Fieldwise.Machines;
+
+public class Tracker
+{
+    private readonly IPhone phone;
+
+    public Tracker(IPhone phone) => this.phone = phone;
+
+    public void OnPosition(Machine machine, Position position, Farm farm)
+    {
+        if (!farm.Contains(position))
+        {
+            phone.Ring($"{machine.Name} has left the farm");
+        }
+    }
+}
+=== src/Machines/FuelTank.cs
+namespace Fieldwise.Machines;
+
+public class FuelTank
+{
+    public double Liters { get; private set; }
+
+    public void Fill(Machine machine, double liters, string badge)
+    {
+        if (string.IsNullOrEmpty(badge))
+        {
+            throw new UnauthorizedAccessException("Hold your badge to the reader");
+        }
+        Liters -= liters;
+    }
+}
+=== src/People/Hours.cs
+namespace Fieldwise.People;
+
+public class Hours
+{
+    public TimeSpan Worked(Shift shift) => shift.End - shift.Start - shift.Breaks;
+
+    public string Csv(IEnumerable<Shift> shifts) =>
+        string.Join("\n", shifts.Select(x => $"{x.Worker},{x.Day},{Worked(x).TotalHours}"));
+}
+=== src/Web/Dashboard.cs
+namespace Fieldwise.Web;
+
+public class Dashboard
+{
+    private readonly Scheduler scheduler;
+    private readonly ManualOverride pause;
+    private readonly Consumption consumption;
+    private readonly Planner planner;
+    private readonly ServiceBook services;
+
+    public Dashboard(Scheduler scheduler, ManualOverride pause, Consumption consumption,
+        Planner planner, ServiceBook services)
+    {
+        this.scheduler = scheduler;
+        this.pause = pause;
+        this.consumption = consumption;
+        this.planner = planner;
+        this.services = services;
+    }
+
+    public Page Fields(Farm farm) => new("fields", farm.Fields.Select(x => new
+    {
+        x.Name,
+        x.Crop,
+        x.Moisture,
+        x.IsRipe,
+    }));
+
+    public Page Water(Farm farm) => new("water", consumption.LitersPerField(farm.Readings));
+
+    public Page Machines(Farm farm) => new("machines", farm.Machines.Select(x => new
+    {
+        x.Name,
+        x.EngineHours,
+        ServiceDue = services.IsDue(x),
+    }));
+
+    public Page Harvest(Farm farm) => new("harvest", planner.Plan(farm.Fields, farm.Machines));
+
+    public Page StopWater(TimeSpan length)
+    {
+        pause.Pause(length, DateTime.Now);
+        return new("water", "Watering is paused");
+    }
+}
+=== tests/cases/T01.txt
+Test case: Rain is coming. Preconditions: the soil is dry, the forecast says rain. Expected: the valves stay shut in the morning.
+=== tests/cases/T02.txt
+Test case: Burst pipe. Steps: lower the pressure in a pipe. Expected: its valves shut and the farmer gets a call.
+=== tests/cases/T03.txt
+Test case: Workers are in the field. Steps: the farmer pauses watering for two hours. Expected: no valve opens before that.
+=== tests/cases/T04.txt
+Test case: Cold night. Preconditions: the forecast has two degrees below zero. Expected: the farmer is called in the evening.
+=== tests/cases/T05.txt
+Test case: Weather station without connection. Expected: the last forecast is used, and nothing crashes.
+=== tests/cases/T06.txt
+Test case: Inspector visits. Steps: open the list of pesticides for last year. Expected: product, amount, field and worker for each day.
+=== tests/cases/T07.txt
+Test case: Strong wind. Steps: start the sprayer at eight meters per second. Expected: it does not start.
+=== tests/cases/T08.txt
+Test case: Harvest soon after spraying. Expected: the plan shows the first day on which the crop may be harvested.
+=== tests/cases/T09.txt
+Test case: Tractor in the workshop. Expected: the harvest plan leaves it out.
+=== tests/cases/T10.txt
+Test case: Stolen tractor. Steps: move the tractor beyond the border of the farm. Expected: the farmer gets a call.
+=== tests/cases/T11.txt
+Test case: Diesel without a badge. Expected: the pump gives nothing.
+=== docs/water.md
+# Water
+
+The office of the county allows a certain amount per year. The page "Water" shows how much each field has used.
+=== docs/workers.md
+# Working hours
+
+Breaks are not paid. The file for the payroll is made at the end of the month.

@@ -123,7 +123,13 @@ def post_affected(
     unrelated = [x.file_id for x in links.files if x.state == "rejected" and x.holds]
     with app.engine.connect() as connection:
         results = search_snapshot(
-            connection, tenant_id, row.repository.snapshot_id, clues, near=near, without=unrelated
+            connection,
+            tenant_id,
+            row.repository.snapshot_id,
+            clues,
+            near=near,
+            without=unrelated,
+            is_new=not change.old,
         )
         reviews = list_reviews(connection, tenant_id, row.repository, change.sha256)
         checks = None

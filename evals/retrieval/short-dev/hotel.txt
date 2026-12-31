@@ -1,0 +1,258 @@
+=== README.md
+# Nightdesk
+
+The front desk of a small hotel: bookings, rooms, breakfast and bills.
+=== src/bookings/create.ts
+import { Store } from "../store";
+import { Booking, Guest, Room } from "../types";
+
+export async function book(store: Store, guest: Guest, room: Room, from: Date, until: Date) {
+  const taken = await store.overlapping(room.id, from, until);
+  if (taken.length > 0) {
+    throw new Error("The room is not free on these nights");
+  }
+  const booking: Booking = { id: store.nextId(), guest, room, from, until, state: "open" };
+  await store.save(booking);
+  return booking;
+}
+=== src/bookings/cancel.ts
+import { Store } from "../store";
+import { mailCancellation } from "../mail/templates";
+
+export async function cancel(store: Store, id: string, reason: string) {
+  const booking = await store.booking(id);
+  if (booking.state === "arrived") {
+    throw new Error("The guest is already here");
+  }
+  booking.state = "cancelled";
+  booking.reason = reason;
+  await store.save(booking);
+  await mailCancellation(booking);
+}
+=== src/bookings/arrival.ts
+import { Store } from "../store";
+import { issueKey } from "../rooms/keys";
+
+export async function checkIn(store: Store, id: string, passportSeen: boolean) {
+  const booking = await store.booking(id);
+  if (!passportSeen) {
+    throw new Error("Ask for the passport first");
+  }
+  booking.state = "arrived";
+  await store.save(booking);
+  return issueKey(booking.room, booking.until);
+}
+
+export async function checkOut(store: Store, id: string) {
+  const booking = await store.booking(id);
+  if ((await store.openAmount(id)) > 0) {
+    throw new Error("The bill is not paid");
+  }
+  booking.state = "left";
+  await store.save(booking);
+  await store.markDirty(booking.room.id);
+}
+=== src/rooms/keys.ts
+import { Room } from "../types";
+import { encoder } from "../devices/encoder";
+
+export function issueKey(room: Room, until: Date) {
+  return encoder.write({ door: room.door, validUntil: until });
+}
+
+export function blockKey(serial: string) {
+  encoder.blocklist.add(serial);
+}
+=== src/rooms/housekeeping.ts
+import { Store } from "../store";
+
+export async function cleaningList(store: Store, floor: number) {
+  const rooms = await store.rooms(floor);
+  return rooms.filter((room) => room.dirty).sort((a, b) => a.number - b.number);
+}
+
+export async function markClean(store: Store, roomId: string, maid: string) {
+  await store.update(roomId, { dirty: false, cleanedBy: maid });
+}
+=== src/rooms/faults.ts
+import { Store } from "../store";
+
+export async function reportFault(store: Store, roomId: string, text: string, photo?: Blob) {
+  const fault = { roomId, text, photo, reported: new Date(), solved: false };
+  await store.addFault(fault);
+  await store.update(roomId, { closed: true });
+}
+=== src/billing/bill.ts
+import { Booking, Line } from "../types";
+
+export function billOf(booking: Booking, extras: Line[]): Line[] {
+  const lines = booking.nights.map((night) => ({ text: `Night ${night}`, cents: booking.rate }));
+  return [...lines, ...extras];
+}
+
+export function split(lines: Line[], payers: string[]) {
+  const total = lines.reduce((sum, line) => sum + line.cents, 0);
+  return payers.map((payer) => ({ payer, cents: Math.round(total / payers.length) }));
+}
+=== src/billing/minibar.ts
+import { Store } from "../store";
+
+export async function takeFromMinibar(store: Store, bookingId: string, article: string) {
+  const price = await store.price(article);
+  await store.addLine(bookingId, { text: article, cents: price });
+}
+=== src/billing/invoice-pdf.ts
+import { Line } from "../types";
+import { render } from "../pdf";
+
+export function invoice(lines: Line[], company?: { name: string; vat: string }) {
+  const header = company ? `${company.name}\nVAT ${company.vat}` : "";
+  return render("invoice", { header, lines });
+}
+=== src/mail/templates.ts
+import { Booking } from "../types";
+import { send } from "./smtp";
+
+export const mailConfirmation = (booking: Booking) =>
+  send(booking.guest.email, "Your booking", `We look forward to seeing you on ${booking.from}.`);
+
+export const mailCancellation = (booking: Booking) =>
+  send(booking.guest.email, "Booking cancelled", "We are sorry that you cannot come.");
+
+export const mailReview = (booking: Booking) =>
+  send(booking.guest.email, "How was your stay?", "Please rate us.");
+=== src/breakfast/list.ts
+import { Store } from "../store";
+
+export async function breakfastList(store: Store, day: Date) {
+  const guests = await store.inHouse(day);
+  return guests.map((guest) => ({ name: guest.name, table: guest.table, diet: guest.allergies }));
+}
+=== src/reports/occupancy.ts
+import { Store } from "../store";
+
+export async function occupancy(store: Store, month: string) {
+  const [sold, available] = await store.nights(month);
+  return { month, percent: (100 * sold) / available };
+}
+=== src/reports/export.ts
+import { Store } from "../store";
+
+const SEPARATOR = ";";
+
+export async function exportGuests(store: Store, day: Date) {
+  const guests = await store.inHouse(day);
+  const rows = guests.map((guest) => [guest.name, guest.born, guest.nationality].join(SEPARATOR));
+  return rows.join("\n");
+}
+=== src/auth/staff.ts
+import { Store } from "../store";
+
+export type Role = "desk" | "cleaning" | "manager";
+
+export async function signIn(store: Store, name: string, pin: string) {
+  const person = await store.staff(name);
+  if (!person || person.pin !== pin) {
+    await store.log("sign-in failed", name);
+    return null;
+  }
+  return person;
+}
+
+export function mayChangeRates(role: Role) {
+  return role === "manager";
+}
+=== src/guests/notes.ts
+import { Store } from "../store";
+
+export async function addNote(store: Store, guestId: string, text: string, author: string) {
+  await store.addNote({ guestId, text, author, written: new Date() });
+}
+
+export async function forget(store: Store, guestId: string) {
+  await store.deleteNotes(guestId);
+  await store.anonymize(guestId);
+}
+=== src/desk/screen.tsx
+import { useState } from "react";
+import { book } from "../bookings/create";
+import { cancel } from "../bookings/cancel";
+import { checkIn, checkOut } from "../bookings/arrival";
+import { reportFault } from "../rooms/faults";
+import { breakfastList } from "../breakfast/list";
+import { store } from "../store";
+
+export function Desk({ user }: { user: { name: string; role: string } }) {
+  const [guest, setGuest] = useState("");
+  const [room, setRoom] = useState("");
+  const [booking, setBooking] = useState("");
+  const [message, setMessage] = useState("");
+
+  async function run(action: () => Promise<unknown>, done: string) {
+    try {
+      await action();
+      setMessage(done);
+    } catch (error) {
+      setMessage(String(error));
+    }
+  }
+
+  return (
+    <main>
+      <h1>Good morning, {user.name}</h1>
+      <input value={guest} onChange={(e) => setGuest(e.target.value)} placeholder="Guest" />
+      <input value={room} onChange={(e) => setRoom(e.target.value)} placeholder="Room" />
+      <input value={booking} onChange={(e) => setBooking(e.target.value)} placeholder="Booking" />
+      <button onClick={() => run(() => checkIn(store, booking, true), "Guest has arrived")}>In</button>
+      <button onClick={() => run(() => checkOut(store, booking), "Guest has left")}>Out</button>
+      <button onClick={() => run(() => cancel(store, booking, "by phone"), "Booking cancelled")}>
+        Cancel booking
+      </button>
+      <button onClick={() => run(() => reportFault(store, room, message), "Room is closed")}>
+        Report a fault in the room
+      </button>
+      <button onClick={() => run(() => breakfastList(store, new Date()), "List is printed")}>
+        Print breakfast for all guests
+      </button>
+      <p role="status">{message}</p>
+    </main>
+  );
+}
+=== tests/cases/TC-01.txt
+Test case: Double booking is refused. Preconditions: room 12 is booked for Friday night. Steps: the clerk books room 12 for the same night for another guest. Expected: a message says that the room is not free.
+=== tests/cases/TC-02.txt
+Test case: Arrival without identification. Preconditions: a booking for today exists. Steps: the clerk checks the guest in and does not tick the box for the passport. Expected: no key is written.
+=== tests/cases/TC-03.txt
+Test case: Leaving with an unpaid bill. Preconditions: the guest took water from the minibar. Steps: the clerk checks the guest out. Expected: the open amount is shown and the guest stays checked in.
+=== tests/cases/TC-04.txt
+Test case: Lost key. Steps: the guest says that the key card is lost, the clerk blocks its serial number and writes a new one. Expected: the lost card no longer opens the door.
+=== tests/cases/TC-05.txt
+Test case: Cleaning plan. Preconditions: two guests left this morning. Steps: the maid opens the list for the second floor. Expected: both rooms are in the list, ordered by room number.
+=== tests/cases/TC-06.txt
+Test case: Broken shower. Steps: the maid reports the shower with a photo. Expected: the room can no longer be booked until the fault is solved.
+=== tests/cases/TC-07.txt
+Test case: Invoice for a company. Steps: the clerk enters the name of the company and its VAT number. Expected: both are printed at the top of the invoice.
+=== tests/cases/TC-08.txt
+Test case: Two friends share the costs. Steps: the clerk enters two payers. Expected: each gets a bill for half of the total.
+=== tests/cases/TC-09.txt
+Test case: Breakfast for a guest with a nut allergy. Steps: the kitchen prints the list for tomorrow. Expected: the allergy stands beside the name.
+=== tests/cases/TC-10.txt
+Test case: Clerk tries to change a price. Preconditions: a clerk is signed in, not the manager. Steps: open the rates. Expected: the rates cannot be edited.
+=== tests/cases/TC-11.txt
+Test case: Guest asks for erasure. Steps: the manager removes the personal data of a former guest. Expected: notes are gone and the name is replaced.
+=== tests/cases/TC-12.txt
+Test case: Police list. Steps: the clerk exports the guests of last night. Expected: a file with name, date of birth and nationality of every guest.
+=== tests/cases/TC-13.txt
+Test case: Wrong PIN. Steps: a clerk types a wrong PIN. Expected: access is denied, and the attempt appears in the log.
+=== docs/desk.md
+# Working at the desk
+
+Every guest must show a passport before getting a key.
+
+Nobody leaves before the bill is settled. Drinks from the minibar are added by the cleaning staff.
+
+If a card is lost, block it at once.
+=== docs/mail.md
+# Messages to guests
+
+Guests get a confirmation right after booking, and a question about their stay after they left.

@@ -100,6 +100,7 @@ CHANGE_SPLITS = ("heldout-2", "heldout-3")
 # The first set, `heldout`, led to a fix, so it is no longer unseen and is left out here.
 LIBRARY_SPLIT = "heldout-2"
 RETRIEVAL_SPLIT = "heldout-2"
+NEW_SPLIT = "short-heldout"
 IMPACT_SPLITS = ("heldout-2", "heldout-3")
 LIMITS = (
     "Except for one public dataset, which is named, these documents are synthetic. An AI agent "
@@ -151,7 +152,8 @@ def round_up(dollars: str, questions: int) -> float:
 def record_search_run(name: str, paid_name: str) -> None:
     run, paid = (json.loads(Path(x).read_text(encoding="utf-8")) for x in (name, paid_name))
     table = run["results"]["search with meaning"]
-    same = ("split", "space", "versions", "libraries", "sha256")
+    # Their versions may differ, because the results are compared one by one.
+    same = ("split", "space", "libraries", "sha256")
     if any(run[key] != paid[key] for key in same) or any(
         run["results"][system][key] != value
         for system, results in paid["results"].items()
@@ -193,8 +195,12 @@ def project_state(split: str) -> dict[str, dict[str, str]]:
 
 def record_impact_runs(paths: list[str]) -> None:
     runs = []
+    before = json.loads(IMPACT_RUNS.read_text(encoding="utf-8")) if IMPACT_RUNS.exists() else []
     for name in paths:
         run = json.loads(Path(name).read_text(encoding="utf-8"))
+        if float(run["spent in this run"]) == 0:  # All answers are from the earlier run.
+            dates = [x["date"] for x in before if x["split"] == run["split"]]
+            run["date"] = next(iter(dates), run["date"])
         keys = ("split", "model", "versions", "libraries", "sha256", "results checked")
         runs.append(
             {
@@ -453,6 +459,37 @@ def company_documents() -> Measurement:
     )
 
 
+def new_requirements() -> Measurement:
+    results = []
+    with open_cases(NEW_SPLIT) as cases:
+        for key, system, role, asks_model in METHODS:
+            if asks_model:
+                continue
+            table = measure_retrieval(cases, RETRIEVAL_SYSTEMS[key])
+            right, total = (int(x) for x in str(table["found in the first 10"]).split(" of "))
+            results.append(share(system, role, right, total))
+        changes = sum(bool(case.affected) for case in cases)
+        projects = {case.project.name for case in cases}
+    with open_cases(NEW_SPLIT, alone=True) as cases:
+        words, alone = (
+            measure_retrieval(cases, RETRIEVAL_SYSTEMS[key]) for key in ("shared words", "search")
+        )
+    return Measurement(
+        id="new",
+        title="Finding what a new, short requirement concerns",
+        measure="Share of the places that belong to it among the first 10 results",
+        target=0.80,
+        cases=f"{total} places for {changes} requirements in {len(projects)} projects",
+        results=tuple(results),
+        note="These requirements have no earlier version and only a few telling words. Again, the "
+        "projects are hidden among library code. Without it, SpecDiff finds "
+        f"{alone['found in the first 10']} and counting shared words "
+        f"{words['found in the first 10']}. Of the results that SpecDiff lists there, "
+        f"{alone['affected among the first 10 listed']} are right, so a person must check them. "
+        "It also suggests something for requirements that concern nothing.",
+    )
+
+
 def affected(recorded: dict[str, Any]) -> tuple[Measurement, SearchMethods]:
     names = {
         "shared words": ("Counting shared words", "baseline"),
@@ -678,6 +715,7 @@ def build() -> Quality:
     # These wait for databases of their own, so they do not have to wait for each other.
     with ThreadPoolExecutor(3) as pool:
         waiting = pool.submit(affected, search), pool.submit(checking, impact)
+        new = pool.submit(new_requirements)
         once = pool.submit(only_once)
         (found, methods), checked = waiting[0].result(), waiting[1].result()
     calls = sum(run["calls"] for run in runs)
@@ -689,6 +727,7 @@ def build() -> Quality:
             *changes(runs),
             matching(),
             found,
+            new.result(),
             public_benchmark(ebt),
             checked,
             company_documents(),

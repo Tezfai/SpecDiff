@@ -78,7 +78,12 @@ def list_suggestions(cases: Sequence[Case]) -> list[Suggestion]:
         clues = find_clues(change.old, change.new)
         project = case.project
         results = search_snapshot(
-            project.connection, project.tenant_id, project.snapshot_id, clues, limit=CHECKED
+            project.connection,
+            project.tenant_id,
+            project.snapshot_id,
+            clues,
+            is_new=not change.old,
+            limit=CHECKED,
         )
         suggestions += [Suggestion(case, change, clues, item) for item in results]
     return suggestions

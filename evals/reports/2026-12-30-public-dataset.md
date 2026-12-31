@@ -39,6 +39,8 @@ these requirements are short sentences without an earlier version.
 
 **All methods find little of this code.** At most 183 could be in the first 10. Among a lot of other code, SpecDiff finds more than the simple methods, but still only a fifth.
 
+**Later the same day** the search was improved for short, new requirements ([report](2026-12-30-new-requirements.md)). The numbers on EBT did not change with it.
+
 ## What this does not show
 
 - It is one small, old system. With 75 files, 10 random files would already hold about 13% of the links.

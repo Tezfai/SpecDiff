@@ -1,0 +1,361 @@
+=== README.md
+# Palletry
+
+Keeps track of goods in a warehouse: receiving, storing, picking and shipping.
+=== src/main/java/palletry/receiving/DeliveryService.java
+package palletry.receiving;
+
+import palletry.stock.StockLedger;
+import palletry.suppliers.SupplierDirectory;
+
+public class DeliveryService {
+    private final StockLedger ledger;
+    private final SupplierDirectory suppliers;
+
+    public DeliveryService(StockLedger ledger, SupplierDirectory suppliers) {
+        this.ledger = ledger;
+        this.suppliers = suppliers;
+    }
+
+    public Receipt accept(Delivery delivery) {
+        if (!suppliers.isKnown(delivery.supplierId())) {
+            throw new UnknownSupplierException(delivery.supplierId());
+        }
+        Receipt receipt = new Receipt(delivery);
+        for (DeliveryLine line : delivery.lines()) {
+            int difference = line.counted() - line.announced();
+            if (difference != 0) {
+                receipt.addDiscrepancy(line.article(), difference);
+            }
+            ledger.add(line.article(), line.counted());
+        }
+        return receipt;
+    }
+}
+=== src/main/java/palletry/receiving/QualityGate.java
+package palletry.receiving;
+
+public class QualityGate {
+    /** Damaged goods go to the quarantine area until someone decides. */
+    public Location destination(DeliveryLine line) {
+        return line.damaged() ? Location.QUARANTINE : Location.INBOUND;
+    }
+}
+=== src/main/java/palletry/storage/SlotFinder.java
+package palletry.storage;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+
+public class SlotFinder {
+    private final List<Slot> slots;
+
+    public SlotFinder(List<Slot> slots) {
+        this.slots = slots;
+    }
+
+    public Optional<Slot> find(Pallet pallet) {
+        return slots.stream()
+            .filter(slot -> slot.isFree() && slot.maxKilograms() >= pallet.kilograms())
+            .filter(slot -> !pallet.isHazardous() || slot.zone() == Zone.FIREPROOF)
+            .min(Comparator.comparing(Slot::distanceToGate));
+    }
+}
+=== src/main/java/palletry/storage/ColdRoomMonitor.java
+package palletry.storage;
+
+import palletry.alerts.Pager;
+
+public class ColdRoomMonitor {
+    private final Pager pager;
+    private final double highest;
+
+    public ColdRoomMonitor(Pager pager, double highest) {
+        this.pager = pager;
+        this.highest = highest;
+    }
+
+    public void onReading(Sensor sensor, double celsius) {
+        if (celsius > highest) {
+            pager.page("Cold room " + sensor.room() + " is at " + celsius);
+        }
+    }
+}
+=== src/main/java/palletry/stock/StockLedger.java
+package palletry.stock;
+
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+
+public class StockLedger {
+    private final List<Movement> movements = new ArrayList<>();
+    private final Clock clock;
+
+    public StockLedger(Clock clock) {
+        this.clock = clock;
+    }
+
+    public void add(String article, int pieces) {
+        movements.add(new Movement(article, pieces, clock.instant(), CurrentUser.name()));
+    }
+
+    public void remove(String article, int pieces) {
+        if (onHand(article) < pieces) {
+            throw new NegativeStockException(article);
+        }
+        movements.add(new Movement(article, -pieces, clock.instant(), CurrentUser.name()));
+    }
+
+    public int onHand(String article) {
+        return movements.stream()
+            .filter(movement -> movement.article().equals(article))
+            .mapToInt(Movement::pieces)
+            .sum();
+    }
+}
+=== src/main/java/palletry/stock/ReorderJob.java
+package palletry.stock;
+
+import palletry.suppliers.PurchaseOrders;
+
+public class ReorderJob implements Runnable {
+    private final StockLedger ledger;
+    private final PurchaseOrders orders;
+    private final Catalog catalog;
+
+    public ReorderJob(StockLedger ledger, PurchaseOrders orders, Catalog catalog) {
+        this.ledger = ledger;
+        this.orders = orders;
+        this.catalog = catalog;
+    }
+
+    @Override
+    public void run() {
+        for (Article article : catalog.all()) {
+            if (ledger.onHand(article.id()) < article.minimum()) {
+                orders.draft(article.supplier(), article.id(), article.lot());
+            }
+        }
+    }
+}
+=== src/main/java/palletry/stock/ExpiryCheck.java
+package palletry.stock;
+
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
+
+public class ExpiryCheck {
+    public List<Batch> pickingOrder(List<Batch> batches, LocalDate today) {
+        return batches.stream()
+            .filter(batch -> batch.bestBefore().isAfter(today))
+            .sorted(Comparator.comparing(Batch::bestBefore))
+            .toList();
+    }
+}
+=== src/main/java/palletry/stock/StockCount.java
+package palletry.stock;
+
+public class StockCount {
+    private final StockLedger ledger;
+
+    public StockCount(StockLedger ledger) {
+        this.ledger = ledger;
+    }
+
+    public void correct(String article, int counted, String approvedBy) {
+        if (approvedBy == null || approvedBy.equals(CurrentUser.name())) {
+            throw new SecondPersonRequiredException();
+        }
+        ledger.add(article, counted - ledger.onHand(article));
+    }
+}
+=== src/main/java/palletry/picking/RoutePlanner.java
+package palletry.picking;
+
+import java.util.List;
+
+public class RoutePlanner {
+    /** Visits the aisles one after the other, so that nobody walks a way twice. */
+    public List<Stop> shortest(List<Stop> stops) {
+        return stops.stream().sorted(new SnakeOrder()).toList();
+    }
+}
+=== src/main/java/palletry/picking/ScanCheck.java
+package palletry.picking;
+
+public class ScanCheck {
+    public void verify(PickLine line, String barcode) {
+        if (!line.article().barcode().equals(barcode)) {
+            throw new WrongArticleException(line.article().id(), barcode);
+        }
+        line.markPicked();
+    }
+}
+=== src/main/java/palletry/shipping/LabelPrinter.java
+package palletry.shipping;
+
+public class LabelPrinter {
+    private final Printer printer;
+
+    public LabelPrinter(Printer printer) {
+        this.printer = printer;
+    }
+
+    public void print(Shipment shipment) {
+        String text = shipment.address() + "\n" + shipment.trackingCode();
+        if (shipment.fragile()) {
+            text += "\nHANDLE WITH CARE";
+        }
+        printer.send(text);
+    }
+}
+=== src/main/java/palletry/shipping/CarrierChoice.java
+package palletry.shipping;
+
+import java.util.Comparator;
+import java.util.List;
+
+public class CarrierChoice {
+    public Carrier cheapest(List<Carrier> carriers, Shipment shipment) {
+        return carriers.stream()
+            .filter(carrier -> carrier.serves(shipment.country()))
+            .min(Comparator.comparing(carrier -> carrier.price(shipment.kilograms())))
+            .orElseThrow();
+    }
+}
+=== src/main/java/palletry/shipping/Returns.java
+package palletry.shipping;
+
+import palletry.stock.StockLedger;
+
+public class Returns {
+    private final StockLedger ledger;
+
+    public Returns(StockLedger ledger) {
+        this.ledger = ledger;
+    }
+
+    public void takeBack(Shipment shipment, ReturnReason reason) {
+        shipment.setReturnReason(reason);
+        shipment.lines().forEach(line -> ledger.add(line.article(), line.pieces()));
+    }
+}
+=== src/main/java/palletry/people/ForkliftLicense.java
+package palletry.people;
+
+import java.time.LocalDate;
+
+public class ForkliftLicense {
+    public boolean mayDrive(Worker worker, LocalDate today) {
+        return worker.licenseUntil() != null && !worker.licenseUntil().isBefore(today);
+    }
+}
+=== src/main/java/palletry/people/CurrentUser.java
+package palletry.people;
+
+public final class CurrentUser {
+    private static final ThreadLocal<String> NAME = new ThreadLocal<>();
+
+    private CurrentUser() {}
+
+    public static String name() {
+        return NAME.get();
+    }
+
+    public static void enter(String badge) {
+        NAME.set(badge);
+    }
+}
+=== src/test/java/palletry/receiving/DeliveryServiceTest.java
+package palletry.receiving;
+
+class DeliveryServiceTest {
+    @Test
+    void aStrangerIsTurnedAway() {
+        assertThrows(UnknownSupplierException.class, () -> service.accept(from("nobody")));
+    }
+
+    @Test
+    void missingPiecesAreNoted() {
+        Receipt receipt = service.accept(delivery(announced(10), counted(8)));
+        assertEquals(-2, receipt.discrepancies().get("bolts"));
+    }
+}
+=== src/test/java/palletry/storage/SlotFinderTest.java
+package palletry.storage;
+
+class SlotFinderTest {
+    @Test
+    void aHeavyPalletDoesNotGoOnAWeakShelf() {
+        assertEquals("B2", finder.find(pallet(900)).get().name());
+    }
+
+    @Test
+    void paintGoesToTheFireproofZone() {
+        assertEquals(Zone.FIREPROOF, finder.find(hazardous()).get().zone());
+    }
+}
+=== src/test/java/palletry/stock/StockLedgerTest.java
+package palletry.stock;
+
+class StockLedgerTest {
+    @Test
+    void stockNeverFallsBelowZero() {
+        ledger.add("bolts", 5);
+        assertThrows(NegativeStockException.class, () -> ledger.remove("bolts", 6));
+    }
+
+    @Test
+    void everyMovementKnowsWhoMadeIt() {
+        CurrentUser.enter("badge-7");
+        ledger.add("bolts", 5);
+        assertEquals("badge-7", ledger.last().author());
+    }
+}
+=== src/test/java/palletry/stock/ReorderJobTest.java
+package palletry.stock;
+
+class ReorderJobTest {
+    @Test
+    void draftsAPurchaseWhenLittleIsLeft() {
+        ledger.add("tape", 3);
+        job.run();
+        assertEquals(1, orders.drafts().size());
+    }
+}
+=== src/test/java/palletry/picking/ScanCheckTest.java
+package palletry.picking;
+
+class ScanCheckTest {
+    @Test
+    void anotherBarcodeIsRefused() {
+        assertThrows(WrongArticleException.class, () -> check.verify(line("tape"), "4006381"));
+    }
+}
+=== src/test/java/palletry/shipping/ReturnsTest.java
+package palletry.shipping;
+
+class ReturnsTest {
+    @Test
+    void returnedGoodsAreInStockAgain() {
+        returns.takeBack(shipment("tape", 4), ReturnReason.WRONG_SIZE);
+        assertEquals(4, ledger.onHand("tape"));
+    }
+}
+=== docs/safety.md
+# Safety
+
+Chemicals, paint and batteries are kept behind the fire door.
+
+Only people with a valid forklift license may drive.
+=== docs/cold-room.md
+# Cold room
+
+If it gets too warm, the person on duty is called at once.
+=== docs/counting.md
+# Counting
+
+Once a year we count everything. A second person signs every correction.

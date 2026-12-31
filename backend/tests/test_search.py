@@ -11,7 +11,7 @@ from gitrepo import GitRepo
 from specdiff.compare.clues import Clue, find_clues
 from specdiff.storage.ownership import NotFoundError
 from specdiff.storage.schema import repository_snapshot
-from specdiff.storage.search import MAX_RESULTS, Found, search_snapshot
+from specdiff.storage.search import FILL_UP_TO, MAX_RESULTS, Found, search_snapshot
 from specdiff.storage.snapshots import (
     StoredSnapshot,
     list_repositories,
@@ -302,3 +302,35 @@ def test_the_migration_keeps_and_indexes_stored_snapshots(empty_database: sa.Eng
         ]
         assert words == ["'3600':3 'idl':1 'second':2", "'idl':1 'py':3 'timeout':2"]
         assert connection.scalar(sa.select(repository_snapshot.c.id)) == ids["snap"]
+
+
+def test_one_rare_word_is_enough_only_for_a_new_requirement(
+    workspace: Workspace, repo: GitRepo
+) -> None:
+    files = {
+        "both.py": "manager.show(occupancy)\n",
+        "one.py": "occupancy = 1\n",
+        **{f"manager_{number}.py": f"x = {number}\n" for number in range(FILL_UP_TO + 1)},
+    }
+    stored = store(workspace, repo, files)
+    clues = find_clues([], ["The manager shall see the occupancy of each month."])
+    with workspace.engine.connect() as connection:
+
+        def ask(is_new: bool) -> list[str]:
+            found = search_snapshot(
+                connection, workspace.tenant_id, stored.id, clues, is_new=is_new
+            )
+            return [item.path for item in found]
+
+        assert ask(is_new=False) == ["both.py"]
+        assert ask(is_new=True) == ["both.py", "one.py"]  # Too many files are named "manager".
+
+
+def test_pieces_with_one_word_only_fill_a_short_list(workspace: Workspace, repo: GitRepo) -> None:
+    strong = {f"strong_{number}.py": "refund = voucher\n" for number in range(FILL_UP_TO - 1)}
+    weak = {f"weak_{number}.py": "parcel = 1\n" for number in range(3)}
+    stored = store(workspace, repo, strong | weak)
+    clues = find_clues([], ["A refund is a voucher for the parcel."])
+    with workspace.engine.connect() as connection:
+        found = search_snapshot(connection, workspace.tenant_id, stored.id, clues, is_new=True)
+    assert [item.path for item in found] == [*sorted(strong), "weak_0.py"]

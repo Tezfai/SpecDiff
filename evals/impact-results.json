@@ -5,7 +5,7 @@
   "model": "gpt-6-luna",
   "versions": [
    "clues-v1",
-   "search-v2",
+   "search-v3",
    "impact-prompt-v2",
    "impact-schema-v1"
   ],
@@ -39,7 +39,7 @@
   "model": "gpt-6-luna",
   "versions": [
    "clues-v1",
-   "search-v2",
+   "search-v3",
    "impact-prompt-v2",
    "impact-schema-v1"
   ],

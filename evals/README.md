@@ -22,6 +22,8 @@ retrieval/heldout-2/  the published result, also with search by meaning. Its mis
                       been used for a decision: write new cases before judging a next version
 retrieval/heldout-3/  written for the check of suggested files, with many removed rules. Its answers have not been read, and must not be
                       `ledgerlite` is not a folder here: it uses `examples/ledgerlite` and its answer key
+retrieval/short-dev/  short requirements without an earlier version, for improving the search
+retrieval/short-heldout/  the same, published. Its misses have not been read, and must not be. Used for one decision, so write new cases next time
 model-results.json    recorded results of the real model, for the metrics screen
 search-results.json   the same for search by meaning
 impact-results.json   the same for the check of suggested files

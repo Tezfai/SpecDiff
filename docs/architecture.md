@@ -59,7 +59,8 @@ A repository is stored as a snapshot of one commit. Files are read straight from
 computer or from GitHub.
 
 - **Text search** looks for the earlier value in the ways code writes it: 60 minutes is also `3600`, `60m` and `1h`. Names such as
-  `idleTimeout` are split into words. Rare words count more.
+  `idleTimeout` are split into words. Rare words count more. A file must share at least two words or amounts with the requirement. For a new
+  requirement, one rare word is enough to fill a short list.
 - **Search by meaning** can be added with an embedding model, from OpenAI or on your own computer. Both lists are combined by
   place (reciprocal rank fusion). If the model fails, text search answers alone and the screen says so.
 - **Links** are decisions of a person: related or not related. They belong to one version of the requirement and one version of the

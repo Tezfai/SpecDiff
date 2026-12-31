@@ -1,0 +1,209 @@
+=== README.md
+# Classbook
+
+Marks, absences, timetables and messages to parents for one school.
+=== classbook/marks/entry.py
+from classbook.audit import record
+from classbook.errors import NotYourClass
+
+
+def enter_mark(teacher, pupil, subject, value, store):
+    if subject not in teacher.subjects or pupil.group not in teacher.groups:
+        raise NotYourClass(teacher.name, pupil.group)
+    if not 1 <= value <= 6:
+        raise ValueError("a mark is between 1 and 6")
+    store.add_mark(pupil.id, subject, value, teacher.id)
+    record("mark entered", teacher.id, pupil.id)
+=== classbook/marks/average.py
+WEIGHTS = {"exam": 2, "oral": 1, "homework": 1}
+
+
+def average(marks):
+    """The average that stands in the report. Exams count double."""
+    total = sum(WEIGHTS[mark.kind] * mark.value for mark in marks)
+    return round(total / sum(WEIGHTS[mark.kind] for mark in marks), 1)
+=== classbook/marks/lock.py
+from datetime import date
+
+
+def may_change(mark, term_end: date, today: date) -> bool:
+    """Marks are final once the term is over."""
+    return today <= term_end and not mark.published
+=== classbook/marks/report.py
+from classbook.marks.average import average
+from classbook.pdf import page
+
+
+def report_card(pupil, subjects, remarks):
+    rows = [(subject.name, average(pupil.marks_in(subject))) for subject in subjects]
+    return page("report", pupil=pupil.name, rows=rows, remarks=remarks, signature_line=True)
+=== classbook/absence/register.py
+from classbook.messages.parents import tell_parents
+
+
+def mark_absent(pupil, lesson, excused, store):
+    store.add_absence(pupil.id, lesson.id, excused)
+    if not excused:
+        tell_parents(pupil, f"{pupil.name} is missing in {lesson.subject}")
+
+
+def missed_lessons(pupil, store):
+    return len([x for x in store.absences(pupil.id) if not x.excused])
+=== classbook/absence/sick_note.py
+from classbook.errors import UploadRefused
+
+ACCEPTED = {"application/pdf", "image/jpeg", "image/png"}
+
+
+def attach_note(absence, upload, store):
+    if upload.content_type not in ACCEPTED:
+        raise UploadRefused(upload.content_type)
+    store.attach(absence.id, upload.data)
+    absence.excused = True
+=== classbook/timetable/planner.py
+from classbook.errors import Clash
+
+
+def place(lesson, room, slot, timetable):
+    for other in timetable.at(slot):
+        if other.teacher == lesson.teacher:
+            raise Clash("the teacher already has a lesson")
+        if other.room == room:
+            raise Clash("the room is taken")
+    if room.seats < lesson.group.size:
+        raise Clash("the room is too small")
+    timetable.add(lesson, room, slot)
+=== classbook/timetable/substitute.py
+def find_substitute(lesson, slot, teachers, timetable):
+    """A free colleague, first one who knows the subject."""
+    free = [t for t in teachers if not timetable.is_busy(t, slot)]
+    free.sort(key=lambda teacher: lesson.subject not in teacher.subjects)
+    return free[0] if free else None
+=== classbook/timetable/feed.py
+def calendar_feed(group, timetable):
+    lines = ["BEGIN:VCALENDAR"]
+    for lesson in timetable.of(group):
+        lines += ["BEGIN:VEVENT", f"SUMMARY:{lesson.subject}", f"DTSTART:{lesson.start}", "END:VEVENT"]
+    return "\r\n".join([*lines, "END:VCALENDAR"])
+=== classbook/messages/parents.py
+from classbook.translate import translate
+
+
+def tell_parents(pupil, text):
+    for parent in pupil.parents:
+        parent.inbox.append(translate(text, parent.language))
+
+
+def confirm_read(parent, message, clock):
+    message.read_by[parent.id] = clock.now()
+=== classbook/people/roles.py
+def can_see_marks(user, pupil) -> bool:
+    if user.kind == "parent":
+        return pupil.id in user.children
+    if user.kind == "pupil":
+        return user.id == pupil.id
+    return user.kind in ("teacher", "head")
+=== classbook/people/leaving.py
+from datetime import timedelta
+
+KEEP = timedelta(days=3650)
+
+
+def purge(store, today):
+    for pupil in store.former_pupils():
+        if today - pupil.left_on > KEEP:
+            store.delete(pupil.id)
+=== classbook/people/enrolment.py
+def enrol(child, group, store):
+    if len(group.pupils) >= group.capacity:
+        store.waiting_list(group.id).append(child)
+        return None
+    return store.add_pupil(child, group)
+=== classbook/library/textbooks.py
+def hand_out(book, pupil, store):
+    store.lend(book.barcode, pupil.id)
+
+
+def not_returned(pupil, store):
+    return [loan.title for loan in store.loans(pupil.id)]
+=== classbook/audit.py
+import logging
+
+log = logging.getLogger("audit")
+
+
+def record(event, actor, subject):
+    log.info("%s by %s for %s", event, actor, subject)
+=== classbook/web/views.py
+from classbook.absence.register import mark_absent, missed_lessons
+from classbook.absence.sick_note import attach_note
+from classbook.marks.entry import enter_mark
+from classbook.marks.report import report_card
+from classbook.people.roles import can_see_marks
+from classbook.timetable.feed import calendar_feed
+from classbook.web.http import forbidden, render
+
+
+def pupil_page(request, pupil):
+    if not can_see_marks(request.user, pupil):
+        return forbidden()
+    return render("pupil.html", pupil=pupil, missed=missed_lessons(pupil, request.store))
+
+
+def lesson_page(request, lesson):
+    if request.method == "POST":
+        for pupil in lesson.group.pupils:
+            if f"absent-{pupil.id}" in request.form:
+                mark_absent(pupil, lesson, excused=False, store=request.store)
+    return render("lesson.html", lesson=lesson)
+
+
+def mark_page(request, pupil, subject):
+    if request.method == "POST":
+        enter_mark(request.user, pupil, subject, int(request.form["value"]), request.store)
+    return render("mark.html", pupil=pupil, subject=subject)
+
+
+def note_page(request, absence):
+    attach_note(absence, request.files["note"], request.store)
+    return render("thanks.html")
+
+
+def report_page(request, pupil):
+    return report_card(pupil, request.store.subjects(), request.form["remarks"])
+
+
+def feed_page(request, group):
+    return calendar_feed(group, request.store.timetable())
+=== tests/cases/case-01.txt
+Test case: Teacher of another class. Steps: a teacher opens a pupil whom they do not teach and types a grade. Expected: the page refuses it.
+=== tests/cases/case-02.txt
+Test case: Weighting. Preconditions: one exam with grade 2 and one oral grade 5. Expected: the average is 3.0, because the exam counts twice.
+=== tests/cases/case-03.txt
+Test case: Grade is wrong after the end of term. Steps: the teacher tries to correct it. Expected: nothing can be edited any more.
+=== tests/cases/case-04.txt
+Test case: Pupil does not show up. Steps: the teacher ticks the pupil as absent in the first lesson. Expected: mother and father each receive a message.
+=== tests/cases/case-05.txt
+Test case: Doctor's certificate. Steps: a parent sends a photo of it. Expected: the absence is shown as excused.
+=== tests/cases/case-06.txt
+Test case: Two lessons at once. Steps: the planner gives a teacher two lessons in the same slot. Expected: a clash is shown.
+=== tests/cases/case-07.txt
+Test case: Teacher is ill. Steps: the office asks for a replacement for the third lesson. Expected: a colleague who has no lesson then is suggested.
+=== tests/cases/case-08.txt
+Test case: Curious parent. Steps: a parent changes the address in the browser to see a classmate. Expected: access is refused.
+=== tests/cases/case-09.txt
+Test case: Parent who reads Turkish. Expected: messages arrive in Turkish.
+=== tests/cases/case-10.txt
+Test case: Class is full. Steps: the office adds one more child. Expected: the child is put on the waiting list.
+=== tests/cases/case-11.txt
+Test case: Books at the end of the year. Expected: the office sees which books a pupil still has.
+=== docs/privacy.md
+# Privacy
+
+Records of former pupils are deleted ten years after they left.
+
+Every change of a grade can be traced to a teacher.
+=== docs/parents.md
+# For parents
+
+You see only your own children. Add the timetable to the calendar of your phone with the link on the first page.
