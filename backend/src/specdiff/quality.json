@@ -26,8 +26,8 @@
     {
      "system": "SpecDiff, rules only",
      "role": "rules",
-     "value": 0.6102,
-     "counts": "36 of 59",
+     "value": 0.6441,
+     "counts": "38 of 59",
      "mistakes": "0 called harmless, 0 false alarms"
     },
     {
@@ -317,13 +317,13 @@
    "title": "Quoting changed words at their exact place",
    "measure": "Share of quotes found again in the original file",
    "target": 1.0,
-   "cases": "167 quotes in 32 pairs of documents",
+   "cases": "171 quotes in 32 pairs of documents",
    "results": [
     {
      "system": "SpecDiff",
      "role": "rules",
      "value": 1.0,
-     "counts": "167 of 167",
+     "counts": "171 of 171",
      "mistakes": null
     }
    ],
@@ -417,9 +417,9 @@
  },
  "model_speed": {
   "model": "gpt-6-luna",
-  "calls": 210,
-  "dollars_per_call": 0.00011,
-  "median_seconds": 1.35
+  "calls": 112,
+  "dollars_per_call": 0.000102,
+  "median_seconds": 1.27
  },
  "not_measured": [
   {

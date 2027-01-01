@@ -1,0 +1,23 @@
+{
+"synthetic": true,
+"pairs": [
+{"old": "Invoices shall be paid after approval.", "new": "Invoices shall be paid after written approval.", "verdict": "material", "types": ["condition"]},
+{"old": "Orders above 500 euros shall be confirmed.", "new": "Orders above 500 euros shall be confirmed in writing.", "verdict": "material", "types": ["behavior"]},
+{"old": "Discounts may be granted by the sales director.", "new": "Discounts may be granted by the sales manager.", "verdict": "material", "types": ["behavior"]},
+{"old": "Invoices and credit notes shall be archived.", "new": "Credit notes and invoices shall be archived.", "verdict": "non_material", "types": []},
+{"old": "The report shall list revenue, costs and taxes.", "new": "The report shall list costs, taxes and revenue.", "verdict": "non_material", "types": []},
+{"old": "New suppliers and customers shall be checked.", "new": "New customers and suppliers shall be checked.", "verdict": "uncertain", "types": []},
+{"old": "The cashier shall count the cash twice a day.", "new": "The cashier shall count the cash.", "verdict": "material", "types": ["threshold"]},
+{"old": "Refunds shall be paid in cash.", "new": "Refunds shall be paid by bank transfer.", "verdict": "material", "types": ["behavior"]},
+{"old": "Payments are due on the first day of the month.", "new": "Payments are due on the last day of the month.", "verdict": "material", "types": ["threshold"]},
+{"old": "The first reminder shall be sent by email.", "new": "The first reminder shall be sent by post.", "verdict": "material", "types": ["behavior"]},
+{"old": "The auditor shall promptly inform the board.", "new": "The auditor shall inform the board promptly.", "verdict": "non_material", "types": []},
+{"old": "Auditors shall discuss orders received in writing.", "new": "Auditors shall discuss in writing orders received.", "verdict": "uncertain", "types": []},
+{"old": "The team shall purchase licenses once a year.", "new": "The team shall buy licenses once a year.", "verdict": "non_material", "types": []},
+{"old": "Budgets are fixed in spring. The board approves them.", "new": "The board approves budgets. They are fixed in spring.", "verdict": "uncertain", "types": []},
+{"old": "Budgets are approved by the board. Travel costs are paid monthly.", "new": "Travel costs are paid monthly. Budgets are approved by the board.", "verdict": "non_material", "types": []},
+{"old": "Expenses shall be approved by the team lead.", "new": "Expenses shall be approved.", "verdict": "material", "types": ["behavior"]},
+{"old": "Only the treasurer may open the safe.", "new": "The treasurer may open the safe.", "verdict": "material", "types": ["condition"]},
+{"old": "The fees for cards and transfers are 1 and 2 euros.", "new": "The fees for transfers and cards are 1 and 2 euros.", "verdict": "material", "types": ["threshold"]}
+]
+}

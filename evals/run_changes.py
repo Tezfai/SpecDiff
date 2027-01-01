@@ -3,7 +3,7 @@
 Never calls a model. It counts what would be left for one, and the most that could cost.
 
 Usage: uv run --project backend python evals/run_changes.py SPLIT [--details]
-SPLIT is a folder in evals/changes: dev, heldout, heldout-2, heldout-3, hostile or hostile-2.
+SPLIT is a folder in evals/changes, such as dev, dev-2 or heldout-4.
 """
 
 import json
@@ -23,7 +23,7 @@ from specdiff.compare.quantities import find_quantities
 from specdiff.ingest.requirements import Requirement, parse_requirements
 from specdiff.models.openai import PRICES, OpenAIProvider
 
-SPLITS = ("dev", "heldout", "heldout-2", "heldout-3", "hostile", "hostile-2")
+SPLITS = ("dev", "heldout", "heldout-2", "heldout-3", "heldout-4", "dev-2", "hostile", "hostile-2")
 VERDICTS = ("material", "non_material", "uncertain")
 # What the rules call a change, in the words of the evaluation sets. A new part of a list can be a
 # new "scope" or a new "behavior", and the rules do not say which, so it names no type.

@@ -43,6 +43,7 @@ _IRREGULAR = {
     "withdraw": "withdrawn",
     "write": "written",
 }
+PARTICIPLES = frozenset(_IRREGULAR.values())
 # "Each guard shall open one door" and "One door shall be opened by each guard" can differ, and
 # "its" can mean someone else after the order changed.
 _ORDER_MATTERS = frozenset(

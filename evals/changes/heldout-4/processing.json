@@ -1,0 +1,29 @@
+{
+"synthetic": true,
+"pairs": [
+{"old": "The processor shall process personal data only on instructions from the controller.", "new": "The processor shall process personal data only on written instructions from the controller.", "verdict": "material", "types": ["condition"]},
+{"old": "The processor shall inform the controller of any data breach.", "new": "The processor shall inform the controller and the supervisory authority of any data breach.", "verdict": "material", "types": ["behavior"]},
+{"old": "Subprocessors may be engaged with the consent of the controller.", "new": "Subprocessors may be engaged after informing the controller.", "verdict": "material", "types": ["condition"]},
+{"old": "The processor shall return or delete all personal data at the end of the contract.", "new": "The processor shall delete or return all personal data at the end of the contract.", "verdict": "non_material", "types": []},
+{"old": "At the end of the contract, the processor shall return all personal data.", "new": "At the end of the contract, the processor shall return all personal data and delete existing copies.", "verdict": "material", "types": ["behavior"]},
+{"old": "Audits shall be announced 30 days in advance.", "new": "Audits shall be announced in advance.", "verdict": "material", "types": ["threshold"]},
+{"old": "The controller may audit the processor once a year.", "new": "The controller may audit the processor at any time.", "verdict": "material", "types": ["threshold"]},
+{"old": "Personal data shall be stored in the European Union.", "new": "Personal data shall be stored in the European Economic Area.", "verdict": "material", "types": ["scope"]},
+{"old": "Personal data shall be encrypted in transit and at rest.", "new": "Personal data shall be encrypted at rest and in transit.", "verdict": "non_material", "types": []},
+{"old": "Access is limited to staff who need it.", "new": "Access is limited to employees who need it.", "verdict": "uncertain", "types": []},
+{"old": "The processor shall train its staff on data protection.", "new": "The processor shall train its staff on data protection every year.", "verdict": "material", "types": ["threshold"]},
+{"old": "Each party bears its own costs.", "new": "Each party shall bear its own costs.", "verdict": "non_material", "types": []},
+{"old": "The processor is liable for damage caused by its subprocessors.", "new": "The processor is not liable for damage caused by its subprocessors.", "verdict": "material", "types": ["negation"]},
+{"old": "The processor shall assist the controller in answering requests from data subjects.", "new": "The processor shall support the controller in answering requests from data subjects.", "verdict": "non_material", "types": []},
+{"old": "Requests from data subjects shall be forwarded to the controller.", "new": "Requests from data subjects shall be forwarded to the controller without answering them.", "verdict": "material", "types": ["behavior"]},
+{"old": "Logs shall record the user, the time and the action.", "new": "Logs shall record the user, the time, the action and the device.", "verdict": "material", "types": ["behavior"]},
+{"old": "Logs shall record the user, time and result of each access.", "new": "Logs shall record the time, user and result of each access.", "verdict": "non_material", "types": []},
+{"old": "Backups shall be tested by restoring a sample.", "new": "Backups shall be tested by restoring the whole system.", "verdict": "material", "types": ["behavior"]},
+{"old": "This agreement ends when the main contract ends.", "new": "This agreement ends with the main contract.", "verdict": "non_material", "types": []},
+{"old": "The processor shall appoint a data protection officer.", "new": "The processor shall appoint a data protection officer and publish the contact details.", "verdict": "material", "types": ["behavior"]},
+{"old": "Changes to this agreement must be made in writing.", "new": "Changes to this agreement must be in writing.", "verdict": "non_material", "types": []},
+{"old": "The processor shall take appropriate security measures.", "new": "The processor shall take adequate security measures.", "verdict": "uncertain", "types": []},
+{"old": "Data shall be transferred over a secure connection.", "new": "Data shall be transferred over an encrypted connection.", "verdict": "uncertain", "types": []},
+{"old": "The controller shall give instructions in writing or by email.", "new": "The controller shall give instructions in writing.", "verdict": "material", "types": ["behavior"]}
+]
+}

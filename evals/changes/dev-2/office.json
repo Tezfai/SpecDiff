@@ -1,0 +1,23 @@
+{
+"synthetic": true,
+"pairs": [
+{"old": "The building is open to employees.", "new": "The building is only open to employees.", "verdict": "material", "types": ["condition"]},
+{"old": "Meeting rooms are cleaned in the morning.", "new": "Meeting rooms are cleaned in the evening.", "verdict": "material", "types": ["behavior"]},
+{"old": "Guests shall enter through the front door.", "new": "Guests shall enter through the back door.", "verdict": "material", "types": ["behavior"]},
+{"old": "The archive shall be locked on weekends.", "new": "The archive shall be locked on weekdays.", "verdict": "material", "types": ["condition"]},
+{"old": "Keys shall be returned on request.", "new": "Keys shall be returned on written request.", "verdict": "material", "types": ["condition"]},
+{"old": "The heating shall be switched on in winter.", "new": "The heating shall be switched off in winter.", "verdict": "material", "types": ["behavior"]},
+{"old": "Windows shall be kept closed.", "new": "Windows shall be kept open.", "verdict": "material", "types": ["behavior"]},
+{"old": "Parking is free for internal staff.", "new": "Parking is free for external staff.", "verdict": "material", "types": ["scope"]},
+{"old": "The lift shall be inspected every 6 months.", "new": "The lift shall be inspected every 6 months by a certified technician.", "verdict": "material", "types": ["behavior"]},
+{"old": "Lost badges shall be reported to security by 17:00.", "new": "Lost badges shall be reported to security.", "verdict": "uncertain", "types": []},
+{"old": "Employees and their guests may use the canteen.", "new": "Guests and their employees may use the canteen.", "verdict": "uncertain", "types": []},
+{"old": "Fire drills are announced in advance by email.", "new": "Fire drills are announced by email in advance.", "verdict": "non_material", "types": []},
+{"old": "Desks shall be cleared at the end of the day.", "new": "Desks shall be cleared at the end of the day by the user.", "verdict": "material", "types": ["behavior"]},
+{"old": "The printer shall be repaired by the help desk.", "new": "The printer shall be fixed by the help desk.", "verdict": "non_material", "types": []},
+{"old": "Posters need the approval of the office manager.", "new": "Posters need the prior approval of the office manager.", "verdict": "uncertain", "types": []},
+{"old": "The minimum temperature is 20 degrees.", "new": "The maximum temperature is 20 degrees.", "verdict": "material", "types": ["threshold"]},
+{"old": "Plants shall be watered regularly.", "new": "Plants shall be watered when needed.", "verdict": "uncertain", "types": []},
+{"old": "Staff shall park in the yard.", "new": "Personnel shall park in the yard.", "verdict": "non_material", "types": []}
+]
+}

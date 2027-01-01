@@ -171,6 +171,46 @@ def shown(item: Difference) -> Shown:
             "Keys shall not be copied.",
             ("condition", "without written approval", None, None),
         ),
+        (
+            "The archive may be used by staff.",
+            "The archive may only be used by staff.",
+            ("condition", None, "only", None),
+        ),
+        (
+            "Only the treasurer may open the safe.",
+            "The treasurer may open the safe.",
+            ("condition", "Only", None, None),
+        ),
+        (
+            "Goods shall be scanned before loading.",
+            "Goods shall be scanned after loading.",
+            ("term", "before", "after", None),
+        ),
+        (
+            "Discounts may be granted by sales directors.",
+            "Discounts may be granted by sales managers.",
+            ("term", "directors", "managers", None),
+        ),
+        (
+            "Returns shall be inspected.",
+            "Returns shall be inspected by the quality team.",
+            ("detail", None, "by the quality team", None),
+        ),
+        (
+            "Large orders shall be confirmed in writing.",
+            "Large orders shall be confirmed.",
+            ("detail", "in writing", None, None),
+        ),
+        (
+            "Invoices shall be paid after approval.",
+            "Invoices shall be paid after written approval.",
+            ("detail", None, "written", None),
+        ),
+        (
+            "The stock is counted twice a year.",
+            "The stock is counted.",
+            ("amount", "twice a year", None, None),
+        ),
     ],
 )
 def test_one_proven_change(old: str, new: str, expected: Shown) -> None:
@@ -210,6 +250,34 @@ def test_one_proven_change(old: str, new: str, expected: Shown) -> None:
             "Invoices shall be paid by finance within 30 days.",
         ),
         ("Staff shall not copy keys.", "Keys shall not be copied by staff."),
+        (
+            "Drivers shall report damage to the shift leader without delay.",
+            "Drivers shall report damage without delay to the shift leader.",
+        ),
+        (
+            "Drivers shall immediately stop the conveyor.",
+            "Drivers shall stop the conveyor immediately.",
+        ),
+        (
+            "Accidents are immediately reported to the office.",
+            "Accidents are reported to the office immediately.",
+        ),
+        (
+            "Helmets and boots are worn in the hall.",
+            "Boots and helmets are worn in the hall.",
+        ),
+        (
+            "The report shall list revenue, costs and taxes.",
+            "The report shall list costs, taxes and revenue.",
+        ),
+        (
+            "Data shall be sent to the clerk and the driver.",
+            "Data shall be sent to the driver and the clerk.",
+        ),
+        (
+            "Delivery notes shall be retained for 2 years.",
+            "Delivery notes shall be kept for 2 years.",
+        ),
     ],
 )
 def test_rewording_with_the_same_meaning(old: str, new: str) -> None:
@@ -292,6 +360,114 @@ def test_rewording_with_the_same_meaning(old: str, new: str) -> None:
         ("Wait 5 minutes, then 10 minutes.", "Wait 7 minutes and then another 12 minutes."),
         # Nobody can tell.
         ("Sessions should end within a reasonable time.", "Sessions should end promptly."),
+        (
+            "The system shall ask drivers to log out immediately.",
+            "The system shall immediately ask drivers to log out.",
+        ),
+        (
+            "The system shall immediately ask drivers to log out.",
+            "The system shall ask drivers immediately to log out.",
+        ),
+        (
+            "Auditors shall discuss orders received without delay.",
+            "Auditors shall discuss without delay orders received.",
+        ),
+        (
+            "Staff shall report immediately dangerous faults.",
+            "Staff shall report dangerous faults immediately.",
+        ),
+        (
+            "Staff shall stop immediately reported trains.",
+            "Staff shall immediately stop reported trains.",
+        ),
+        (
+            "Staff shall clean immediately after the shift.",
+            "Staff shall immediately clean after the shift.",
+        ),
+        (
+            "Plans shall be sent in advance of the meeting.",
+            "Plans shall be sent of the meeting in advance.",
+        ),
+        (
+            "Staff and visitors with a badge may enter.",
+            "Visitors and staff with a badge may enter.",
+        ),
+        (
+            "New suppliers and customers shall be checked.",
+            "New customers and suppliers shall be checked.",
+        ),
+        (
+            "Employees and their guests may use the canteen.",
+            "Guests and their employees may use the canteen.",
+        ),
+        (
+            "Orders shall be picked by size and weight.",
+            "Orders shall be picked by weight and size.",
+        ),
+        (
+            "Pallets shall be stacked and counted.",
+            "Pallets shall be counted and stacked.",
+        ),
+        (
+            "The clerk is asked to stack and count.",
+            "The clerk is asked to count and stack.",
+        ),
+        (
+            "The fees for cards and transfers are 1 and 2 euros.",
+            "The fees for transfers and cards are 1 and 2 euros.",
+        ),
+        (
+            "Staff and visitors shall use the red and blue door.",
+            "Visitors and staff shall use the red and blue door.",
+        ),
+        (
+            "Priority is given to the clerk and the driver.",
+            "Priority is given to the driver and the clerk.",
+        ),
+        (
+            "The valve shall be closed. The office shall be called.",
+            "The office shall be called. The valve shall be closed.",
+        ),
+        (
+            "Each rack holds one pallet.",
+            "Each rack holds only one pallet.",
+        ),
+        (
+            "The room is used exclusively by staff.",
+            "The room is only used exclusively by staff.",
+        ),
+        (
+            "The printer shall be repaired.",
+            "The printer shall be fixed.",
+        ),
+        (
+            "The supervisor shall sign the note.",
+            "The manager shall sign the note.",
+        ),
+        (
+            "The clerk sends the weekly report.",
+            "The clerk sends the report.",
+        ),
+        (
+            "Plants shall be watered regularly.",
+            "Plants shall be watered every week.",
+        ),
+        (
+            "The team checks returns.",
+            "The team checks returns by the team.",
+        ),
+        (
+            "A letter shall confirm the order.",
+            "A letter shall confirm the order in writing.",
+        ),
+        (
+            "Posters need the approval of the manager.",
+            "Posters need the prior approval of the manager.",
+        ),
+        (
+            "Orders are made before noon and checked.",
+            "Orders are checked after noon and made.",
+        ),
     ],
 )
 def test_the_rules_abstain_instead_of_guessing(old: str, new: str) -> None:

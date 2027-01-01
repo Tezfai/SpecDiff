@@ -1,0 +1,29 @@
+{
+"synthetic": true,
+"pairs": [
+{"old": "The duty nurse shall check the medicine fridge each morning.", "new": "The duty pharmacist shall check the medicine fridge each morning.", "verdict": "material", "types": ["behavior"]},
+{"old": "Visitors must sign in at reception.", "new": "Visitors and contractors must sign in at reception.", "verdict": "material", "types": ["scope"]},
+{"old": "Sharps bins are replaced when they are three quarters full.", "new": "Sharps bins are replaced when they are half full.", "verdict": "material", "types": ["threshold"]},
+{"old": "Patient records may be printed for the treating doctor.", "new": "Patient records may only be printed for the treating doctor.", "verdict": "material", "types": ["condition"]},
+{"old": "Staff must report needle injuries to the occupational health team immediately.", "new": "Staff must immediately report needle injuries to the occupational health team.", "verdict": "non_material", "types": []},
+{"old": "Gloves and aprons are worn during wound care.", "new": "Aprons and gloves are worn during wound care.", "verdict": "non_material", "types": []},
+{"old": "Expired medicines shall be returned to the pharmacy.", "new": "Expired medicines shall be destroyed by the pharmacy.", "verdict": "material", "types": ["behavior"]},
+{"old": "All treatment rooms are cleaned after each patient.", "new": "Treatment rooms are cleaned after each patient.", "verdict": "non_material", "types": []},
+{"old": "The emergency trolley is checked weekly by the ward manager.", "new": "The ward manager checks the emergency trolley weekly.", "verdict": "non_material", "types": []},
+{"old": "Patients are called by their full name.", "new": "Patients are called by their full name and date of birth.", "verdict": "material", "types": ["behavior"]},
+{"old": "Consent forms are kept in the patient file.", "new": "Consent forms are stored in the patient file.", "verdict": "non_material", "types": []},
+{"old": "Hand gel must be available at every entrance.", "new": "Hand gel must be available at the main entrance.", "verdict": "material", "types": ["scope"]},
+{"old": "Students may assist in minor procedures.", "new": "Students may observe minor procedures.", "verdict": "material", "types": ["behavior"]},
+{"old": "Test results are sent to the referring doctor.", "new": "Test results are sent to the referring doctor in a sealed envelope.", "verdict": "material", "types": ["behavior"]},
+{"old": "Blood samples should be transported promptly.", "new": "Blood samples should be transported without undue delay.", "verdict": "uncertain", "types": []},
+{"old": "Complaints are answered in writing within 10 working days.", "new": "Complaints are answered within 10 working days.", "verdict": "material", "types": ["behavior"]},
+{"old": "The clinic keeps X-ray images for 10 years.", "new": "The clinic keeps X-ray images for ten years.", "verdict": "non_material", "types": []},
+{"old": "A second nurse confirms the dose before it is given.", "new": "A second nurse or a doctor confirms the dose before it is given.", "verdict": "material", "types": ["scope"]},
+{"old": "Mobile phones must be switched off in the imaging area.", "new": "Mobile phones must be silent in the imaging area.", "verdict": "material", "types": ["behavior"]},
+{"old": "Interpreters are booked by the reception team on request.", "new": "On request, the reception team books interpreters.", "verdict": "non_material", "types": []},
+{"old": "Allergies must be recorded before the first treatment.", "new": "Allergies must be recorded before every treatment.", "verdict": "material", "types": ["condition"]},
+{"old": "The waiting room is aired regularly.", "new": "The waiting room is aired several times a day.", "verdict": "uncertain", "types": []},
+{"old": "Fire doors must be kept closed.", "new": "Fire doors must be kept closed at all times.", "verdict": "non_material", "types": []},
+{"old": "Doctors must document each phone consultation in the patient file.", "new": "Doctors must document each consultation in the patient file.", "verdict": "material", "types": ["scope"]}
+]
+}

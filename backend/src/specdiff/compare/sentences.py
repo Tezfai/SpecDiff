@@ -76,6 +76,25 @@ _LEXER = re.compile(
 _STRENGTHS = {"must": 3, "shall": 3, "should": 2, "may": 1}
 # Dropping these cannot change what is required.
 _SILENT = frozenset({"a", "an", "the", "be"})
+# Only words that mean the same in every sentence. "Fix" does not: a date is fixed, not repaired.
+_SAME = {
+    "retain": "keep",
+    "retains": "keeps",
+    "retained": "kept",
+    "retaining": "keeping",
+    "begin": "start",
+    "begins": "starts",
+    "begun": "started",
+    "beginning": "starting",
+    "commence": "start",
+    "commences": "starts",
+    "commenced": "started",
+    "purchase": "buy",
+    "purchases": "buys",
+    "purchased": "bought",
+    "purchasing": "buying",
+    "personnel": "staff",
+}
 
 _AT_MOST = (
     "at most|up to|within|(?:no|not) (?:more|later|longer|greater|higher) than"
@@ -183,7 +202,7 @@ def _token(match: re.Match[str], dropped: set[int]) -> Token | None:
     word = match[0].replace("\u2019", "'").replace("\u201c", '"').replace("\u201d", '"')
     # "The System" is "the system", but "US" is not "us".
     word = word.lower() if word[1:].islower() or len(word) == 1 else word
-    return None if word in _SILENT else Token((word,), start, end)
+    return None if word in _SILENT else Token((_SAME.get(word, word),), start, end)
 
 
 def _amounts(text: str) -> tuple[dict[int, Amount], set[int]]:

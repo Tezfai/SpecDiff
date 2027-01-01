@@ -178,6 +178,8 @@ function changeName({ kind, old, new: later, material, direction }: Difference):
       return "“Not” added or removed";
     case "item":
       return `Part of a list ${step}`;
+    case "term":
+      return "Other word";
     default:
       return `${kind.charAt(0).toUpperCase()}${kind.slice(1)} ${step}`;
   }

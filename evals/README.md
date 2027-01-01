@@ -9,6 +9,8 @@ changes/dev/          labeled sentence pairs for improving the change rules
 changes/heldout/      labeled sentence pairs used only to report a result; read, so do not use it for a new claim
 changes/heldout-2/    new pairs for the model, chosen because rules alone should not decide them. Published
 changes/heldout-3/    pairs like those in company documents, written before the rules of 2026-12-30. Published. Do not read its misses
+changes/dev-2/        pairs for the rules of 2026-12-31
+changes/heldout-4/    written before those rules, and measured. Not tried with a model yet. Do not read its misses
 changes/hostile/      pairs with hidden instructions; the verdict is what the requirement itself says
 changes/hostile-2/    harder ones
 company/              synthetic company documents with the effect of every edit; `company_documents.py` explains the format, and `make.ps1` lets
@@ -64,6 +66,7 @@ python -m uv run --project backend python evals/publish.py
 ```
 
 After new runs of the real model, give their files to `publish.py --model-runs`. It keeps the worst of several runs of one set.
+After a change of only the rules, `run_model.py SPLIT MODEL --saved 1` (and 2) uses the saved answers again, for free.
 A run of `run_retrieval.py heldout-2 --embedder openai` goes to `publish.py --search-run`. Its vectors are kept in `runs/vectors.sqlite`,
 so the same texts are paid for only once. If a newer run sent nothing, name the run that paid as a second file: its cost and waiting time are shown. Runs of `run_impact.py --model` on `heldout-2` and `heldout-3` go to `publish.py --impact-runs`.
 
@@ -83,4 +86,4 @@ lines that it makes wrong. An empty list means that nothing is affected.
 In `changes/`, each pair has a `verdict` (`material`, `non_material` or `uncertain`) and the `types` of change in the words of
 the table in `run_changes.py`. `alignment/heldout` and `changes/heldout` have been read
 by the agent that wrote the code. `heldout-2` and `hostile` were written by it before the model code, and `heldout-3`
-before the rules of 2026-12-30. All have been measured now, so write new pairs before judging the next version.
+before the rules of 2026-12-30, and `heldout-4` before those of 2026-12-31. All have been measured now, so write new pairs before judging the next version.

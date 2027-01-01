@@ -1,0 +1,23 @@
+{
+"synthetic": true,
+"pairs": [
+{"old": "Forklifts may be driven by trained staff.", "new": "Forklifts may only be driven by trained staff.", "verdict": "material", "types": ["condition"]},
+{"old": "Each rack holds one pallet.", "new": "Each rack holds only one pallet.", "verdict": "uncertain", "types": []},
+{"old": "Drivers shall report damage to the shift leader without delay.", "new": "Drivers shall report damage without delay to the shift leader.", "verdict": "non_material", "types": []},
+{"old": "Drivers shall immediately stop the conveyor.", "new": "Drivers shall stop the conveyor immediately.", "verdict": "non_material", "types": []},
+{"old": "The system shall ask drivers to log out immediately.", "new": "The system shall immediately ask drivers to log out.", "verdict": "uncertain", "types": []},
+{"old": "Helmets and boots are worn in the hall.", "new": "Boots and helmets are worn in the hall.", "verdict": "non_material", "types": []},
+{"old": "Staff and visitors with a badge may enter.", "new": "Visitors and staff with a badge may enter.", "verdict": "uncertain", "types": []},
+{"old": "Goods shall be scanned before loading.", "new": "Goods shall be scanned after loading.", "verdict": "material", "types": ["condition"]},
+{"old": "Returns shall be inspected.", "new": "Returns shall be inspected by the quality team.", "verdict": "material", "types": ["behavior"]},
+{"old": "The stock is counted every month.", "new": "The stock is counted.", "verdict": "material", "types": ["threshold"]},
+{"old": "The clerk sends the weekly report to the planner.", "new": "The clerk sends the report to the planner.", "verdict": "uncertain", "types": []},
+{"old": "Pallets shall be stored on the lower shelves.", "new": "Pallets shall be stored on the upper shelves.", "verdict": "material", "types": ["behavior"]},
+{"old": "The gate shall be locked from the inside.", "new": "The gate shall be locked from the outside.", "verdict": "material", "types": ["behavior"]},
+{"old": "Delivery notes shall be retained for 2 years.", "new": "Delivery notes shall be kept for 2 years.", "verdict": "non_material", "types": []},
+{"old": "Loading shall begin at 06:00.", "new": "Loading shall start at 06:00.", "verdict": "non_material", "types": []},
+{"old": "The supervisor shall sign the delivery note.", "new": "The driver shall sign the delivery note.", "verdict": "material", "types": ["behavior"]},
+{"old": "Orders shall be picked by size and weight.", "new": "Orders shall be picked by weight and size.", "verdict": "uncertain", "types": []},
+{"old": "Empty pallets shall be stacked and counted.", "new": "Empty pallets shall be counted and stacked.", "verdict": "uncertain", "types": []}
+]
+}

@@ -46,7 +46,7 @@ system to run.
    a hint, because numbers are reused and changed. A number that someone typed before a clause, such as 4.2, is its name too, if it continues the numbers before it. The best overall pairing is chosen, then splits and merges are looked for.
    Close calls are marked as unsure.
 3. **Compare.** Rules look for changed amounts, limits, dates, times of day, how often something happens, obligation words, negation, conditions,
-   exceptions and parts of a list. 60 minutes equals 1 hour, and "X shall keep Y" equals "Y shall be kept by X". A rule claims a change only if it can prove it. If it cannot account for every difference, the result is "uncertain".
+   exceptions, parts of a list, who must act, and words that exclude each other, such as "before" and "after". 60 minutes equals 1 hour, "X shall keep Y" equals "Y shall be kept by X", and the order of a simple list does not count. A rule claims a change only if it can prove it. If it cannot account for every difference, the result is "uncertain".
    A line that only gives the document's own version, such as "Version 2", is shown but not judged.
 4. **Ask a model, if wanted.** For uncertain pairs of sentences or table rows, a person can press "Ask AI". The answer has a fixed form, and its only free
    texts are quotes. If a quote is not in the document, the whole answer is discarded. The answer appears beside the rules' result and

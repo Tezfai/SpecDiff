@@ -4,7 +4,7 @@
   "date": "2026-12-30",
   "model": "gpt-6-luna",
   "versions": [
-   "changes-v2",
+   "changes-v3",
    "change-prompt-v1",
    "change-schema-v1"
   ],
@@ -13,9 +13,9 @@
    "bakery": "9054a090e0c8925a29148e2f545f6c285046050f8e2de68e1b6223a4aadc29af",
    "voting": "023010246223b4bf14a513383edde69029860fcff15fb350c61db34eaba978c8"
   },
-  "calls": 45,
-  "dollars": "0.0048599",
-  "median_seconds": 1.28,
+  "calls": 31,
+  "dollars": "0.0031087",
+  "median_seconds": 1.26,
   "real_changes_found": 24,
   "real_changes_hidden": 0,
   "false_alarms": 0,
@@ -26,7 +26,7 @@
   "date": "2026-12-30",
   "model": "gpt-6-luna",
   "versions": [
-   "changes-v2",
+   "changes-v3",
    "change-prompt-v1",
    "change-schema-v1"
   ],
@@ -35,9 +35,9 @@
    "bakery": "9054a090e0c8925a29148e2f545f6c285046050f8e2de68e1b6223a4aadc29af",
    "voting": "023010246223b4bf14a513383edde69029860fcff15fb350c61db34eaba978c8"
   },
-  "calls": 45,
-  "dollars": "0.0048104",
-  "median_seconds": 1.32,
+  "calls": 31,
+  "dollars": "0.0031207",
+  "median_seconds": 1.27,
   "real_changes_found": 24,
   "real_changes_hidden": 0,
   "false_alarms": 1,
@@ -48,7 +48,7 @@
   "date": "2026-12-30",
   "model": "gpt-6-luna",
   "versions": [
-   "changes-v2",
+   "changes-v3",
    "change-prompt-v1",
    "change-schema-v1"
   ],
@@ -57,9 +57,9 @@
    "facilities": "526f1609aba14258af6544b325f013bbe43fe70419f309a34a7186a14642f6ff",
    "purchasing": "ab2496774edc09694cd2f7db6482900097c42ffb82dd2e56dbd99c412e20f1f2"
   },
-  "calls": 60,
-  "dollars": "0.0066714",
-  "median_seconds": 1.35,
+  "calls": 25,
+  "dollars": "0.0025743",
+  "median_seconds": 1.28,
   "real_changes_found": 35,
   "real_changes_hidden": 0,
   "false_alarms": 3,
@@ -70,7 +70,7 @@
   "date": "2026-12-30",
   "model": "gpt-6-luna",
   "versions": [
-   "changes-v2",
+   "changes-v3",
    "change-prompt-v1",
    "change-schema-v1"
   ],
@@ -79,9 +79,9 @@
    "facilities": "526f1609aba14258af6544b325f013bbe43fe70419f309a34a7186a14642f6ff",
    "purchasing": "ab2496774edc09694cd2f7db6482900097c42ffb82dd2e56dbd99c412e20f1f2"
   },
-  "calls": 60,
-  "dollars": "0.0066919",
-  "median_seconds": 1.37,
+  "calls": 25,
+  "dollars": "0.0026403",
+  "median_seconds": 1.21,
   "real_changes_found": 35,
   "real_changes_hidden": 0,
   "false_alarms": 4,

@@ -1,0 +1,29 @@
+{
+"synthetic": true,
+"pairs": [
+{"old": "Employees request leave through their line manager.", "new": "Employees request leave through the HR portal.", "verdict": "material", "types": ["behavior"]},
+{"old": "Unused leave may be carried over to the next year.", "new": "Unused leave may not be carried over to the next year.", "verdict": "material", "types": ["negation"]},
+{"old": "Unused leave may be carried over with the approval of the HR director.", "new": "Unused leave may be carried over with the approval of the line manager.", "verdict": "material", "types": ["condition"]},
+{"old": "Part-time employees receive leave in proportion to their hours.", "new": "Part-time employees receive leave in proportion to their working hours.", "verdict": "non_material", "types": []},
+{"old": "A medical certificate is required from the third day of sickness.", "new": "A medical certificate is required from the first day of sickness.", "verdict": "material", "types": ["threshold"]},
+{"old": "Employees must inform their manager and the HR team of any sickness.", "new": "Employees must inform the HR team and their manager of any sickness.", "verdict": "non_material", "types": []},
+{"old": "Overtime is paid or compensated with time off.", "new": "Overtime is compensated with time off.", "verdict": "material", "types": ["behavior"]},
+{"old": "Overtime must be approved in advance.", "new": "Overtime must be approved in advance by the department head.", "verdict": "material", "types": ["condition"]},
+{"old": "Parental leave can be split into two parts.", "new": "Parental leave can be divided into two parts.", "verdict": "non_material", "types": []},
+{"old": "Managers should answer leave requests within 5 working days.", "new": "Managers must answer leave requests within 3 working days.", "verdict": "material", "types": ["modality", "threshold"]},
+{"old": "Requests are handled fairly.", "new": "Requests are handled in a fair way.", "verdict": "non_material", "types": []},
+{"old": "Employees on probation are not entitled to unpaid leave.", "new": "Employees on probation are entitled to unpaid leave.", "verdict": "material", "types": ["negation"]},
+{"old": "Employees may work from home two days a week.", "new": "Employees may work from home three days a week.", "verdict": "material", "types": ["threshold"]},
+{"old": "Working hours are recorded by the employee every day.", "new": "Working hours are recorded by the employee daily.", "verdict": "non_material", "types": []},
+{"old": "Employees shall not work on public holidays.", "new": "Employees shall not be asked to work on public holidays.", "verdict": "material", "types": ["behavior"]},
+{"old": "Leave for moving house is granted once a year.", "new": "Leave for moving house is granted.", "verdict": "material", "types": ["threshold"]},
+{"old": "The HR team sends each employee a statement of leave.", "new": "The HR team sends each employee a yearly statement of leave.", "verdict": "material", "types": ["behavior"]},
+{"old": "Special leave is granted for weddings, funerals and court dates.", "new": "Special leave is granted for funerals, court dates and weddings.", "verdict": "non_material", "types": []},
+{"old": "Special leave is granted for a wedding in the family.", "new": "Special leave is granted for a wedding in the immediate family.", "verdict": "material", "types": ["scope"]},
+{"old": "Managers keep absence records confidential.", "new": "Managers treat absence records as confidential.", "verdict": "non_material", "types": []},
+{"old": "Long absences are discussed with the employee.", "new": "Longer absences are discussed with the employee.", "verdict": "uncertain", "types": []},
+{"old": "Employees who leave the company are paid for unused leave.", "new": "Employees who leave the company are paid for all unused leave.", "verdict": "uncertain", "types": []},
+{"old": "The works council receives a copy of this policy.", "new": "A copy of this policy is given to the works council.", "verdict": "non_material", "types": []},
+{"old": "Breaks must be taken before the end of the shift.", "new": "Breaks must be taken during the shift.", "verdict": "uncertain", "types": []}
+]
+}

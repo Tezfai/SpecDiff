@@ -123,9 +123,13 @@ def first_number(text: object) -> int:
 
 
 def record_model_runs(paths: list[str]) -> None:
-    runs = []
+    runs: list[dict[str, Any]] = []
+    before = json.loads(MODEL_RUNS.read_text(encoding="utf-8"))
     for name in sorted(paths):
         run = json.loads(Path(name).read_text(encoding="utf-8"))
+        if float(run["spent in this run"]) == 0:  # All answers are from the earlier runs.
+            dates = [x["date"] for x in before if x["split"] == run["split"]]
+            run["date"] = next(iter(dates), run["date"])
         both = run["results"]["both"]
         runs.append(
             {

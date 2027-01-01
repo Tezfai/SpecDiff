@@ -10,9 +10,10 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from specdiff.compare.additions import added_clause, added_item
+from specdiff.compare.additions import added_clause, added_detail, added_item, added_only
 from specdiff.compare.quantities import TIME_UNITS, singular
 from specdiff.compare.quotes import Quote, quote_place
+from specdiff.compare.rearranging import is_rearranged
 from specdiff.compare.restating import is_other_voice
 from specdiff.compare.schedule import FREQUENCIES, TIME_OF_DAY, may_be_the_same_time
 from specdiff.compare.sentences import (
@@ -24,10 +25,11 @@ from specdiff.compare.sentences import (
     Token,
     read_sentences,
 )
+from specdiff.compare.terms import exclude_each_other
 from specdiff.ingest.requirements import Requirement
 
 # Store with every saved result. Change it whenever the same input could give another result.
-CHANGE_RULES_VERSION = "changes-v2"
+CHANGE_RULES_VERSION = "changes-v3"
 
 # Longer requirements are left `uncertain`, so that a hostile document cannot take long.
 MAX_TEXT = 20_000
@@ -37,7 +39,15 @@ MAX_AMOUNTS = 100
 
 Verdict = Literal["material", "non_material", "uncertain"]
 ChangeKind = Literal[
-    "amount", "strength", "negation", "condition", "exception", "item", "obligation"
+    "amount",
+    "strength",
+    "negation",
+    "condition",
+    "exception",
+    "item",
+    "detail",
+    "term",
+    "obligation",
 ]
 Direction = Literal["higher", "lower", "stronger", "weaker"]
 
@@ -93,12 +103,13 @@ class _Comparison:
 
     def run(self) -> Assessment:
         same = len(self.before) == len(self.after) and all(
-            _keys(x) == _keys(y) or is_other_voice(x, y)
+            is_rearranged(x, y) or is_other_voice(x, y)
             for x, y in zip(self.before, self.after, strict=True)
         )
         pairs = _pair(self.before, self.after)
         for first, second in pairs:
             self._addition(first, second)
+            self._other_term(first, second)
         self._amounts(pairs)
         for first, second in pairs:
             self._strength(first, second)
@@ -129,15 +140,19 @@ class _Comparison:
         self.differences.append(Difference(kind, before, after, material, direction))
 
     def _addition(self, first: Sentence, second: Sentence) -> None:
-        """Find one condition, exception or part of a list that only one sentence has."""
+        """Find one condition, exception, detail or part of a list that only one sentence has."""
         added = len(second.tokens) > len(first.tokens)
         short, long = (first, second) if added else (second, first)
         kind: ChangeKind
+        others = self.before if added else self.after
+        known = frozenset[str]().union(*(sentence.words for sentence in others))
         if clause := added_clause(short.tokens, long.tokens):
             kind, tokens = clause
+        elif only := added_only(short.tokens, long.tokens):
+            kind, tokens = "condition", only
+        elif detail := added_detail(short.tokens, long.tokens, known):
+            kind, tokens = "detail", detail
         else:
-            others = self.before if added else self.after
-            known = frozenset[str]().union(*(sentence.words for sentence in others))
             item = added_item(short.tokens, long.tokens, known)
             if item is None:
                 return
@@ -147,6 +162,19 @@ class _Comparison:
         span = (min(token.start for token in tokens), max(token.end for token in tokens))
         long.skipped |= {token.start for token in tokens}
         self._add(kind, None if added else span, span if added else None)
+
+    def _other_term(self, first: Sentence, second: Sentence) -> None:
+        """Find one word that was replaced by another that excludes it: "before" by "after"."""
+        old, new = first.rest(), second.rest()
+        if len(old) != len(new):
+            return
+        changed = [(x, y) for x, y in zip(old, new, strict=True) if x.mask != y.mask]
+        if len(changed) != 1 or not exclude_each_other(*changed[0]):
+            return
+        [(x, y)] = changed
+        self._add("term", (x.start, x.end), (y.start, y.end))
+        first.skipped.add(x.start)
+        second.skipped.add(y.start)
 
     def _amounts(self, pairs: Sequence[tuple[Sentence, Sentence]]) -> None:
         left: list[tuple[list[Amount], list[Amount]]] = []
@@ -209,7 +237,12 @@ class _Comparison:
         if token.item.kind == TIME_OF_DAY:
             return False  # "By 17:00" can be "by the end of the working day".
         written = item.text[token.item.start : token.item.end]
-        if not any(character.isdigit() for character in written) and token.item.kind not in (
+        if token.item.kind in FREQUENCIES:
+            # "The weekly report" can be "the report", but "once a week" says how often.
+            vague = any(_VAGUELY_OFTEN & {str(x.key[0]) for x in s.tokens} for s in other)
+            if vague or " " not in written:
+                return False
+        elif not any(character.isdigit() for character in written) and token.item.kind not in (
             "duration",
             "month",
             "business day",
@@ -323,6 +356,12 @@ _KNOWN_UNITS = frozenset(
     {"duration", "month", "business day", "percent", "euro", "dollar", "pound", "date", "count"}
     | FREQUENCIES
     | {TIME_OF_DAY}
+)
+
+
+_VAGUELY_OFTEN = frozenset(
+    "regularly regular periodically periodic routinely routine frequently frequent often "
+    "repeatedly recurring".split()
 )
 
 

@@ -1,11 +1,16 @@
 """Measure a real model on the change pairs, alone and together with the rules. COSTS MONEY.
 
 Usage: uv run --project backend python evals/run_model.py SPLIT MODEL TOTAL [--details] [--fresh]
+       uv run --project backend python evals/run_model.py SPLIT MODEL --saved N
 
 Needs SPECDIFF_OPENAI_API_KEY. TOTAL is in dollars and covers all runs ever recorded in
 evals/runs/model-calls.jsonl, not only this one. Do not run two at once: each would miss what the
 other spends. An answer in that file is used again for free, unless --fresh asks again to see how
 much answers vary.
+
+--saved is free: it takes the Nth answer that was saved for each pair that the rules leave open, and
+stops if one is missing. Use it after a change of the rules, because they only decide which pairs
+the model is asked about. Like the product, it does not ask about the others.
 """
 
 import json
@@ -29,6 +34,7 @@ from specdiff.compare.judgement import (
     SCHEMA_VERSION,
     Judgement,
     build_request,
+    can_judge,
     check_answer,
 )
 from specdiff.config import Settings
@@ -47,8 +53,11 @@ CALLS = EVALS / "runs" / "model-calls.jsonl"
 class Asker:
     """Asks like the product does: one more call after an invalid answer or a short rate limit."""
 
-    def __init__(self, provider: OpenAIProvider, total: Decimal, reuse: bool) -> None:
+    def __init__(
+        self, provider: OpenAIProvider, total: Decimal, reuse: bool, saved: int | None = None
+    ) -> None:
         self.provider = provider
+        self.saved = saved
         self.total = total
         self.reuse = reuse
         self.lock = threading.Lock()
@@ -68,6 +77,11 @@ class Asker:
             for call in self.calls
             if self.reuse and call["key"] == key and call["outcome"] == "answer"
         ]
+        if self.saved is not None:
+            if len(known) < self.saved:
+                raise SystemExit(f"There is no answer {self.saved} for one of the pairs.")
+            known = known[self.saved - 1 : self.saved]
+            return check(known[0]["text"]), known
         used = []
         for attempt in range(2):
             call = known[attempt] if attempt < len(known) else self._call(key, request)
@@ -129,7 +143,9 @@ def main() -> int:
     if len(sys.argv) < 4 or sys.argv[1] not in SPLITS:
         print(__doc__)
         return 2
-    split, model, total = sys.argv[1], sys.argv[2], Decimal(sys.argv[3])
+    split, model = sys.argv[1], sys.argv[2]
+    saved = int(sys.argv[4]) if sys.argv[3] == "--saved" else None
+    total = Decimal(0) if saved else Decimal(sys.argv[3])
     settings = Settings()
     if settings.openai_api_key is None:
         print("Set SPECDIFF_OPENAI_API_KEY first.")
@@ -137,12 +153,15 @@ def main() -> int:
     pairs = load_pairs(split)
     CALLS.parent.mkdir(exist_ok=True)
     provider = OpenAIProvider(settings.openai_api_key, model, settings.openai_effort)
-    asker = Asker(provider, total, reuse="--fresh" not in sys.argv)
+    asker = Asker(provider, total, reuse="--fresh" not in sys.argv, saved=saved)
     before = asker.spent
 
     def ask(pair: tuple[str, Requirement, Requirement, Any]) -> tuple[Judgement | None, list[Any]]:
         old, new = pair[1], pair[2]
-        request = build_request(old, new, assess_change(old, new))
+        found = assess_change(old, new)
+        if saved and not can_judge(old, new, found):
+            return None, []
+        request = build_request(old, new, found)
         return asker.ask(request, lambda text: check_answer(text, old, new))
 
     with ThreadPoolExecutor(6) as pool:
@@ -160,6 +179,7 @@ def main() -> int:
     results = {
         title: measure(pairs, system)
         for title, system in (("rules", by_rules), ("model", by_model), ("both", by_both))
+        if title != "model" or not saved
     }
     calls = [call for _, used in asked for call in used]
     seconds = sorted(call["seconds"] for call in calls)

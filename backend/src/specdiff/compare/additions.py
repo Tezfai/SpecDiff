@@ -1,4 +1,5 @@
-"""Recognize words that were added to an otherwise equal sentence: a condition or a part of a list.
+"""Recognize words that were added to an otherwise equal sentence: a condition, a detail or a part
+of a list.
 
 Each function gets the tokens of the shorter and of the longer sentence, so words that were removed
 are found by swapping the two versions.
@@ -9,6 +10,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from specdiff.compare.sentences import CONDITIONS, EXCEPTIONS, Amount, Token
+from specdiff.compare.terms import is_detail
 from specdiff.compare.wording import content_words
 
 _CONJUNCTIONS = frozenset({"and", "or"})
@@ -50,6 +52,7 @@ _ALIKE = tuple(
         "end stop terminate",
     )
 )
+_ONLY = frozenset("only exclusively solely just alone".split())
 _MAX_PLACES = 20  # Repeated words allow many places. This limits the work for hostile texts.
 
 
@@ -81,6 +84,35 @@ def added_clause(
             return "exception", clause
         if words[0] in CONDITIONS or (words[0] == "without" and _PERMISSIONS & set(words)):
             return "condition", clause
+    return None
+
+
+def added_only(short: Sequence[Token], long: Sequence[Token]) -> list[Token] | None:
+    """A single "only" that makes the short sentence into the long one: "may only be used by"."""
+    if len(long) != len(short) + 1 or not _ONLY.isdisjoint(x.key[0] for x in short):
+        return None
+    for place in _places(short, long):
+        token, after = long[place], long[place + 1 : place + 2]
+        if token.key != ("only",) or not after:
+            continue
+        # "Only one" often just stresses the number, and "not only" allows more.
+        is_number = isinstance(after[0], Amount) or after[0].key[0] in ("one", "few", "some")
+        if not is_number and (place == 0 or long[place - 1].key != ("not",)):
+            return [token]
+    return None
+
+
+def added_detail(
+    short: Sequence[Token], long: Sequence[Token], known: frozenset[str]
+) -> list[Token] | None:
+    """Who must do it, or that it must be written, if only the long sentence says so."""
+    extra = len(long) - len(short)
+    if extra < 1:
+        return None
+    for place in _places(short, long):
+        added = long[place : place + extra]
+        if is_detail(added, long[place + extra :], known):
+            return list(added)
     return None
 
 
