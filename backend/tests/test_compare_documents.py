@@ -188,6 +188,34 @@ def test_a_section_with_a_completely_new_name_is_recognized_by_its_text() -> Non
     assert ("added", "", "Availability") in [item[:3] for item in compare(old, swapped)[0]]
 
 
+def test_a_heading_that_was_only_a_bold_line_is_the_same_line() -> None:
+    old = read("# Policy\n\nRevision history\n\nFirst issue.\n\nContents\n\nNone.\n\nContents\n")
+    new = read("# Policy\n\n## Revision history\n\nFirst issue.\n\n## Contents\n\nNone.\n")
+    rows = {
+        (tuple(old[x].item.text for x in row.group.old), row.relation)
+        for row in compare_documents(old, new).rows
+    }
+    assert (("Revision history",), "removed") not in rows
+    # Two lines could be this heading, so nobody can say which one it was.
+    assert (("Contents",), "removed") in rows
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "outcome"),
+    [
+        ("Delivery terms", "DELIVERY TERMS", "details"),
+        ("DOORS MUST BE LOCKED.", "Doors must be locked.", "details"),
+        ("Tell it to change.", "Tell IT to change.", "unclear"),  # Another word, perhaps.
+        ("Delivery terms", "DELIVERY TERM", "unclear"),
+    ],
+)
+def test_text_that_is_only_shown_in_capitals_did_not_change(
+    old: str, new: str, outcome: str
+) -> None:
+    rows = compare_documents(read(old), read(new)).rows
+    assert [row.outcome for row in rows] == [outcome]
+
+
 def test_outcomes_and_who_may_ask_a_model() -> None:
     """Any sentence and table row that the rules leave open, but no heading."""
     old = (

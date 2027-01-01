@@ -1,4 +1,4 @@
-"""Find requirements in a Markdown, plain-text or Word document, with exact source spans.
+"""Find requirements in a Markdown, plain-text, Word or PDF document, with exact source spans.
 
 Extraction favors recall: anything that carries a label (SEC-017) or an obligation word (shall, may)
 becomes a requirement. Text that looks like a requirement but cannot be used is reported as an issue
@@ -15,13 +15,15 @@ from typing import Literal
 from markdown_it import MarkdownIt
 from markdown_it.tree import SyntaxTreeNode
 
+from specdiff.ingest.blocks import SourceText
 from specdiff.ingest.formats import (
     EmptyDocumentError,
     InvalidDocumentError,
     IssueKind,
     SourceFormat,
 )
-from specdiff.ingest.word import WORD_VERSION, WordText, read_word
+from specdiff.ingest.pdf import PDF_VERSION, read_pdf
+from specdiff.ingest.word import WORD_VERSION, read_word
 
 # Store with every parsed document. Change it whenever the same bytes could give a different result.
 PARSER_VERSION = "requirements-v1"
@@ -114,17 +116,31 @@ def check_not_empty(document: ParsedDocument, data: bytes, source_format: Source
 
 def read_source(data: bytes, source_format: SourceFormat) -> str:
     """The text that all places in a document count from."""
-    return read_word(data).source if source_format == "word" else _decode(data)
+    laid_out = _read_laid_out(data, source_format)
+    return laid_out.source if laid_out else _decode(data)
+
+
+def page_starts(data: bytes, source_format: SourceFormat) -> tuple[int, ...]:
+    """The first line of each page, or nothing if the file has no pages of its own."""
+    laid_out = _read_laid_out(data, source_format) if source_format == "pdf" else None
+    return laid_out.pages if laid_out else ()
 
 
 def parser_version(source_format: SourceFormat) -> str:
-    return f"{PARSER_VERSION}+{WORD_VERSION}" if source_format == "word" else PARSER_VERSION
+    reader = {"word": WORD_VERSION, "pdf": PDF_VERSION}.get(source_format)
+    return f"{PARSER_VERSION}+{reader}" if reader else PARSER_VERSION
+
+
+def _read_laid_out(data: bytes, source_format: SourceFormat) -> SourceText | None:
+    """Read a file that stores paragraphs or pages. The others are text already."""
+    if source_format == "word":
+        return read_word(data)
+    return read_pdf(data) if source_format == "pdf" else None
 
 
 def _parser(data: bytes, source_format: SourceFormat) -> "_Parser":
-    if source_format == "word":
-        word = read_word(data)
-        return _Parser(word.source, is_text=True, word=word)
+    if laid_out := _read_laid_out(data, source_format):
+        return _Parser(laid_out.source, is_text=True, laid_out=laid_out)
     return _Parser(_decode(data), is_text=source_format == "text")
 
 
@@ -150,10 +166,10 @@ class _Block:
 
 
 class _Parser:
-    def __init__(self, source: str, *, is_text: bool, word: WordText | None = None) -> None:
+    def __init__(self, source: str, *, is_text: bool, laid_out: SourceText | None = None) -> None:
         self.source = source
         self.is_text = is_text  # Whether characters such as * and # are only characters.
-        self.word = word
+        self.laid_out = laid_out
         bom = 1 if source.startswith("\ufeff") else 0
         # The same line endings markdown-it uses; str.splitlines() would also split on U+2028.
         breaks = list(_NEWLINE.finditer(source))
@@ -163,7 +179,7 @@ class _Parser:
             source[start:end] for start, end in zip(self.line_starts, self.line_ends, strict=True)
         ]
         self.requirements: list[Requirement] = []
-        self.issues = [Issue(kind, line) for kind, line in word.issues] if word else []
+        self.issues = [Issue(kind, line) for kind, line in laid_out.issues] if laid_out else []
         self.explained: set[int] = set()  # Lines that are used, or left out on purpose.
 
     def parse(self) -> ParsedDocument:
@@ -175,8 +191,8 @@ class _Parser:
         )
 
     def tree(self) -> SyntaxTreeNode:
-        if self.word:
-            return SyntaxTreeNode(self.word.tokens)
+        if self.laid_out:
+            return SyntaxTreeNode(self.laid_out.tokens)
         readable = self.lines.copy()  # Blanking lines keeps every later line number the same.
         if not self.is_text and (front_matter := _FRONT_MATTER.match("\n".join(self.lines))):
             for number in range(front_matter[0].count("\n") + 1):

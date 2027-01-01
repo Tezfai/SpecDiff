@@ -59,8 +59,8 @@ export function Upload({ documents, into, onSaved }: Props) {
         <span>
           <strong>{into ? "Upload a new version" : "Upload documents"}</strong>
           <span id="formats" className="quiet">
-            Drop files here, or press to choose. Word (.docx) up to 10 MB, Markdown or plain text up to
-            500 KB.
+            Drop files here, or press to choose. Word (.docx) or PDF up to 10 MB, Markdown or plain
+            text up to 500 KB.
           </span>
         </span>
       </label>

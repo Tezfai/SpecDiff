@@ -31,6 +31,7 @@ V2 = (SPECS / "security-v2.md").read_bytes()
 
 
 WORD_FILES = Path(__file__).parent / "word"
+PDF_FILES = Path(__file__).resolve().parents[2] / "evals" / "company" / "pdf" / "word"
 
 
 def create(client: TestClient) -> str:
@@ -610,6 +611,54 @@ def test_word_file_replaces_the_same_document_in_another_format(client: TestClie
     )
     found = answer.json()
     assert (found["decision"], found["suggestions"][0]["source_id"]) == ("match", source)
+
+
+def test_pdf_files_are_compared_with_their_pages(client: TestClient) -> None:
+    source = create(client)
+    files = [
+        (PDF_FILES / f"supplier-quality-agreement-v{x}.pdf").read_bytes() for x in ("1.4", "2.0")
+    ]
+    old, new = (upload(client, source, data, "Agreement.PDF").json()["id"] for data in files)
+    result = compare(client, source, old, new)
+    assert result["new"]["source_format"] == "pdf"
+    pages = result["new"]["pages"]
+    assert (len(pages), pages[0]) == (3, 1)
+    assert pages == sorted(pages)
+
+    text = read_source(files[1], "pdf").split("\n")
+    for row in result["rows"]:
+        for item in row["new"]:
+            if item["position"] is None:
+                query = {"first": item["line_start"], "last": item["line_end"]}
+                answer = client.get(f"/api/versions/{new}/lines", params=query)
+            else:
+                answer = client.get(f"/api/versions/{new}/requirements/{item['position']}/source")
+            assert answer.json()["text"] == text[item["line_start"] - 1]
+    assert client.get(f"/api/versions/{new}/file").content == files[1]
+
+    for data, status, words in (
+        (b"plain text", 422, "not a PDF file"),
+        (b"%PDF-" + b"x" * 10_000_001, 413, "10 MB"),
+    ):
+        answer = upload(client, source, data, "a.pdf")
+        assert (answer.status_code, words in answer.json()["detail"]) == (status, True)
+
+
+def test_a_pdf_file_replaces_the_same_document_from_word(client: TestClient) -> None:
+    source = create(client)
+    word = WORD_FILES.parents[2] / "examples" / "company" / "supplier-quality-agreement-v1.4.docx"
+    old = upload(client, source, word.read_bytes(), word.name).json()["id"]
+    data = (PDF_FILES / f"{word.stem}.pdf").read_bytes()
+    found = client.post(
+        "/api/recognitions",
+        params={"filename": "signed.pdf"},
+        content=data,
+        headers={"Content-Type": "application/octet-stream"},
+    ).json()
+    assert (found["decision"], found["suggestions"][0]["source_id"]) == ("match", source)
+    new = upload(client, source, data, "signed.pdf").json()["id"]
+    rows = compare(client, source, old, new)["rows"]
+    assert [x for x in rows if x["outcome"] not in ("same", "details")] == []
 
 
 def add_repository(database: sa.Engine, folder: Path, files: dict[str, bytes]) -> str:

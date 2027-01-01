@@ -13,6 +13,8 @@ changes/hostile/      pairs with hidden instructions; the verdict is what the re
 changes/hostile-2/    harder ones
 company/              synthetic company documents with the effect of every edit; `company_documents.py` explains the format, and `make.ps1` lets
                       Word save them to `examples/company`. Do not read the misses of `heldout`
+company/pdf/          the same documents as PDF in three layouts: `word` saved by Word (`make.ps1` with `-Pdf`), `book` and `columns` printed by
+                      Chrome (`company_pages.py`)
 library/dev.txt       stored documents and uploads, for choosing the limits of recognition
 library/heldout.txt   read after the first version failed on it, so do not use it for a new claim
 library/heldout-2.txt written after the last change; the only one that is published
@@ -33,6 +35,8 @@ run_alignment.py      matching of requirements across versions
 run_changes.py        telling real changes from rewording, rules only
 run_company.py        comparing whole Word documents, from the file to the rows on the screen. `--model` also asks a real model about
                       the open questions; it costs money and needs the user's permission
+run_pdf.py            reading PDF files: every passage must come back exactly, and the comparison must equal that of the Word files.
+                      `heldout` was measured twice, so write new documents before judging a next version. Do not read its misses
 run_library.py        recognizing which stored document a file replaces
 run_retrieval.py      finding the code, tests and documents that a change affects; needs PostgreSQL. `--embedder` adds
                       search by meaning; with `openai` it costs money and needs the user's permission
@@ -51,6 +55,7 @@ runs/                 raw results (git-ignored)
 python -m uv run --project backend python evals/run_alignment.py dev
 python -m uv run --project backend python evals/run_changes.py dev
 python -m uv run --project backend python evals/run_company.py dev
+python -m uv run --project backend python evals/run_pdf.py dev
 python -m uv run --project backend python evals/run_library.py dev
 python -m uv run --project backend python evals/run_retrieval.py dev
 python -m uv run --project backend python evals/run_impact.py dev

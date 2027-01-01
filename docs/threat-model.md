@@ -58,9 +58,14 @@ answer whose quotes are not in the source is thrown away.
 ### A file attacks the program that reads it
 
 - `test_word.py`: `test_a_small_file_cannot_unpack_into_a_huge_one`, `test_the_number_of_elements_is_limited`, `test_the_depth_is_limited`, `test_damaged_files_never_crash_the_reader`
+- `test_pdf.py`: `test_a_small_pdf_cannot_unpack_into_a_huge_one`, `test_too_much_text_is_refused`, `test_a_reader_that_takes_too_long_is_stopped`,
+  `test_the_program_that_opens_pdf_files_gets_no_secrets`, `test_the_answer_of_that_program_is_checked`, `test_damaged_pdf_files_never_crash_the_reader`
 - `test_api.py`: `test_large_upload_is_stopped_early`, `test_original_file_comes_back_unchanged_and_only_as_a_download`
 - `test_repository.py`: `test_repository_content_and_settings_cannot_run_programs`, `test_unknown_or_hostile_revisions_are_rejected`, `test_oversized_repository_is_refused_not_cut_short`,
   `test_missing_objects_are_never_fetched`, `test_slow_git_is_stopped`
+
+**What is left:** PDF files are opened by PDFium, a large library written in C++. It runs in a program of its own, without keys and with limits on time and memory. That program still has the rights of the user who runs
+SpecDiff, so a mistake in PDFium could be used to read files or reach the network. Keep the library up to date, and use a container or a sandbox on a server.
 
 ### Words from a document become a program or a link
 

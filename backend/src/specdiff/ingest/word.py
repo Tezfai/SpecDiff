@@ -13,18 +13,15 @@ import posixpath
 import re
 import zipfile
 import zlib
-from collections.abc import Callable, Iterable, Iterator
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 from xml.etree.ElementTree import Element, TreeBuilder
 from xml.parsers import expat
 
-from markdown_it.token import Token
-
+from specdiff.ingest.blocks import Block, Paragraph, SourceText, Table, write
 from specdiff.ingest.formats import (
-    MAX_TEXT_BYTES,
     DocumentTooLargeError,
     InvalidWordFileError,
-    IssueKind,
 )
 
 # Store with every parsed Word file. Change it whenever the same bytes could give a different text.
@@ -38,7 +35,6 @@ _OLD_OR_LOCKED = (
     "This is an old Word file, or it has a password. In Word, save it as .docx without a password."
 )
 _TOO_LARGE = "The Word file is too large once it is unpacked."
-_TOO_MUCH_TEXT = f"The Word file holds more than {MAX_TEXT_BYTES // 1000} KB of text."
 _OLE_FILE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 
 # Short names for namespaces. A dot, because ElementTree gives a colon in a path its own meaning.
@@ -62,19 +58,13 @@ _UNREAD = {"w.sym", "m.oMath", "m.oMathPara", "w.altChunk", "w.subDoc"}
 _HEADING = re.compile(r"heading ([1-9])", re.IGNORECASE)
 
 
-@dataclass(frozen=True, slots=True)
-class WordText:
-    source: str
-    tokens: tuple[Token, ...]  # As markdown-it would give them, so that one parser reads all files.
-    issues: tuple[tuple[IssueKind, int], ...]  # With a 1-based line.
-
-
-def read_word(data: bytes) -> WordText:
+def read_word(data: bytes) -> SourceText:
     if data.startswith(_OLE_FILE):
         raise InvalidWordFileError(_OLD_OR_LOCKED)
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
-            return _Reader(_Package(archive)).read()
+            reader = _Reader(_Package(archive))
+            return write(reader.blocks(reader.package.body), "Word")
     except (
         zipfile.BadZipFile,
         zlib.error,
@@ -184,15 +174,6 @@ def _parse(xml: bytes, count: int) -> tuple[Element, int]:
     return root, count
 
 
-@dataclass(slots=True)
-class _Paragraph:
-    text: str = ""
-    level: int | None = None  # Of a heading. The title of the document is 0.
-    list_level: int | None = None
-    problems: list[IssueKind] = field(default_factory=list)
-    attached: list[Element] = field(default_factory=list)  # Footnotes and text boxes.
-
-
 @dataclass(frozen=True, slots=True)
 class _Style:
     level: int | None = None
@@ -200,31 +181,13 @@ class _Style:
     is_contents: bool = False
 
 
-@dataclass(slots=True)
-class _Table:
-    rows: list[list[list["_Paragraph | _Table"]]]  # Rows of cells.
-    has_header: bool
-
-
 class _Reader:
     def __init__(self, package: _Package) -> None:
         self.package = package
-        self.lines: list[str] = []
-        self.size = -1  # Of the text in bytes. The last line has no line break after it.
-        self.tokens: list[Token] = []
-        self.issues: list[tuple[IssueKind, int]] = []
         self.used_notes: set[tuple[str, str | None]] = set()
         self.styles = _read_styles(package.styles)
 
-    def read(self) -> WordText:
-        self._write(self._blocks(self.package.body))
-        return WordText(
-            "\n".join(self.lines), tuple(self.tokens), tuple(dict.fromkeys(self.issues))
-        )
-
-    # Reading: from the file to paragraphs and tables.
-
-    def _blocks(self, container: Element) -> Iterator[_Paragraph | _Table]:
+    def blocks(self, container: Element) -> Iterator[Block]:
         for node in _children(container):
             if node.tag == "w.p":
                 paragraph = self._paragraph(node)
@@ -233,23 +196,23 @@ class _Reader:
             elif node.tag == "w.tbl":
                 yield self._table(node)
             elif node.tag in _REMOVED:
-                yield _Paragraph(problems=["tracked_changes"])
+                yield Paragraph(problems=["tracked_changes"])
             elif node.tag in _INSERTED:
-                yield _Paragraph(problems=["tracked_changes"])
-                yield from self._blocks(node)
+                yield Paragraph(problems=["tracked_changes"])
+                yield from self.blocks(node)
             elif node.tag in _UNREAD:
-                yield _Paragraph(problems=["unread_content"])
+                yield Paragraph(problems=["unread_content"])
             elif node.tag == "w.sdt" and _is_contents(node):
                 continue
             elif node.tag not in _PROPERTIES:
-                yield from self._blocks(node)
+                yield from self.blocks(node)
 
-    def _paragraph(self, node: Element) -> _Paragraph | None:
+    def _paragraph(self, node: Element) -> Paragraph | None:
         properties = node.find("w.pPr")
         style = self.styles.get(_value(properties, "w.pStyle") or "", _Style())
         if style.is_contents:
             return None  # A generated table of contents only repeats the headings.
-        found = _Paragraph(level=style.level, list_level=style.list_level)
+        found = Paragraph(level=style.level, list_level=style.list_level)
         if (outline := _number(properties, "w.outlineLvl")) is not None:
             found.level = outline + 1 if outline < 9 else None
         if properties is not None and (numbering := properties.find("w.numPr")) is not None:
@@ -264,7 +227,7 @@ class _Reader:
         found.text = "".join(parts).strip("\n")
         return found
 
-    def _collect(self, node: Element, parts: list[str], found: _Paragraph) -> None:
+    def _collect(self, node: Element, parts: list[str], found: Paragraph) -> None:
         for child in _children(node):
             match child.tag:
                 case "w.t":
@@ -283,7 +246,7 @@ class _Reader:
                         found.problems.append("unread_content")
                     elif key not in self.used_notes:  # Once, or a file could repeat one endlessly.
                         self.used_notes.add(key)
-                        found.attached.append(note)
+                        found.attached.append(self.blocks(note))
                 case tag if tag in _REMOVED:
                     found.problems.append("tracked_changes")
                 case tag if tag in _SHAPES:
@@ -304,139 +267,29 @@ class _Reader:
                         found.problems.append("struck_text")
                     self._collect(child, parts, found)
 
-    def _shape(self, node: Element, found: _Paragraph) -> None:
+    def _shape(self, node: Element, found: Paragraph) -> None:
         for child in _children(node):
             if child.tag == "w.txbxContent":
-                found.attached.append(child)
+                found.attached.append(self.blocks(child))
                 continue
             if child.tag in _PICTURES:
                 found.problems.append("unread_content")
             self._shape(child, found)
 
-    def _table(self, node: Element) -> _Table:
-        rows: list[list[list[_Paragraph | _Table]]] = []
-        removed = _Paragraph(problems=["tracked_changes"])
+    def _table(self, node: Element) -> Table:
+        rows: list[list[list[Block]]] = []
+        removed = Paragraph(problems=["tracked_changes"])
         for row in _inside(node, "w.tr"):
             if row.find("w.trPr/w.del") is not None:
                 rows.append([[removed]])
                 continue
-            cells = [list(self._blocks(cell)) for cell in _inside(row, "w.tc")]
+            cells = [list(self.blocks(cell)) for cell in _inside(row, "w.tc")]
             if row.find("w.trPr/w.ins") is not None and cells:
                 cells[0].insert(0, removed)
             rows.append(cells)
         first = next(_inside(node, "w.tr"), None)
         has_header = first is not None and _is_on(first.find("w.trPr"), "w.tblHeader")
-        return _Table(rows, has_header)
-
-    # Writing: from paragraphs and tables to lines, and to the tokens that describe them.
-
-    def _write(self, blocks: Iterable[_Paragraph | _Table]) -> None:
-        lists: list[tuple[int, Callable[[], None], Callable[[], None]]] = []
-
-        def close(level: int) -> None:
-            while lists and lists[-1][0] >= level:
-                _, end_list, end_item = lists.pop()
-                end_item()
-                end_list()
-
-        for block in blocks:
-            if isinstance(block, _Table):
-                close(0)
-                self._write_table(block)
-                continue
-            level = block.list_level if block.level is None else None
-            if not block.text.strip():
-                self._write_paragraph(block)
-            elif level is None:
-                close(0)
-                self._write_paragraph(block)
-            else:
-                close(level + 1)
-                if lists and lists[-1][0] == level:
-                    _, end_list, end_item = lists.pop()
-                    end_item()
-                else:
-                    end_list = self._open("bullet_list")
-                lists.append((level, end_list, self._open("list_item")))
-                self._write_paragraph(block)
-        close(0)
-
-    def _write_paragraph(self, paragraph: _Paragraph) -> None:
-        line = len(self.lines) + 1
-        self.issues += [(problem, line) for problem in paragraph.problems]
-        if paragraph.level is None:
-            self._write_text("paragraph", "p", [paragraph.text])
-        else:
-            self._write_text("heading", f"h{paragraph.level}", [paragraph.text])
-        self._write_attached(paragraph)
-
-    def _write_attached(self, paragraph: _Paragraph) -> None:
-        for element in paragraph.attached:
-            self._write(self._blocks(element))
-
-    def _write_text(self, kind: str, tag: str, cells: list[str]) -> None:
-        """Add the lines of one paragraph, heading or row, and its tokens if it is not empty."""
-        text = "\t".join(cells).rstrip("\t")
-        end = self._open(kind, tag)
-        self.lines += text.split("\n")
-        self.size += len(text.encode()) + 1
-        if self.size > MAX_TEXT_BYTES:
-            raise DocumentTooLargeError(_TOO_MUCH_TEXT)
-        if not text.strip():
-            self.tokens.pop()
-            return
-        for cell in cells:
-            end_cell = self._open("td") if kind == "tr" else None
-            content = "\n".join(part.strip() for part in cell.split("\n"))
-            self.tokens.append(Token("inline", "", 0, content=content, children=[]))
-            if end_cell:
-                end_cell()
-        end()
-
-    def _write_table(self, table: _Table) -> None:
-        if all(len(row) <= 1 for row in table.rows):  # Only a frame around ordinary text.
-            self._write(block for row in table.rows for cell in row for block in cell)
-            return
-        end_table = self._open("table")
-        for number, row in enumerate(table.rows):
-            is_header = number == 0 and table.has_header
-            end_part = self._open("thead" if is_header else "tbody")
-            self._write_row(row)
-            end_part()
-        end_table()
-
-    def _write_row(self, row: list[list[_Paragraph | _Table]]) -> None:
-        cells = [
-            [block for block in cell if isinstance(block, _Table) or block.text.strip()]
-            for cell in row
-        ]
-        texts = [cell[0].text if cell and isinstance(cell[0], _Paragraph) else "" for cell in cells]
-        everything = [block for cell in row for block in cell]
-        if all(len(cell) <= 1 and not isinstance((*cell, None)[0], _Table) for cell in cells):
-            line = len(self.lines) + 1
-            paragraphs = [block for block in everything if isinstance(block, _Paragraph)]
-            self.issues += [(problem, line) for item in paragraphs for problem in item.problems]
-            self._write_text("tr", "tr", texts)
-            for item in paragraphs:
-                self._write_attached(item)
-        elif len(cells) > 1 and len(cells[0]) == 1 and texts[0]:
-            # What the first cell names, such as a requirement, continues in the other cells.
-            end = self._open("list_item")
-            self._write(everything)
-            end()
-        else:
-            self._write(everything)
-
-    def _open(self, kind: str, tag: str = "") -> Callable[[], None]:
-        """Add an opening token now, and return what adds the closing one."""
-        opening = Token(f"{kind}_open", tag, 1, map=[len(self.lines), len(self.lines)])
-        self.tokens.append(opening)
-
-        def end() -> None:
-            opening.map = [(opening.map or [0])[0], len(self.lines)]
-            self.tokens.append(Token(f"{kind}_close", tag, -1))
-
-        return end
+        return Table(rows, has_header)
 
 
 def _children(node: Element) -> Iterator[Element]:

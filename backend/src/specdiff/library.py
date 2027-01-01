@@ -21,7 +21,7 @@ from specdiff.compare.documents import (
 from specdiff.compare.impact import Change
 from specdiff.compare.recognition import Decision, Sheet, read_sheet, recognize
 from specdiff.ingest.formats import SourceFormat
-from specdiff.ingest.requirements import Issue, check_not_empty, parse_requirements
+from specdiff.ingest.requirements import Issue, check_not_empty, page_starts, parse_requirements
 from specdiff.storage.database import for_tenant
 from specdiff.storage.documents import load_document, load_file
 from specdiff.storage.files import CorruptFileError, FileStore
@@ -36,6 +36,7 @@ class LoadedDocument:
     passages: tuple[Passage, ...]
     issues: tuple[Issue, ...]
     source_format: SourceFormat
+    pages: tuple[int, ...]  # The first line of each page, if the file has pages.
 
 
 @dataclass(frozen=True, slots=True)
@@ -278,4 +279,5 @@ class Library:
         document = load_document(connection, tenant_id, version_id)
         file = load_file(connection, self.files, tenant_id, version_id)
         passages = read_passages(document, file.data, file.source_format)
-        return LoadedDocument(passages, document.issues, file.source_format)
+        pages = page_starts(file.data, file.source_format)
+        return LoadedDocument(passages, document.issues, file.source_format, pages)

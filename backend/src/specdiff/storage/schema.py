@@ -159,7 +159,9 @@ source_version = sa.Table(
     sa.UniqueConstraint("tenant_id", "id"),
     sa.CheckConstraint("content_sha256 ~ '^[0-9a-f]{64}$'", name="content_sha256"),
     sa.CheckConstraint("size_bytes >= 0", name="size_bytes"),
-    sa.CheckConstraint("source_format IN ('markdown', 'text', 'word')", name="source_format"),
+    sa.CheckConstraint(
+        "source_format IN ('markdown', 'text', 'word', 'pdf')", name="source_format"
+    ),
     # Finds the versions of a document in their order.
     sa.Index("ix_source_version_source", "tenant_id", "source_id", "created_at"),
 )

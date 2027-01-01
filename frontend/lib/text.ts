@@ -1,4 +1,4 @@
-import type { Format } from "./types";
+import type { ComparedVersion } from "./types";
 
 const HIDDEN_DIRECTION_MARKS = /[\u202a-\u202e\u2066-\u2069]/g;
 
@@ -38,10 +38,21 @@ export function money(dollars: number | string): string {
   });
 }
 
+/** What decides how places in a document are called. */
+export type Places = Pick<ComparedVersion, "source_format" | "pages">;
+
 /** Name a place in a document. Word files have no fixed lines, so their paragraphs are counted. */
-export function placeName(format: Format, first: number, last = first): string {
-  const unit = format === "word" ? "paragraph" : "line";
+export function placeName(places: Places, first: number, last = first): string {
+  if (places.source_format === "pdf") {
+    first = pageOf(places.pages, first);
+    last = pageOf(places.pages, last);
+  }
+  const unit = { word: "paragraph", pdf: "page", text: "line", markdown: "line" }[places.source_format];
   return first === last ? `${unit} ${first}` : `${unit}s ${first} to ${last}`;
+}
+
+function pageOf(pages: number[], line: number): number {
+  return Math.max(1, pages.filter((start) => start <= line).length);
 }
 
 export function count(number: number, one: string, many = `${one}s`): string {

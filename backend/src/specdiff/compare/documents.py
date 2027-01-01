@@ -161,6 +161,7 @@ def compare_documents(old: Sequence[Passage], new: Sequence[Passage]) -> Compare
             complete &= found[1]
 
     groups = _pair_renamed_headings(groups, old, new)
+    groups = _pair_unmarked_headings(groups, old, new)
     renamed = {
         (without_number(old[group.old[0]].item.text), without_number(new[group.new[0]].item.text))
         for group in groups
@@ -192,6 +193,36 @@ def _align(
         for group in result.groups
     ]
     return groups, result.complete
+
+
+def _pair_unmarked_headings(
+    groups: list[Alignment], old: Sequence[Passage], new: Sequence[Passage]
+) -> list[Alignment]:
+    """Match a heading with an ordinary line that has the same words.
+
+    In some Word files a heading is only a line in bold, and a PDF file does not say what is one.
+    """
+
+    def left(relation: str, passages: Sequence[Passage]) -> dict[str, list[int]]:
+        found: dict[str, list[int]] = {}
+        for group in groups:
+            if group.relation == relation:
+                for place in group.old + group.new:
+                    found.setdefault(passages[place].item.text.upper(), []).append(place)
+        return found
+
+    removed, added = left("removed", old), left("added", new)
+    pairs = [
+        (places[0], added[text][0])
+        for text, places in removed.items()
+        if len(places) == len(added.get(text, ())) == 1
+        and {old[places[0]].kind, new[added[text][0]].kind} == {"heading", "text"}
+    ]
+    paired = {("removed", x) for x, _ in pairs} | {("added", y) for _, y in pairs}
+    return [
+        *(group for group in groups if (group.relation, (group.old + group.new)[0]) not in paired),
+        *(Alignment("same", (x,), (y,)) for x, y in pairs),
+    ]
 
 
 def _pair_renamed_headings(
@@ -251,7 +282,7 @@ def _row(
     if not len(group.old) == len(group.new) == 1:
         return Row(group, same_text=False)
     before, after = old[group.old[0]], new[group.new[0]]
-    if before.item.text == after.item.text:
+    if before.item.text == after.item.text or _is_in_capitals(before.item, after.item):
         return Row(
             group,
             same_text=True,
@@ -308,6 +339,14 @@ def _details(before: Passage, after: Passage, renamed: set[tuple[str, str]]) -> 
         yield "place"
     if _markup(before.item) != _markup(after.item):
         yield "markup"
+
+
+def _is_in_capitals(before: Requirement, after: Requirement) -> bool:
+    """Whether one side only shows the words of the other in capital letters.
+
+    Word can show text this way without changing it. In a PDF file it then is in capital letters.
+    """
+    return before.text.upper() == after.text or after.text.upper() == before.text
 
 
 def _markup(item: Requirement) -> str:

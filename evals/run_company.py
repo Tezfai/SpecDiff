@@ -64,7 +64,7 @@ SHOWN: dict[str, Shown] = {
     "added": "change",
     "removed": "change",
 }
-_NUMBER = re.compile(r"^\d+(?:\.\d+)*\.?\s+")
+NUMBER = re.compile(r"^\d+(?:\.\d+)*\.?\s+")
 
 
 @dataclass(frozen=True)
@@ -87,7 +87,7 @@ def find_places(items: Sequence[Item], passages: Sequence[Passage]) -> dict[int,
     """Both are in reading order. Fail if anything after the first page is lost or unknown."""
     texts = [
         # The first cell of a row can be read as its label, such as "P1".
-        {_NUMBER.sub("", x.item.text), f"{x.item.label} {x.item.text}"}
+        {NUMBER.sub("", x.item.text), f"{x.item.label} {x.item.text}"}
         for x in passages
     ]
     start = next(place for place, text in enumerate(texts) if items[0].plain in text)

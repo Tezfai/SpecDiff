@@ -276,6 +276,25 @@ test("an agreement in Word shows its changes, not its new clause numbers", async
   await inspect("agreement in Word");
 });
 
+test("a PDF file replaces the Word file and shows its pages", async () => {
+  await page.goto(SCREENS_URL);
+  await choose(join(spec("../../company"), "information-security-policy-v3.2.docx"));
+  // A few of its passages are like those of the agreement, so SpecDiff asks instead of guessing.
+  await page.getByRole("radio", { name: "A new document" }).check();
+  await button("Save document").click();
+  await shown(page.getByText(/^Saved as Information/));
+  await choose(join(spec("../../../evals/company/pdf"), "book", "information-security-policy-v4.0.pdf"));
+  await shown(page.getByText(/^This looks like a new version of/));
+  await button("Save and show changes").click();
+  await page.waitForURL(/\/compare\?/);
+  const changed = row("at least 14 characters");
+  await shown(changed.getByText("Changed meaning").first());
+  await shown(page.getByText(/^A PDF file only says where each letter stands/));
+  await button(/^Show evidence/, changed).click();
+  await shown(changed.getByText(/v4\.0\.pdf, page 2$/));
+  await inspect("policy as PDF");
+});
+
 test("a repository on GitHub is followed", async () => {
   await page.getByRole("link", { name: "Repositories" }).click();
   await shown(heading("Repositories"));

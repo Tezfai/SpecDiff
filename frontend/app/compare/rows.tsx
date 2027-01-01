@@ -32,6 +32,7 @@ export function Rows(props: {
   const [chosen, setChosen] = useState<string | null>(null);
   const repository = repositories.data?.items.find((item) => item.id === chosen) ?? repositories.data?.items[0] ?? null;
   const { rows, model, milliseconds } = props.comparison;
+  const formats = new Set([props.comparison.old.source_format, props.comparison.new.source_format]);
   const outcomes: Outcomes = {};
   for (const row of rows) outcomes[row.outcome] = (outcomes[row.outcome] ?? 0) + 1;
   const groups = totals(outcomes);
@@ -95,10 +96,16 @@ export function Rows(props: {
           {model || repositories.data?.checker ? "AI is used only when you press “Ask AI”." : "No AI is used."} Quoted words are exact.
           Matches, “Changed meaning” and “Reworded” are conclusions, so check them.
         </p>
-        {(props.comparison.old.source_format === "word" || props.comparison.new.source_format === "word") && (
+        {formats.has("word") && (
           <p className="quiet limits">
             Of a Word file, the text, tables, footnotes and text boxes are compared. Headers, footers, comments,
             automatic numbers, pictures, link addresses and formatting are not.
+          </p>
+        )}
+        {formats.has("pdf") && (
+          <p className="quiet limits">
+            A PDF file only says where each letter stands, so its paragraphs and tables are worked out from that.
+            Text repeated at the edge of the pages, comments, filled-in forms and pictures are not compared.
           </p>
         )}
       </section>

@@ -27,7 +27,7 @@ system to run.
 
 | Part of `backend/src/specdiff` | What it does | What it may not do |
 |---|---|---|
-| `ingest/` | reads Word, Markdown, text and Git repositories into exact passages | use the database or the network |
+| `ingest/` | reads Word, PDF, Markdown, text and Git repositories into exact passages | use the database or the network |
 | `compare/` | matches passages, applies the change rules, prepares and checks a model's answer | use the database or the network |
 | `storage/` | tables, original files, search | decide what a change means |
 | `models/` | calls a model | know what a requirement is |
@@ -40,7 +40,8 @@ system to run.
 ## From two files to a list of changes
 
 1. **Read.** A file becomes requirements and other text. Each passage keeps its exact place in the original, and cutting the original at
-   that place gives the same text again. What cannot be read is reported.
+   that place gives the same text again. What cannot be read is reported. A PDF only says where each letter stands, so paragraphs, headings and
+   tables are worked out from positions and sizes. Its places are pages. A scanned page is reported, not guessed.
 2. **Match.** Requirements are paired across versions by their words, amounts, surroundings and label. A number such as `SEC-017` is only
    a hint, because numbers are reused and changed. A number that someone typed before a clause, such as 4.2, is its name too, if it continues the numbers before it. The best overall pairing is chosen, then splits and merges are looked for.
    Close calls are marked as unsure.
@@ -142,7 +143,8 @@ The tests lose GitHub's answer and stop the worker directly after GitHub was ask
 The [threat model](threat-model.md) lists what could go wrong, what stops it, and the test for each defense. In short:
 
 - **All documents and code are untrusted.** They are data, never instructions. Word files are read with limits on size and depth, and
-  nothing inside them is opened.
+  nothing inside them is opened. Each PDF is opened by a separate program that gets no settings or keys and has a limit on time and memory.
+  Its answer is checked like any other input.
 - **Models get no tools and no credentials.** They cannot write anywhere, and their answers are checked before they are shown.
 - **Models are off by default.** Each call is recorded with its highest possible cost before it is made, and stops at a monthly limit.
   One press that asks about many places has a limit of its own, which holds for all its jobs together, also when calls are repeated.
@@ -175,6 +177,6 @@ quality on real documents.
 ## Not built yet
 
 - A search that knows when nothing is affected. It often suggests something anyway.
-- PDF files, and hosted use.
+- Reading scanned pages and old Word files (`.doc`), and hosted use.
 
 SpecDiff does not change source code and does not say whether something complies with a rule or law.

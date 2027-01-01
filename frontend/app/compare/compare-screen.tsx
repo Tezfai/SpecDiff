@@ -17,12 +17,14 @@ const ISSUES: Record<Issue["kind"], string> = {
   skipped_text: "This looks like a requirement, but is compared as ordinary text.",
   tracked_changes:
     "Tracked changes are waiting here. They are compared as if accepted. Accept or reject them in Word to be sure.",
-  hidden_text: "Text that Word hides is left out.",
+  hidden_text: "Text that is hidden in the file is left out.",
   struck_text: "Text that is struck out is compared like any other text.",
-  unread_content: "A picture, chart, formula, symbol or embedded file here is not compared.",
+  unread_content: "A picture, chart, formula, symbol, form field or embedded file here is not compared.",
+  scanned_page: "This page is only a picture, such as a scan. It is not compared.",
+  scanned_text: "This page is a scan. Its text was recognized by another program and can contain mistakes.",
 };
 // These can make the document mean something else than what is compared, so they are open at first.
-const SERIOUS = new Set<Issue["kind"]>(["tracked_changes", "hidden_text", "struck_text"]);
+const SERIOUS = new Set<Issue["kind"]>(["tracked_changes", "hidden_text", "struck_text", "scanned_page"]);
 const SHOWN_PLACES = 20;
 
 function versionName(version: { filename: string | null }): string {
@@ -126,7 +128,7 @@ export function CompareScreen() {
           )}
           <Warnings version={comparison.data.old} />
           <Warnings version={comparison.data.new} />
-          <Formats value={{ old: comparison.data.old.source_format, new: comparison.data.new.source_format }}>
+          <Formats value={comparison.data}>
             <Rows
               key={`${oldId} ${newId}`}
               sourceId={source.data.id}
@@ -186,7 +188,7 @@ function Warnings({ version }: { version: ComparedVersion }) {
               <span className="quiet">
                 {places
                   .slice(0, SHOWN_PLACES)
-                  .map((issue) => placeName(version.source_format, issue.line))
+                  .map((issue) => placeName(version, issue.line))
                   .join(", ")}
                 {more > 0 && ` and ${more.toLocaleString("en")} more`}
               </span>

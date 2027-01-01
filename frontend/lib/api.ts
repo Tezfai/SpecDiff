@@ -2,9 +2,10 @@
 
 import type { Checks, Finding, Judgement, Kind, Links, Member, PlacesInCode, Recognized, Review, Role, RowInCode } from "./types";
 
-/** Kinds of file that can be uploaded. A Word file is packed and can hold pictures. */
+/** Kinds of file that can be uploaded. Word and PDF files are packed and can hold pictures. */
 export const FILE_LIMITS: Record<string, number> = {
   ".docx": 10_000_000,
+  ".pdf": 10_000_000,
   ".md": 500_000,
   ".markdown": 500_000,
   ".txt": 500_000,

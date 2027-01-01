@@ -63,6 +63,7 @@ class ComparedVersion(BaseModel):
     id: UUID
     filename: str | None
     source_format: SourceFormat  # A place is a paragraph in a Word file, and a line elsewhere.
+    pages: tuple[int, ...]  # The first line of each page of a PDF file. Empty for others.
     issues: tuple[Issue, ...]
 
 
@@ -152,6 +153,7 @@ def _version(version: VersionSummary, document: LoadedDocument) -> ComparedVersi
         id=version.id,
         filename=version.filename,
         source_format=document.source_format,
+        pages=document.pages,
         issues=document.issues,
     )
 

@@ -153,16 +153,20 @@ export type Issue = {
     | "tracked_changes"
     | "hidden_text"
     | "struck_text"
-    | "unread_content";
+    | "unread_content"
+    | "scanned_page"
+    | "scanned_text";
   line: number;
 };
 
-export type Format = "markdown" | "text" | "word";
+export type Format = "markdown" | "text" | "word" | "pdf";
 
 export type ComparedVersion = {
   id: string;
   filename: string | null;
   source_format: Format;
+  /** The first line of each page of a PDF file. Empty for others. */
+  pages: number[];
   issues: Issue[];
 };
 

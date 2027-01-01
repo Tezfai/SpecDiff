@@ -38,6 +38,7 @@ FORMATS: dict[str, SourceFormat] = {
     ".markdown": "markdown",
     ".txt": "text",
     ".docx": "word",
+    ".pdf": "pdf",
 }
 
 
@@ -196,7 +197,9 @@ def _format(request: Request, filename: str) -> SourceFormat:
         raise HTTPException(415, "Send the file as application/octet-stream.")
     source_format = FORMATS.get(PurePath(filename).suffix.lower())
     if source_format is None or not filename.isprintable():
-        raise HTTPException(422, "Choose a Word (.docx), Markdown (.md) or plain text (.txt) file.")
+        raise HTTPException(
+            422, "Choose a Word (.docx), PDF, Markdown (.md) or plain text (.txt) file."
+        )
     return source_format
 
 

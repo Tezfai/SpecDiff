@@ -49,6 +49,8 @@ from run_issues import measure as measure_issues
 from run_library import SYSTEMS as LIBRARY_SYSTEMS
 from run_library import load_cases as load_library
 from run_library import measure as measure_library
+from run_pdf import LAYOUTS, by_lines
+from run_pdf import run as run_pdf
 from run_retrieval import LIBRARIES, open_cases
 from run_retrieval import SYSTEMS as RETRIEVAL_SYSTEMS
 from run_retrieval import measure as measure_retrieval
@@ -459,6 +461,34 @@ def company_documents() -> Measurement:
     )
 
 
+def pdf_files() -> Measurement:
+    results = [run_pdf("heldout", layout) for layout in LAYOUTS]
+    wanted, found, extra = (
+        sum(int(str(result[key])) for result in results)
+        for key in ("wanted", "found", "passages that are not in the source")
+    )
+    same = sum(
+        result.get("comparison of those") == result.get("the same with the Word files")
+        for result in results
+    )
+    return Measurement(
+        id="pdf",
+        title="Reading PDF files",
+        measure="Share of clauses, headings and rows read as one passage with exactly its words",
+        target=None,
+        cases=f"{wanted} passages in {8 * len(LAYOUTS)} PDF files, in {len(LAYOUTS)} layouts",
+        results=(
+            share("Line by line, as a simple reader does", "baseline", by_lines("heldout"), wanted),
+            share("SpecDiff", "rules", found, wanted, f"{count(extra, 'fragment')} too many"),
+        ),
+        note="These are the documents of the test above, saved by Word and printed by a browser "
+        f"with justified text and with two columns. In {same} of {len(LAYOUTS)} layouts, comparing "
+        "the PDF files gives the same result as comparing the Word files. The first try read 1,009 "
+        "of 1,011, with 44 fragments too many. That was fixed with two other documents, so these "
+        "are no longer quite unseen. Files from other programs can be harder. Scans are refused.",
+    )
+
+
 def new_requirements() -> Measurement:
     results = []
     with open_cases(NEW_SPLIT) as cases:
@@ -731,6 +761,7 @@ def build() -> Quality:
             public_benchmark(ebt),
             checked,
             company_documents(),
+            pdf_files(),
             recognition(),
             quotes(),
             once.result(),

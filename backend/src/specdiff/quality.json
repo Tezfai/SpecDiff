@@ -258,6 +258,30 @@
    "note": "The documents are a retention standard, a travel policy, a hosting agreement and an incident procedure of a company that does not exist. Without a model, SpecDiff asks a person about changes that its rules cannot prove. Its first try also raised 9 unchanged clauses, only because their numbers moved. That was found and fixed with two other documents."
   },
   {
+   "id": "pdf",
+   "title": "Reading PDF files",
+   "measure": "Share of clauses, headings and rows read as one passage with exactly its words",
+   "target": null,
+   "cases": "1011 passages in 24 PDF files, in 3 layouts",
+   "results": [
+    {
+     "system": "Line by line, as a simple reader does",
+     "role": "baseline",
+     "value": 0.6241,
+     "counts": "631 of 1011",
+     "mistakes": null
+    },
+    {
+     "system": "SpecDiff",
+     "role": "rules",
+     "value": 1.0,
+     "counts": "1011 of 1011",
+     "mistakes": "0 fragments too many"
+    }
+   ],
+   "note": "These are the documents of the test above, saved by Word and printed by a browser with justified text and with two columns. In 3 of 3 layouts, comparing the PDF files gives the same result as comparing the Word files. The first try read 1,009 of 1,011, with 44 fragments too many. That was fixed with two other documents, so these are no longer quite unseen. Files from other programs can be harder. Scans are refused."
+  },
+  {
    "id": "recognition",
    "title": "Recognizing which stored document a new file replaces",
    "measure": "Share suggested without a question",

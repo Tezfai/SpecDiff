@@ -17,6 +17,7 @@ from specdiff.ingest.formats import (
     DocumentTooLargeError,
     EmptyDocumentError,
     InvalidDocumentError,
+    InvalidPdfFileError,
     InvalidWordFileError,
 )
 from specdiff.judging import NotUncertainError
@@ -62,6 +63,7 @@ EXCEPTION_HANDLERS: dict[type[Exception], Callable[[Request, Exception], Respons
     DocumentTooLargeError: _answer(413),
     EmptyDocumentError: _answer(422),
     InvalidWordFileError: _answer(422),
+    InvalidPdfFileError: _answer(422),
     InvalidDocumentError: _answer(422, "The file is not plain UTF-8 text."),
     CorruptFileError: _answer(500, "The stored file is damaged, so its text cannot be shown."),
     FileNotFoundError: _answer(500, "The stored file is missing, so its text cannot be shown."),

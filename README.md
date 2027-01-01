@@ -14,7 +14,7 @@ and document that still says 60. Text diffs show changed words, not changed obli
 
 ## What it does
 
-1. **Upload the new file.** SpecDiff finds the document it replaces. It reads Word (`.docx`), Markdown and plain text.
+1. **Upload the new file.** SpecDiff finds the document it replaces. It reads Word (`.docx`), PDF, Markdown and plain text.
 2. **See what changed in meaning,** also if text was moved or renumbered. Rules show changes such as 60 to 15 minutes, and say when they cannot tell.
 3. **Find what may be affected** in a Git repository, with the lines that still follow the earlier version.
 4. **Decide.** Nothing counts as affected until a person says so. SpecDiff asks again when the requirement or the file changes.
@@ -39,6 +39,7 @@ Each method is compared with a simpler one:
 | Suggested files pointed out that really need work ([report](evals/reports/2026-12-26-checking-suggestions.md)) | 20%, trusting the whole list | 97% (88 of 91) with AI, off by default; none of 88 missed | 40% |
 | Approved issues created exactly once, of 30 cases with failures ([report](evals/reports/2026-12-28-search-methods-and-issues.md)) | 12, trying again | 30, with a stand-in for GitHub | 100% |
 | Passages raised for a reader that really changed, in 4 Word documents with 59 real changes ([report](evals/reports/2026-12-28-company-documents.md)) | 63%, any difference | 84%, and none of the 59 hidden | none set |
+| Clauses, headings and rows read exactly from 24 PDF files, of 1,011 ([report](evals/reports/2026-12-30-pdf-files.md)) | 631, line by line | 1,011. The first try had 1,009, and 44 fragments too many | none set |
 | Quotes found again at their exact place, of 167 | | 167 | 100% |
 
 
@@ -137,7 +138,8 @@ python -m uv run --project backend python evals/run_retrieval.py dev
 
 ## Limits
 
-- Tried only with synthetic documents and small projects. No PDF yet.
+- Tried only with synthetic documents and small projects.
+- PDF files were tried only from Word and Chrome. Scanned pages are pictures, so SpecDiff says that it cannot read them.
 - Creating issues, reading private repositories and receiving messages from GitHub were tested with a stand-in, not with the real GitHub.
 - About three of four suggested places are not affected, so a person must check them.
 
