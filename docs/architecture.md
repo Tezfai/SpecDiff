@@ -50,7 +50,7 @@ system to run.
    A line that only gives the document's own version, such as "Version 2", is shown but not judged.
 4. **Ask a model, if wanted.** For uncertain pairs of sentences or table rows, a person can press "Ask AI". The answer has a fixed form, and its only free
    texts are quotes. If a quote is not in the document, the whole answer is discarded. The answer appears beside the rules' result and
-   never replaces it.
+   never replaces it. One button asks about all uncertain pairs, three at a time, and says before what that can cost at most.
 
 Every line that was read ends up in the comparison, so nothing disappears without a word.
 
@@ -131,6 +131,9 @@ The tests lose GitHub's answer and stop the worker directly after GitHub was ask
 
 - **Versions never change.** The database refuses updates to them. The same file twice in a row is one version. If a document goes back to an
   earlier text, that is a new version, because it is what became valid then.
+- **An admin can remove a document for good,** after typing its name. All versions, decisions, links and AI answers about it go in one transaction. The program itself has no right to delete rows:
+  one function of the database does it, only for a whole document of the tenant that asks. What stays is a note of who removed something and when, without its name, and what questions to a model cost, so the
+  monthly limit still counts them. Then a job deletes the files, unless another document or repository has the same content. Backups and issues on GitHub are not touched.
 - **The version of each method is recorded** beside its result, so an old result is never mistaken for a new one.
 - **Every row belongs to a tenant.** Links between rows include the tenant, so the database itself refuses a link across tenants.
 - **The database shows each request only the rows of its tenant** (row-level security), even if a query forgets to ask for them. The queue of jobs has a role of its own, which

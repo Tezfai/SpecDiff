@@ -1,0 +1,88 @@
+[
+ {
+  "split": "heldout",
+  "date": "2027-01-02",
+  "sha256": {
+   "data-retention-standard.txt": "76a525d7931f257c6a7a06d39623b116e28aac822ab14541cac80f174e932612",
+   "hosting-services-agreement.txt": "1c7e91272642788169204c38fe5af12caa97065d41e4b66214402f21209a791f",
+   "incident-response-procedure.txt": "4c7f58aadfe4a9f37456405536e64662660a1918eef3485ee70ff8a841193061",
+   "travel-and-expenses-policy.txt": "dc407b9f1fa79492cdb9a0dd014124e9cc3a3c95d9da2c01f62343c98ef1c78c",
+   "data-retention-standard-v2.1.docx": "c006f37bbe42491b2e4bd4573002465bf046adf6dad5fa4263c8e6fb71e2bdcb",
+   "data-retention-standard-v3.0.docx": "0de3e75042846d5349472ff63f2a859726da65d8f5ea580803f70646a7cf86e2",
+   "hosting-services-agreement-v1.0.docx": "2dc04d2220747195ab4f98462ccc933a5a545eca5ba00a24bdbf50e8d7e71cfa",
+   "hosting-services-agreement-v2.0.docx": "9b5ba2917495800f53c58219fcdf7e907aa7b6bdaf17e2eaaaa7129c7aa63ae2",
+   "incident-response-procedure-v1.3.docx": "6dbb1596a9e78615f576b4e312ab71ad75510714b600bbe7f474a23beb3fb77a",
+   "incident-response-procedure-v2.0.docx": "7382af828eefeaae92d33a6d2d95a0d79933f7c2c36621d9d5e0f1929ffc1c47",
+   "travel-and-expenses-policy-v5.0.docx": "8162f6861b56b5d56fdf4f5d3c374f8a00a66d7a7b41084ca6afa8fbf707ea2e",
+   "travel-and-expenses-policy-v6.0.docx": "01fc4ef4de209c4d88fee1b6bf1233d249f08a4f2d89a60aafda242451106d78"
+  },
+  "model": "gpt-6-luna",
+  "versions": [
+   "changes-v3",
+   "change-prompt-v1",
+   "change-schema-v1"
+  ],
+  "open questions": 22,
+  "answers": {
+   "real, offered by the screen": {
+    "material": 10
+   },
+   "harmless, offered by the screen": {
+    "non_material": 9,
+    "material": 1
+   },
+   "real, not offered by the screen": {
+    "not asked": 1
+   },
+   "harmless, not offered by the screen": {
+    "not asked": 1
+   }
+  },
+  "calls": 20
+ },
+ {
+  "split": "heldout-2",
+  "date": "2027-01-02",
+  "sha256": {
+   "annual-leave-policy.txt": "4f6454c406bfcd993f3d801b5e6114369f44e9a34be7d54ab163b10214391dca",
+   "appointment-system-requirements.txt": "f2395a5480b0e88ae4c04a0c6b9e3c07f2fa32c365df470fd09045dd96f97ace",
+   "business-continuity-plan.txt": "be97a0ac4856e396c5a62f0152dc93ab964a02320c7f1ea6a41056f61862d195",
+   "cleaning-services-contract.txt": "352cdf3d8f41127b6dade5de33a32b6c36a6f837fa8131b1cbe789fd027b4706",
+   "customer-data-guideline.txt": "b849015179f83d511d3e90c64d4353f9c7bde7d3dd9c4f37fd06373ba17cb487",
+   "laboratory-safety-code.txt": "95b688747afd56f4599275833fad8ff81e46641ff89aa841a860f8aa724e80fd",
+   "annual-leave-policy-v2.3.docx": "3a42334ff863a6a6cf75b75cd4dd8e8598198ba1dcc9a2f78b3a300287e1ab36",
+   "annual-leave-policy-v3.0.docx": "86e2df5dc1c7366072f245d279c132a0aa2aef42c067596e8cba5d1e122f6109",
+   "appointment-system-requirements-v1.2.docx": "9e07b89c77331678a35f221ed1fbdbaf83a14e0d002d3691c9f60874dcd46d3d",
+   "appointment-system-requirements-v1.3.docx": "3d0872aa82c2453f01d0751815934d4d1e6b187f7b7f0df929d7163263836c61",
+   "business-continuity-plan-v4.0.docx": "fa6b554c3c39cb8e201b290da239f5db36d028dc1ca0c2326a0f0de74467f4d8",
+   "business-continuity-plan-v5.0.docx": "70822ce0e65ec1abb90d247946960f0a40a918b139ca3345788cd2bab9c5e33f",
+   "cleaning-services-contract-v1.0.docx": "2e46ca49caf4c72a5d6c083baa1d5f1b4a5f15ed45469fe4156ee5c0df75751e",
+   "cleaning-services-contract-v2.0.docx": "44055420f15592b02ee1dbee6740c5e844afe93bbc0ebb27ea02b0662784f880",
+   "customer-data-guideline-v1.1.docx": "6f80b1501aee8c27db04d93c3be10be655b1fff788228364b3a6cc6ba4d14b60",
+   "customer-data-guideline-v2.0.docx": "bb8f65e9580dd998f72600c9041add04c405f4daebd392a8fd2182882b685076",
+   "laboratory-safety-code-v7.1.docx": "56ef33ccc84082a0391fb546896d7bdabd827a4ad7191af5a0cba6183b74888b",
+   "laboratory-safety-code-v8.0.docx": "a5e6060025d896fe1c498d182b5db5510b8b0f9a990af305735638fa0ef2b5aa"
+  },
+  "model": "gpt-6-luna",
+  "versions": [
+   "changes-v3",
+   "change-prompt-v1",
+   "change-schema-v1"
+  ],
+  "open questions": 73,
+  "answers": {
+   "real, offered by the screen": {
+    "non_material": 1,
+    "material": 34
+   },
+   "harmless, offered by the screen": {
+    "non_material": 35,
+    "material": 1
+   },
+   "real, not offered by the screen": {
+    "not asked": 2
+   }
+  },
+  "calls": 71
+ }
+]

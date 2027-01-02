@@ -126,17 +126,20 @@ Files that seem to hold one are not sent to a model and not put into an issue. S
 
 ### Someone changes history
 
-Versions, snapshots and decisions cannot be changed, also not by the program itself.
+Versions, snapshots and decisions cannot be changed, also not by the program itself. It can only remove a whole document, if an admin typed its name. One function of the database does that,
+for the tenant of the connection, and leaves a note of who did it.
 
 - `test_snapshots.py`: `test_snapshots_cannot_be_updated`
 - `test_reviews.py`: `test_stored_decisions_cannot_be_changed`
 - `test_api.py`: `test_damaged_file_is_never_shown`
+- `test_removal.py`: `test_the_function_removes_only_documents_of_its_own_tenant`, `test_nothing_of_the_document_stays_except_a_note_and_the_costs`,
+  `test_it_is_refused_while_something_runs`, `test_a_file_that_something_else_needs_stays`
 
-**What is left:** whoever owns the database can change everything. Changes of roles and uploads do not record who made them.
+**What is left:** a removed document is still in backups of the database, in texts that were sent to a model, and in the memory of a running program until it starts again. Whoever owns the database can change everything. Changes of roles and uploads do not record who made them.
 
 ## Not covered
 
 - Attacks on the computer or server itself, on GitHub, or on the company of the model.
 - Many requests that only want to slow SpecDiff down. It has not run on a server yet.
-- Weaknesses in packages. Their versions are fixed, but nothing looks for known problems automatically.
+- Unknown weaknesses in packages. Their versions are fixed, and `scripts/check_packages.py` asks public lists for known problems, once a week on GitHub. Those lists may miss problems in PDFium, which one package contains.
 - Nobody outside the project has tested this security.

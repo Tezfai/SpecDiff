@@ -136,6 +136,7 @@ source = sa.Table(
     sa.Column("name", sa.Text, nullable=False),
     _created_at(),
     sa.Column("kind", sa.Text, nullable=False, server_default="document"),
+    sa.Column("folder", sa.Text),  # Only for people to find documents. Null without one.
     sa.ForeignKeyConstraint(["tenant_id", "project_id"], ["project.tenant_id", "project.id"]),
     sa.UniqueConstraint("tenant_id", "id"),
     sa.UniqueConstraint("tenant_id", "project_id", "name"),
@@ -164,6 +165,24 @@ source_version = sa.Table(
     ),
     # Finds the versions of a document in their order.
     sa.Index("ix_source_version_source", "tenant_id", "source_id", "created_at"),
+)
+
+# That a document was removed, by its old number. Its name is not kept, because it can tell a lot.
+removal = sa.Table(
+    "removal",
+    metadata,
+    _id(),
+    _tenant_id(),
+    sa.Column("source_id", sa.Uuid, nullable=False),
+    sa.Column("versions", sa.Integer, nullable=False),  # How many it had.
+    sa.Column("person_id", sa.Uuid),  # None if nobody had to sign in.
+    _created_at(),
+    sa.ForeignKeyConstraint(["tenant_id"], ["tenant.id"]),
+    sa.ForeignKeyConstraint(
+        ["tenant_id", "person_id"], ["membership.tenant_id", "membership.person_id"]
+    ),
+    sa.UniqueConstraint("tenant_id", "source_id"),
+    sa.CheckConstraint("versions >= 0", name="versions"),
 )
 
 requirement_version = sa.Table(

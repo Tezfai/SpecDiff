@@ -26,6 +26,7 @@ from specdiff.storage.schema import (
     artifact_chunk,
     artifact_version,
     github_repository,
+    job,
     membership,
     metadata,
     person,
@@ -282,6 +283,7 @@ ROUTES = {
     "POST /sources/{source_id}/issues/draft": "viewer",
     "POST /sources/{source_id}/judgements": "reviewer",
     "POST /sources/{source_id}/links": "reviewer",
+    "POST /sources/{source_id}/removal": "admin",
     "POST /sources/{source_id}/reviews": "reviewer",
     "POST /sources/{source_id}/versions": "reviewer",
 }
@@ -394,6 +396,7 @@ def test_nobody_reaches_another_tenant(
         row |= {"repository": what["repository"]}
         bodies: dict[str, dict[str, Any]] = {
             "PATCH /sources/{source_id}": {"name": "x"},
+            "POST /sources/{source_id}/removal": {"name": "x"},
             "POST /people/{person_id}": {"role": "viewer"},
             "POST /sources/{source_id}/affected": row,
             "POST /sources/{source_id}/checks": row | {"pieces": [what["piece"]]},
@@ -432,7 +435,13 @@ def test_nobody_reaches_another_tenant(
         return answer.status_code, f"{address} {more}"
 
     mine, theirs = known["mine"], known["theirs"]
-    for route in ROUTES:
+    with database.begin() as connection:  # An issue that waits would keep its document.
+        connection.execute(
+            sa.update(job)
+            .where(job.c.type == "create_issue", job.c.state == "queued")
+            .values(state="cancelled", finished_at=sa.func.now())
+        )
+    for route in sorted(ROUTES, key=lambda x: x.endswith("/removal")):  # Last, because it is gone.
         if "{" not in route:
             continue
         # The same request works with what is mine, so 404 is about the owner and nothing else.

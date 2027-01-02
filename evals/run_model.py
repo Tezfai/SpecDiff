@@ -1,16 +1,16 @@
 """Measure a real model on the change pairs, alone and together with the rules. COSTS MONEY.
 
-Usage: uv run --project backend python evals/run_model.py SPLIT MODEL TOTAL [--details] [--fresh]
+Usage: uv run --project backend python evals/run_model.py SPLIT MODEL TOTAL [--open] [--fresh]
        uv run --project backend python evals/run_model.py SPLIT MODEL --saved N
 
 Needs SPECDIFF_OPENAI_API_KEY. TOTAL is in dollars and covers all runs ever recorded in
 evals/runs/model-calls.jsonl, not only this one. Do not run two at once: each would miss what the
 other spends. An answer in that file is used again for free, unless --fresh asks again to see how
-much answers vary.
+much answers vary. --open asks only about the pairs that the rules leave open, like the product.
 
 --saved is free: it takes the Nth answer that was saved for each pair that the rules leave open, and
 stops if one is missing. Use it after a change of the rules, because they only decide which pairs
-the model is asked about. Like the product, it does not ask about the others.
+the model is asked about. It includes --open.
 """
 
 import json
@@ -146,6 +146,7 @@ def main() -> int:
     split, model = sys.argv[1], sys.argv[2]
     saved = int(sys.argv[4]) if sys.argv[3] == "--saved" else None
     total = Decimal(0) if saved else Decimal(sys.argv[3])
+    only_open = saved is not None or "--open" in sys.argv
     settings = Settings()
     if settings.openai_api_key is None:
         print("Set SPECDIFF_OPENAI_API_KEY first.")
@@ -159,7 +160,7 @@ def main() -> int:
     def ask(pair: tuple[str, Requirement, Requirement, Any]) -> tuple[Judgement | None, list[Any]]:
         old, new = pair[1], pair[2]
         found = assess_change(old, new)
-        if saved and not can_judge(old, new, found):
+        if only_open and not can_judge(old, new, found):
             return None, []
         request = build_request(old, new, found)
         return asker.ask(request, lambda text: check_answer(text, old, new))
@@ -179,7 +180,7 @@ def main() -> int:
     results = {
         title: measure(pairs, system)
         for title, system in (("rules", by_rules), ("model", by_model), ("both", by_both))
-        if title != "model" or not saved
+        if title != "model" or not only_open
     }
     calls = [call for _, used in asked for call in used]
     seconds = sorted(call["seconds"] for call in calls)

@@ -1,5 +1,6 @@
 """Create and list the documents of a tenant, and the versions stored for each."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -39,6 +40,7 @@ class VersionSummary:
 class SourceSummary:
     id: UUID
     name: str
+    folder: str | None
     version_count: int
     updated_at: datetime
     current: VersionSummary | None  # The newest version. None before the first upload.
@@ -98,15 +100,17 @@ def create_source(
     return source_id
 
 
-def rename_source(engine: sa.Engine, tenant_id: UUID, source_id: UUID, name: str) -> None:
-    """Change what a document is called. Its versions stay as they are."""
+def change_source(
+    engine: sa.Engine, tenant_id: UUID, source_id: UUID, changes: Mapping[str, str | None]
+) -> None:
+    """Change the `name` or `folder` of a document, or both. Its versions stay as they are."""
     try:
         with engine.begin() as connection:
             require_source(connection, tenant_id, source_id, "document")
             connection.execute(
                 sa.update(source)
                 .where(source.c.tenant_id == tenant_id, source.c.id == source_id)
-                .values(name=name)
+                .values(**changes)
             )
     except sa.exc.IntegrityError as error:
         raise NameTakenError("this name is already in use") from error
@@ -120,6 +124,7 @@ def list_sources(connection: sa.Connection, tenant_id: UUID) -> list[SourceSumma
         sa.select(
             source.c.id,
             source.c.name,
+            source.c.folder,
             sa.func.coalesce(ranked.c.version_count, 0).label("version_count"),
             updated_at.label("updated_at"),
             ranked.c.id.label("version_id"),
@@ -142,6 +147,7 @@ def list_sources(connection: sa.Connection, tenant_id: UUID) -> list[SourceSumma
         SourceSummary(
             row.id,
             row.name,
+            row.folder,
             row.version_count,
             row.updated_at,
             row.version_id
@@ -218,13 +224,19 @@ def _requirement_count(
 
 
 def source_name(connection: sa.Connection, tenant_id: UUID, source_id: UUID) -> str:
-    query = sa.select(source.c.name).where(
+    return name_and_folder(connection, tenant_id, source_id)[0]
+
+
+def name_and_folder(
+    connection: sa.Connection, tenant_id: UUID, source_id: UUID
+) -> tuple[str, str | None]:
+    query = sa.select(source.c.name, source.c.folder).where(
         source.c.tenant_id == tenant_id, source.c.id == source_id, source.c.kind == "document"
     )
-    name: str | None = connection.scalar(query)
-    if name is None:
+    row = connection.execute(query).one_or_none()
+    if row is None:
         raise NotFoundError("source not found")
-    return name
+    return row.name, row.folder
 
 
 def list_versions(

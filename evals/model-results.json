@@ -86,5 +86,49 @@
   "real_changes_hidden": 0,
   "false_alarms": 4,
   "rewording_recognized": 19
+ },
+ {
+  "split": "heldout-4",
+  "date": "2027-01-02",
+  "model": "gpt-6-luna",
+  "versions": [
+   "changes-v3",
+   "change-prompt-v1",
+   "change-schema-v1"
+  ],
+  "files": {
+   "clinic": "562066b1fb408b3a0bb43b383392499a88fd0a7599864d9bb77567dd63d46abe",
+   "leave": "b7c41e044cddabb17c5b4887771aed23cd62d4ee602e69dd41eec5e201968774",
+   "processing": "0054aca7d1ea4506f48ab2209a9ddfa969a6156af9bb5cdb2e21978f404031a9"
+  },
+  "calls": 43,
+  "dollars": "0.0049358",
+  "median_seconds": 1.92,
+  "real_changes_found": 41,
+  "real_changes_hidden": 0,
+  "false_alarms": 4,
+  "rewording_recognized": 21
+ },
+ {
+  "split": "heldout-4",
+  "date": "2027-01-02",
+  "model": "gpt-6-luna",
+  "versions": [
+   "changes-v3",
+   "change-prompt-v1",
+   "change-schema-v1"
+  ],
+  "files": {
+   "clinic": "562066b1fb408b3a0bb43b383392499a88fd0a7599864d9bb77567dd63d46abe",
+   "leave": "b7c41e044cddabb17c5b4887771aed23cd62d4ee602e69dd41eec5e201968774",
+   "processing": "0054aca7d1ea4506f48ab2209a9ddfa969a6156af9bb5cdb2e21978f404031a9"
+  },
+  "calls": 43,
+  "dollars": "0.0050053",
+  "median_seconds": 1.5,
+  "real_changes_found": 41,
+  "real_changes_hidden": 0,
+  "false_alarms": 4,
+  "rewording_recognized": 21
  }
 ]

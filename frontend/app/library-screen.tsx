@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 
+import { foldersOf } from "@/lib/folders";
 import { describe, totals } from "@/lib/outcomes";
 import { formatDay, visible } from "@/lib/text";
 import type { SourceSummary, Step } from "@/lib/types";
@@ -37,10 +39,45 @@ export function LibraryScreen() {
             several files at once.
           </p>
         ) : (
-          <DocumentTable documents={data} />
+          <Documents documents={data} />
         )}
       </section>
     </div>
+  );
+}
+
+/** All documents, or only those of one folder. */
+function Documents({ documents }: { documents: SourceSummary[] }) {
+  const [chosen, setChosen] = useState<string | null>(null); // "" means those without a folder.
+  const folders = foldersOf(documents);
+  if (folders.length === 0) return <DocumentTable documents={documents} />;
+
+  const loose = documents.filter((item) => item.folder === null).length;
+  const options = [
+    { key: null, label: "All", documents: documents.length },
+    ...folders.map((item) => ({ key: item.name, label: visible(item.name), documents: item.documents })),
+    ...(loose > 0 ? [{ key: "", label: "In no folder", documents: loose }] : []),
+  ];
+  // The last document of a folder may have left it.
+  const current = options.some((option) => option.key === chosen) ? chosen : null;
+  return (
+    <>
+      <div className="filters" role="group" aria-label="Folders">
+        {options.map((option) => (
+          <button
+            type="button"
+            key={option.key ?? "all folders"}
+            aria-pressed={current === option.key}
+            onClick={() => setChosen(option.key)}
+          >
+            {option.label} <span className="number">{option.documents.toLocaleString("en")}</span>
+          </button>
+        ))}
+      </div>
+      <DocumentTable
+        documents={documents.filter((item) => current === null || (item.folder ?? "") === current)}
+      />
+    </>
   );
 }
 
@@ -62,6 +99,7 @@ function DocumentTable({ documents }: { documents: SourceSummary[] }) {
           <tr key={item.id}>
             <th scope="row">
               <Link href={`/documents/${item.id}`}>{visible(item.name)}</Link>
+              {item.folder !== null && <span className="quiet">{visible(item.folder)}</span>}
             </th>
             <td data-label="Current version">
               {item.current ? (

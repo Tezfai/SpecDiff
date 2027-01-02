@@ -3,7 +3,7 @@
 They hold the same words as the Word files in two other layouts: `book` has justified text with
 wide gaps, and tables without lines between their columns. `columns` has two columns of text.
 
-Usage: uv run --project backend python evals/company_pages.py FOLDER [BROWSER]
+Usage: uv run --project backend python evals/company_pages.py FOLDER [BROWSER [SPLIT]]
 With the path of Chrome or Edge, this also prints them. The files in `evals/company/pdf/` were made
 this way, except those in `word/`, which come from `evals/company/make.ps1 ... -Pdf`.
 """
@@ -14,7 +14,7 @@ import tempfile
 from html import escape
 from pathlib import Path
 
-from company_documents import COMPANY, NOTICE, Document, Item, file_name, load_documents
+from company_documents import SPLITS, Document, Item, file_name, load_documents
 
 LAYOUTS = ("book", "columns")
 _COMMON = """
@@ -89,7 +89,7 @@ def write_page(document: Document, version: int, layout: str) -> str:
         ["Approved by", facts["approver"]],
     ]
     front = (
-        f"<p>{COMPANY}</p><h1>{escape(facts['title'])}</h1><p><i>{NOTICE}</i></p>"
+        f"<p>{escape(document.company)}</p><h1>{escape(facts['title'])}</h1><p><i>{document.notice}</i></p>"
         + _table([(False, row) for row in control])
         + "<h2>Revision history</h2>"
         + _table([(True, ["Version", "Date", "Changes"]), *((False, row) for row in history)])
@@ -105,9 +105,10 @@ def write_page(document: Document, version: int, layout: str) -> str:
 def main() -> None:
     folder = Path(sys.argv[1])
     browser = sys.argv[2] if len(sys.argv) > 2 else None
+    chosen = sys.argv[3:] or SPLITS
     for layout in LAYOUTS:
         (folder / layout).mkdir(parents=True, exist_ok=True)
-        for document in [x for split in ("dev", "heldout") for x in load_documents(split)]:
+        for document in [x for split in chosen for x in load_documents(split)]:
             for version in (1, 2):
                 name = file_name(document, version)
                 path = (folder / layout / name).with_suffix(".html")

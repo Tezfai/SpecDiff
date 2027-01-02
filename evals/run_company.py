@@ -1,10 +1,10 @@
 """Measure SpecDiff on whole synthetic company documents: Word files in, the rows on the screen out.
 
-Usage: uv run --project backend python evals/run_company.py dev|heldout [--details]
+Usage: uv run --project backend python evals/run_company.py dev|heldout|heldout-2 [--details]
        [--model gpt-6-luna --max-total-usd 1 [--fresh]]
 
-`company_documents.py` explains the answers. Never look at the details of `heldout` before a next
-version is measured on it.
+`company_documents.py` explains the answers. Never look at the details of `heldout` or `heldout-2`
+before a next version is measured on them.
 
 Without a model, this says what asking about the open questions would cost at most. With --model it
 COSTS MONEY and needs SPECDIFF_OPENAI_API_KEY. The limit covers all runs ever recorded in
@@ -26,7 +26,7 @@ from difflib import SequenceMatcher
 from hashlib import sha256
 from typing import Any, Literal
 
-from company_documents import FOLDER, Document, Item, Link, file_name, load_documents
+from company_documents import FOLDER, SPLITS, Document, Item, Link, file_name, load_documents
 from run_alignment import EVALS, ROOT, git
 from run_model import Asker
 
@@ -47,7 +47,6 @@ from specdiff.models.openai import OpenAIProvider
 from specdiff.models.provider import ModelRequest
 
 FILES = ROOT / "examples" / "company"
-SPLITS = ("dev", "heldout")
 
 # What a reader sees at one passage: nothing to read, a question, or a change of meaning.
 Shown = Literal["quiet", "asks", "change"]

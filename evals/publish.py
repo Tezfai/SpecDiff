@@ -10,6 +10,7 @@ Usage: uv run --project backend python evals/publish.py [--check]
        uv run --project backend python evals/publish.py --search-run FILE [PAID]
        uv run --project backend python evals/publish.py --impact-runs FILE...
        uv run --project backend python evals/publish.py --ebt-runs FILE FILE
+       uv run --project backend python evals/publish.py --company-runs FILE...
 
 `--check` only compares, and fails if the published file is out of date.
 `--model-runs` first replaces the recorded results with these files from evals/runs. `--search-run`
@@ -17,24 +18,28 @@ does the same for search by meaning, with one file of `run_retrieval.py --embedd
 vectors were known already, PAID is the earlier run that asked the model for them. And
 `--impact-runs` for the check of suggested files, with one file of `run_impact.py --model` per set.
 `--ebt-runs` takes one file of `run_ebt.py` without and one with `--libraries`. They are free, but
-the public dataset is not in this repository, so its totals are recorded too.
+the public dataset is not in this repository, so its totals are recorded too. `--company-runs` takes
+one file of `run_company.py --model` for each set of whole documents.
 """
 
 import importlib.metadata
 import json
 import math
 import sys
+from collections import Counter
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
 from typing import Any, Literal
 
+from company_documents import load_documents
 from run_alignment import EVALS, by_alignment, by_label, links, load_cases
 from run_alignment import measure as measure_alignment
 from run_changes import by_numbers, by_rules, by_text, load_pairs
 from run_changes import measure as measure_changes
 from run_company import SYSTEMS as COMPANY_SYSTEMS
+from run_company import digests as company_digests
 from run_company import load_cases as load_company
 from run_company import measure as measure_company
 from run_ebt import SHA256 as EBT_FILES
@@ -97,8 +102,12 @@ MODEL_RUNS = EVALS / "model-results.json"
 SEARCH_RUN = EVALS / "search-results.json"
 IMPACT_RUNS = EVALS / "impact-results.json"
 EBT_RUNS = EVALS / "ebt-results.json"
+COMPANY_RUNS = EVALS / "company-results.json"
 # The misses of `heldout` have been read, and its pairs helped to choose the rules.
-CHANGE_SPLITS = ("heldout-2", "heldout-3")
+CHANGE_SPLITS = ("heldout-2", "heldout-3", "heldout-4")
+COMPANY_SPLITS = ("heldout", "heldout-2")
+# The documents of `heldout` were measured as PDF before the last fix, so they are left out here.
+PDF_SPLIT = "heldout-2"
 # The first set, `heldout`, led to a fix, so it is no longer unseen and is left out here.
 LIBRARY_SPLIT = "heldout-2"
 RETRIEVAL_SPLIT = "heldout-2"
@@ -429,26 +438,83 @@ def recognition() -> Measurement:
     )
 
 
-def company_documents() -> Measurement:
+def record_company_runs(paths: list[str]) -> None:
+    runs = [json.loads(Path(name).read_text(encoding="utf-8")) for name in paths]
+    keys = ("model", "versions", "open questions", "answers", "calls")
+    recorded = [
+        {
+            "split": run["split"],
+            "date": run["date"][:10],
+            "sha256": run["sha256"],
+            **{key: run["model"][key] for key in keys},
+        }
+        for run in sorted(runs, key=lambda run: str(run["split"]))
+    ]
+    COMPANY_RUNS.write_text(json.dumps(recorded, indent=1) + "\n", encoding="utf-8", newline="\n")
+
+
+def load_company_runs() -> list[dict[str, Any]]:
+    runs: list[dict[str, Any]] = json.loads(COMPANY_RUNS.read_text(encoding="utf-8"))
+    versions = [CHANGE_RULES_VERSION, PROMPT_VERSION, SCHEMA_VERSION]
+    if [run["split"] for run in runs] != list(COMPANY_SPLITS) or any(
+        run["versions"] != versions or run["sha256"] != company_digests(run["split"])
+        for run in runs
+    ):
+        raise SystemExit(
+            f"The recorded answers about whole documents do not fit any more. Run "
+            f"evals/run_company.py --model again for {' and '.join(COMPANY_SPLITS)} (it can cost "
+            "money), then publish.py --company-runs."
+        )
+    return runs
+
+
+def company_documents(runs: list[dict[str, Any]]) -> Measurement:
     load_company("dev")  # Fails if a Word file and its source differ. Reading the others does too.
-    cases = load_company("heldout")
+    cases = [case for split in COMPANY_SPLITS for case in load_company(split)]
     names = {
         "text comparison": ("Any difference in the text", "baseline"),
         "SpecDiff": ("SpecDiff, rules only", "rules"),
     }
-    results = []
-    for key, system in COMPANY_SYSTEMS.items():
-        table = measure_company(cases, system)
-        ratio = str(table["really changed among all that was raised"])
-        right, total = (int(x) for x in ratio.split(" of "))
+
+    def row(name: str, role: str, named: int, asked: int, hidden: int, needless: int) -> Result:
+        """`needless` counts the harmless and unchanged passages that a reader has to look at."""
         mistakes = (
-            f"{table['real changes hidden']} real changes hidden, "
-            f"{table['real changes left as a question']} shown as a question"
+            f"{named} of {real} real changes named, {asked} left as a question, "
+            f"{hidden} called harmless"
         )
-        results.append(share(*names[key], right, total, mistakes))
+        return share(name, role, named + asked, named + asked + needless, mistakes)
+
     passages = sum(len(case.document.links) for case in cases)
     real = sum(
         link.effect not in ("same", "harmless") for case in cases for link in case.document.links
+    )
+    results, counts = [], (0, 0, 0, 0)
+    for key, system in COMPANY_SYSTEMS.items():
+        table = measure_company(cases, system)
+        right, total = (
+            int(x) for x in str(table["really changed among all that was raised"]).split(" of ")
+        )
+        asked = first_number(table["real changes left as a question"])
+        hidden = first_number(table["real changes hidden"])
+        counts = (right - asked, asked, hidden, total - right)
+        results.append(row(*names[key], *counts))
+    # The model is asked what SpecDiff, the last of these, left open.
+    said: Counter[tuple[str, str]] = Counter()
+    for run in runs:
+        for about, answers in run["answers"].items():
+            for answer, number in answers.items():
+                said[about.split(",")[0], answer] += number
+    named, asked, hidden, needless = counts
+    more, wrong = said["real", "material"], said["real", "non_material"]
+    results.append(
+        row(
+            f"SpecDiff, rules and {runs[0]['model']}",
+            "ai",
+            named + more,
+            asked - more - wrong,
+            hidden + wrong,
+            needless - said["harmless", "non_material"] - said["same", "non_material"],
+        )
     )
     return Measurement(
         id="company",
@@ -457,16 +523,16 @@ def company_documents() -> Measurement:
         target=None,
         cases=f"{passages} passages with {real} real changes, in {len(cases)} Word documents",
         results=tuple(results),
-        note="The documents are a retention standard, a travel policy, a hosting agreement and an "
-        "incident procedure of a company that does not exist. Without a model, SpecDiff asks a "
-        "person about changes that its rules cannot prove. Its first try also raised 9 unchanged "
-        "clauses, only because their numbers moved. That was found and fixed with two other "
-        "documents.",
+        note="Policies, contracts, a safety code, a continuity plan and software requirements of "
+        "organizations that do not exist. What the rules cannot prove becomes a question, for a "
+        "person or the AI. Six of the documents were measured once, with nothing changed "
+        "afterwards. On the four others, the first try also raised 9 unchanged clauses, only "
+        "because their numbers moved. That was fixed with two other documents.",
     )
 
 
 def pdf_files() -> Measurement:
-    results = [run_pdf("heldout", layout) for layout in LAYOUTS]
+    results = [run_pdf(PDF_SPLIT, layout) for layout in LAYOUTS]
     wanted, found, extra = (
         sum(int(str(result[key])) for result in results)
         for key in ("wanted", "found", "passages that are not in the source")
@@ -475,21 +541,23 @@ def pdf_files() -> Measurement:
         result.get("comparison of those") == result.get("the same with the Word files")
         for result in results
     )
+    files = 2 * len(load_documents(PDF_SPLIT)) * len(LAYOUTS)
     return Measurement(
         id="pdf",
         title="Reading PDF files",
         measure="Share of clauses, headings and rows read as one passage with exactly its words",
         target=None,
-        cases=f"{wanted} passages in {8 * len(LAYOUTS)} PDF files, in {len(LAYOUTS)} layouts",
+        cases=f"{wanted} passages in {files} PDF files, in {len(LAYOUTS)} layouts",
         results=(
-            share("Line by line, as a simple reader does", "baseline", by_lines("heldout"), wanted),
+            share("Line by line, as a simple reader does", "baseline", by_lines(PDF_SPLIT), wanted),
             share("SpecDiff", "rules", found, wanted, f"{count(extra, 'fragment')} too many"),
         ),
-        note="These are the documents of the test above, saved by Word and printed by a browser "
+        note="Six of the documents of the test above, saved by Word and printed by a browser "
         f"with justified text and with two columns. In {same} of {len(LAYOUTS)} layouts, comparing "
-        "the PDF files gives the same result as comparing the Word files. The first try read 1,009 "
-        "of 1,011, with 44 fragments too many. That was fixed with two other documents, so these "
-        "are no longer quite unseen. Files from other programs can be harder. Scans are refused.",
+        "the PDF files gives the same result as comparing the Word files. They were new to "
+        "SpecDiff, and this is the first try. Before, four other documents gave 1,009 of 1,011 on "
+        "the first try, with 44 fragments too many. Files from other programs can be harder. Scans "
+        "are refused.",
     )
 
 
@@ -746,6 +814,7 @@ def build() -> Quality:
     if {run["split"] for run in runs} != set(CHANGE_SPLITS):
         raise SystemExit(f"Record model results for each of {CHANGE_SPLITS}.")
     search, impact, ebt = load_search_run(), load_impact_runs(), load_ebt_runs()
+    company = load_company_runs()
     # These wait for databases of their own, so they do not have to wait for each other.
     with ThreadPoolExecutor(3) as pool:
         waiting = pool.submit(affected, search), pool.submit(checking, impact)
@@ -755,7 +824,7 @@ def build() -> Quality:
     calls = sum(run["calls"] for run in runs)
     seconds = sorted(run["median_seconds"] for run in runs)
     return Quality(
-        model_measured_on=max(run["date"] for run in (*runs, search, *impact)),
+        model_measured_on=max(run["date"] for run in (*runs, *company, search, *impact)),
         limits=LIMITS,
         measurements=(
             *changes(runs),
@@ -764,7 +833,7 @@ def build() -> Quality:
             new.result(),
             public_benchmark(ebt),
             checked,
-            company_documents(),
+            company_documents(company),
             pdf_files(),
             recognition(),
             quotes(),
@@ -802,6 +871,8 @@ def main() -> int:
         record_impact_runs(options[1:])
     elif options[:1] == ["--ebt-runs"] and len(options) == 3:
         record_ebt_runs(options[1:])
+    elif options[:1] == ["--company-runs"] and options[1:]:
+        record_company_runs(options[1:])
     elif options not in ([], ["--check"]):
         print(__doc__)
         return 2

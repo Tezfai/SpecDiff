@@ -1,0 +1,88 @@
+title: Laboratory Safety Code
+company: University of Eastmarch, Faculty of Chemistry
+code: SAF-CHEM-04
+owner: Faculty Safety Officer
+approver: Prof. Anselm Kirchgate, Dean
+numbers: auto
+v1: 7.1 | 2 September 2024 | Emergency numbers updated.
+v2: 8.0 | 1 September 2025 | Full review after the near misses of spring 2025.
+
+# Purpose and scope
+. This code protects everyone who works in or visits the laboratories of the Faculty of Chemistry.
+  => harmless: This code protects all persons who work in or visit the laboratories of the Faculty of Chemistry.
+. It applies to staff, students, guests and external companies.
+. Anyone who ignores this code can be asked to leave the laboratory.
+  => material: Anyone who ignores this code must leave the laboratory.
+# Training
+. Nobody may work in a laboratory before completing the safety induction.
+. The induction is repeated every two years.
+  => material: The induction is repeated every year.
+. Supervisors keep a record of who has been trained.
+  => harmless: Supervisors keep a record of everyone who has been trained.
+. Work with gas cylinders needs a separate course.
+  => material: Work with gas cylinders or liquid nitrogen needs a separate course.
+# Working hours
+. The laboratories are open from 7:00 to 20:00 on weekdays.
+  => material: The laboratories are open from 7:00 to 21:00 on weekdays.
+. Work outside these hours needs permission from the group leader.
+  => material: Work outside these hours needs written permission from the group leader and the Safety Officer.
+. Undergraduate students must never work alone.
+  => material: Students must never work alone.
+. An experiment that runs overnight must carry a label with a name and a telephone number.
+  => harmless: An experiment that runs overnight must be labelled with a name and a telephone number.
+# Personal protection
+. Safety glasses must be worn at all times in every laboratory.
+  => material: Safety glasses must be worn in every laboratory while experiments are running.
+. A cotton lab coat and closed shoes are required.
+  => harmless: Closed shoes and a cotton lab coat are required.
+. Gloves must suit the chemical in use and be taken off before touching door handles.
+  => harmless: Gloves must be suitable for the chemical in use and be removed before touching door handles.
+. Long hair should be tied back.
+  => material: Long hair must be tied back.
+. Contact lenses are not allowed when working with solvents.
+  => removed
+. Food and drink are forbidden in all laboratories.
+  => harmless: Food and drink are prohibited in all laboratories.
+# Chemicals
+. Every container must be labelled with its contents, the date and the hazard symbol.
+  => material: Every container must be labelled with its contents, the date, the owner and the hazard symbol.
+. Flammable liquids must be stored in the ventilated cabinets.
+. No more than 5 litres of flammable liquid may be kept on a bench.
+  => material: No more than 2.5 litres of flammable liquid may be kept on a bench.
+. Acids and bases must be stored apart from each other.
+  => harmless: Acids must be stored separately from bases.
+. Work that produces toxic vapours must be done in a fume cupboard.
+  => harmless: Any work which produces toxic vapours must be carried out in a fume cupboard.
+. The stock list is checked in January and July.
+  => material: The stock list is checked in January.
++ . Peroxide-forming solvents must be tested every three months and thrown away one year after opening.
+# Waste
+p Waste is collected on Tuesdays. Put it into the right container before 9:00.
+  => material: Waste is collected on Tuesdays and Fridays. Put it into the right container before 9:00.
+|! Waste | Container | Filled to at most
+| Solvents without halogens | Yellow | 80%
+| Solvents with halogens | Red | 80%
+  => harmless: | Halogenated solvents | Red | 80%
+| Broken glass | White box | 90%
+  => material: | Broken glass | Blue box | 90%
+| Aqueous acids | Grey | 90%
+  => material: | Aqueous acids | Grey | 80%
+. Chemicals must never be poured into a sink.
+# Emergencies
+. In case of fire, warn others, press the alarm and leave by the nearest exit.
+. Only fight a fire if you have been trained and can do so without danger.
+. After contact with the eyes, rinse with water for at least 10 minutes.
+  => material: After contact with the eyes, rinse with water for at least 15 minutes and see a doctor.
+. Every accident must be reported to the Safety Officer within 24 hours.
+  => material: Every accident and near miss must be reported to the Safety Officer within 24 hours.
+. The internal emergency number is 2222.
+  => material: The internal emergency number is 3333.
+. Emergency showers are tested monthly by the technical service.
+  => harmless: The technical service tests the emergency showers every month.
+# Inspections
+. The Safety Officer inspects each laboratory twice a year, without notice.
+  => material: The Safety Officer inspects each laboratory twice a year, with one week's notice.
+. Faults must be corrected within 14 days.
+  => harmless: Faults must be corrected within two weeks.
+. Results are shared with the Dean.
+  => material: Results are shared with the Dean and published on the staff website.

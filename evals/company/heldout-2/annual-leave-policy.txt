@@ -1,0 +1,70 @@
+title: Annual Leave and Absence Policy
+company: Pellbrook Software Ltd.
+code: HR-012
+owner: Head of People
+approver: Maren Oduya, Chief Executive
+numbers: none
+v1: 2.3 | 6 January 2025 | Bank holidays for part-time staff clarified.
+v2: 3.0 | 5 January 2026 | Carry-over, sick pay and carers' leave revised.
+
+# About this policy
+p We want everyone at Pellbrook to take proper time off. This policy explains how much leave you have, how to book it and what to do when you are ill.
+p It applies to all employees from their first day. It does not apply to freelancers or agency workers.
+  => material: It applies to all employees from their first day, including those on fixed-term contracts. It does not apply to freelancers or agency workers.
+p If your contract says something different, your contract applies.
+# How much leave you have
+p Full-time employees have 25 days of paid leave each year, plus public holidays.
+  => material: Full-time employees have 26 days of paid leave each year, plus public holidays.
+p Part-time employees have the same entitlement in proportion to the hours they work.
+  => harmless: Part-time employees have the same entitlement, in proportion to the hours that they work.
+p After five years with us, you receive one extra day for each further year, up to a maximum of five days.
+  => material: After three years with us, you receive one extra day for each further year, up to a maximum of five days.
+p The leave year runs from 1 January to 31 December.
+p If you join or leave during the year, your leave is calculated by completed months.
+# Booking leave
+p Book your leave in the HR system. Your manager should answer within five working days.
+  => material: Book your leave in the HR system. Your manager should answer within three working days.
+p For a break of more than two weeks, please ask at least three months ahead.
+  => material: For a break of more than two weeks, please ask at least two months ahead and agree with your manager who will cover your work.
+p Managers may refuse a request if too many people in the team are away at the same time.
+p Do not book travel before your leave has been approved.
+  => harmless: Please do not book any travel until your leave has been approved.
+p Between Christmas and New Year the office is closed, and three days are taken from your entitlement.
+  => material: Between Christmas and New Year the office is closed. These days are not taken from your entitlement.
+# Carrying leave over
+p You can carry up to five unused days into the next year. They must be used by 31 March.
+  => material: You can carry up to five unused days into the next year. They must be used by 30 June.
+p Leave that is not used by then is lost.
+  => material: Leave that is not used by then is lost, unless illness or parental leave kept you from taking it.
+p We do not pay for unused leave, except when you leave the company.
+# When you are ill
+p Tell your manager by 9:30 on the first day, by telephone or message.
+  => material: Tell your manager by 10:00 on the first day, by telephone or message.
+p For an absence of more than seven calendar days, we need a note from your doctor.
+  => harmless: We need a note from your doctor for an absence of more than one week.
+p We pay your full salary for the first ten days of illness in any twelve months.
+  => material: We pay your full salary for the first twenty days of illness in any twelve months.
+p After that you receive statutory sick pay.
+p If you fall ill during your holiday, those days can be credited back to you.
+  => material: If you fall ill during your holiday, those days can be credited back to you if you send us a doctor's note.
+p Your manager will have a short conversation with you when you return.
+  => harmless: When you return, your manager will have a short conversation with you.
+# Other kinds of leave
+|! Reason | Paid days | Who approves it
+| Moving house | 1 | Line manager
+  => removed
+| Death of a close relative | 5 | Line manager
+  => material: | Death of a close relative | 10 | Line manager
+| Jury service | As long as needed | People team
+| Wedding | 2 | Line manager
+| Study for an agreed course | 5 | Head of department
+  => material: | Study for an agreed course | 5 | People team
++ | Caring for a dependant | 5 | Line manager
+p Parental leave is described in a separate policy, HR-015.
+p You can ask for unpaid leave of up to four weeks. Each request is decided individually.
+  => material: You can ask for unpaid leave of up to three months. Each request is decided individually.
++ p Volunteers in the fire service or mountain rescue are released for call-outs without losing pay.
+# Questions
+p Please write to people@pellbrook.example if anything is unclear.
+  => harmless: If anything is unclear, please write to people@pellbrook.example.
+p This policy is not part of your contract, and we may change it after consulting the staff council.

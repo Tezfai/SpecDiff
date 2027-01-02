@@ -62,6 +62,10 @@
   width: 42%;
 }
 
+.history thead .numeric {
+  white-space: nowrap;
+}
+
 .repositories th:first-child {
   width: 34%;
 }

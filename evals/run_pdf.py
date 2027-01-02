@@ -18,9 +18,9 @@ from hashlib import sha256
 from pathlib import Path
 
 import pypdfium2 as pdfium
-from company_documents import Document, Item, file_name, load_documents
+from company_documents import SPLITS, Document, Item, file_name, load_documents
 from run_alignment import EVALS, git
-from run_company import NUMBER, SPLITS, Case, by_specdiff, find_places, measure, read_file
+from run_company import NUMBER, Case, by_specdiff, find_places, measure, read_file
 
 from specdiff.compare.documents import Passage, read_passages
 from specdiff.ingest.pdf import PDF_VERSION

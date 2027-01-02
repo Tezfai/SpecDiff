@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 
 import { ALL_GROUPS, describe, type Group, groupOf, GROUPS, totals } from "@/lib/outcomes";
 import { count } from "@/lib/text";
@@ -11,6 +11,7 @@ import { ChangesBar } from "../changes-bar";
 import { mayAffect } from "./affected/affected-code";
 import { CodeSummary } from "./affected/code-summary";
 import { AiSummary } from "./ai";
+import { questionOf } from "./question";
 import { arrange, isMoved, keyOf, renamedSections, titleOf } from "./arrange";
 import { RowItem } from "./row-item";
 
@@ -43,6 +44,11 @@ export function Rows(props: {
 
   const answerTo = (row: Row) => row.judgement ?? answers[row.old[0]?.place ?? -1] ?? null;
   const askable = rows.filter((row) => row.can_ask);
+  const addAnswer = useCallback(
+    (place: number, answer: Judgement) => setAnswers((known) => ({ ...known, [place]: answer })),
+    [],
+  );
+  const noteLimit = useCallback(() => setStopped(true), []);
   const choose = (group: Group | null) => {
     setLimit(PAGE_SIZE);
     props.onFilter(group ?? "changes");
@@ -59,8 +65,8 @@ export function Rows(props: {
       checker={repositories.data?.checker ?? null}
       isMoved={isMoved(row, renamed)}
       answer={answerTo(row)}
-      onAnswer={(place, answer) => setAnswers((known) => ({ ...known, [place]: answer }))}
-      onLimit={() => setStopped(true)}
+      onAnswer={addAnswer}
+      onLimit={noteLimit}
     />
   );
 
@@ -112,9 +118,12 @@ export function Rows(props: {
       {model && askable.length > 0 && (
         <AiSummary
           model={model}
-          answered={askable.filter(answerTo).length}
+          sourceId={props.sourceId}
+          open={askable.filter((row) => !answerTo(row)).flatMap((row) => questionOf(props.comparison, row) ?? [])}
           total={askable.length}
           stopped={stopped}
+          onAnswer={addAnswer}
+          onLimit={noteLimit}
         />
       )}
       {rows.some(mayAffect) && (

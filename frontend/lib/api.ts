@@ -63,6 +63,16 @@ export function renameSource(id: string, name: string): Promise<void> {
   return call(`/sources/${encodeURIComponent(id)}`, sending({ name }, "PATCH"));
 }
 
+/** Put a document into a folder. An empty one takes it out. */
+export function moveSource(id: string, folder: string): Promise<void> {
+  return call(`/sources/${encodeURIComponent(id)}`, sending({ folder }, "PATCH"));
+}
+
+/** Remove a document for good. `name` is what the person typed, and the server compares it. */
+export function removeSource(id: string, name: string): Promise<void> {
+  return call(`/sources/${encodeURIComponent(id)}/removal`, sending({ name }));
+}
+
 export function signOut(): Promise<void> {
   return call("/sign-out", { method: "POST" });
 }

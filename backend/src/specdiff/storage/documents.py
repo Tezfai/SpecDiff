@@ -58,16 +58,21 @@ def store_document(
     with engine.connect() as connection:
         require_source(connection, tenant_id, source_id, "document")
 
-    sha256 = files.write(tenant_id, data)
+    sha256 = files.write(tenant_id, data)  # Slow, so nobody should have to wait for it below.
     identity = (sha256, source_format, parser_version(source_format))
     version = source_version.c
     with engine.begin() as connection:
         # Uploads to one document wait for each other here, so that the newest version stays known.
-        connection.execute(
+        present = connection.scalar(
             sa.select(source.c.id)
             .where(source.c.tenant_id == tenant_id, source.c.id == source_id)
             .with_for_update(key_share=True)
         )
+        if present is None:
+            raise NotFoundError("source not found")  # Removed since the check above.
+        # If a removed document had the same content, its file may be gone again by now.
+        lock_content(connection, tenant_id, sha256)
+        files.write(tenant_id, data)
         newest = connection.execute(
             sa.select(
                 version.id,
@@ -115,6 +120,12 @@ def store_document(
             ]
             connection.execute(sa.insert(requirement_version), rows)
     return StoredVersion(version_id, sha256, created=True)
+
+
+def lock_content(connection: sa.Connection, tenant_id: UUID, sha256: str) -> None:
+    """Until this transaction ends, nobody else stores or deletes a file with this content."""
+    key = sa.func.hashtextextended(f"{tenant_id} {sha256}", 0)
+    connection.execute(sa.select(sa.func.pg_advisory_xact_lock(key)))
 
 
 @dataclass(frozen=True, slots=True)

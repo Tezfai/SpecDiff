@@ -100,6 +100,11 @@ class Library:
     def _for_tenant(self, tenant_id: UUID) -> "Library":
         return Library(for_tenant(self.engine, tenant_id), self.files)
 
+    def forget(self) -> None:
+        """Keep nothing of a document that was removed."""
+        for known in (self._sheet, self._count, self._steps, self._places):
+            known.cache_clear()
+
     def compare(self, tenant_id: UUID, old: UUID, new: UUID) -> ComparedVersions:
         with self.engine.connect() as connection:
             before, after = (self._load(connection, tenant_id, item) for item in (old, new))

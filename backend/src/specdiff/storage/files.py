@@ -51,6 +51,10 @@ class FileStore:
             raise CorruptFileError(f"stored file {sha256} does not match its hash")
         return data
 
+    def delete(self, tenant_id: UUID, sha256: str) -> None:
+        """Deleting a file that is gone already is harmless. Windows refuses while it is open."""
+        self._path(tenant_id, sha256).unlink(missing_ok=True)
+
     def _publish(self, temporary: Path, path: Path, data: bytes) -> None:
         for attempt in range(PUBLISH_ATTEMPTS):
             try:

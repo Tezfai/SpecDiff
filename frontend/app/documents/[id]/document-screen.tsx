@@ -10,7 +10,9 @@ import { useApi } from "@/lib/use-api";
 import { DocumentMissing, Failure } from "../../failure";
 import { Upload } from "../../upload/upload";
 import { useMayEdit } from "../../session";
+import { DocumentFolder } from "./document-folder";
 import { DocumentName } from "./document-name";
+import { DocumentRemoval } from "./document-removal";
 import { History } from "./history";
 
 export function DocumentScreen({ id }: { id: string }) {
@@ -27,11 +29,12 @@ export function DocumentScreen({ id }: { id: string }) {
     );
   }
 
-  const { name, versions } = source.data;
+  const { name, folder, versions } = source.data;
   const current = versions.at(-1);
   const summary = {
     id: source.data.id,
     name,
+    folder,
     version_count: versions.length,
     updated_at: current?.created_at ?? "",
     current: current ?? null,
@@ -43,6 +46,7 @@ export function DocumentScreen({ id }: { id: string }) {
           <Link href="/">Documents</Link>
         </nav>
         <DocumentName id={id} name={name} onRenamed={source.reload} />
+        <DocumentFolder id={id} folder={folder} onMoved={source.reload} />
         {current && (
           <p className="lead">
             Current version: {visible(current.filename ?? "unnamed file")}, stored{" "}
@@ -79,6 +83,7 @@ export function DocumentScreen({ id }: { id: string }) {
           </>
         )}
       </section>
+      <DocumentRemoval id={id} name={name} versions={versions.length} />
     </div>
   );
 }

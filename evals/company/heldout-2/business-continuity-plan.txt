@@ -1,0 +1,89 @@
+title: Business Continuity Plan
+company: Tarn Valley Savings Bank
+code: BCP-01
+owner: Head of Operations
+approver: Board of Directors
+numbers: auto
+v1: 4.0 | 28 February 2025 | Yearly review.
+v2: 5.0 | 27 February 2026 | Lessons from the power failure of November 2025.
+
+# Aim
+. This plan describes how the bank continues its most important services during a serious disruption.
+. Safety of people comes before everything else.
+  => harmless: The safety of people comes before everything else.
+. The plan is activated by the crisis team, not by individual departments.
+  => material: The plan is activated by the crisis team or, outside office hours, by the manager on call.
+# Crisis team
+. The crisis team consists of the Head of Operations, the Head of IT, the Head of Communications and the Compliance Officer.
+  => material: The crisis team consists of the Head of Operations, the Head of IT and the Head of Communications.
+. The Head of Operations leads the team. The Head of IT is the deputy.
+  => material: The Head of Operations leads the team. The Compliance Officer is the deputy.
+. The team meets within 60 minutes of an alarm, in person or by telephone.
+  => harmless: The team meets within one hour of an alarm, in person or by telephone.
+. Decisions of the team are written down with the time and the reason.
+  => harmless: The team's decisions are written down with the time and the reason.
+. Members must be reachable around the clock.
+  => material: Members should be reachable around the clock.
+# Recovery targets
+p The following targets apply from the moment the plan is activated.
+  => material: The following targets apply from the moment the disruption begins.
+|! Service | Back in operation within | Highest loss of data
+| Payments | 4 hours | 15 minutes
+  => material: | Payments | 2 hours | 5 minutes
+| Cash machines | 8 hours | None
+| Online banking | 8 hours | 15 minutes
+  => material: | Online banking | 4 hours | 15 minutes
+| Branches | 2 working days | 1 day
+  => harmless: | Branches | 2 working days | 24 hours
+| Loan applications | 5 working days | 1 day
+# Data centre and technology
+. All customer data is copied to the second data centre without interruption.
+  => harmless: All customer data is continuously copied to the second data centre.
+. The second data centre must be at least 50 kilometres away from the first.
+  => material: The second data centre must be at least 100 kilometres away from the first.
+. Backups are stored offline once a week.
+  => material: Backups are stored offline every day.
+. Emergency generators must supply the head office for at least 24 hours.
+  => material: Emergency generators must supply the head office for at least 72 hours.
+. The generators are tested every month under load.
+  => material: The generators are tested every month.
+. If the network fails, branches use mobile connections.
+  => harmless: Branches use mobile connections if the network fails.
+# Staff and premises
+. If the head office cannot be used, critical teams move to the training centre in Lower Tarn.
+  => material: If the head office cannot be used, critical teams work from home.
+. Each department names two people for every critical task.
+  => material: Each department names three people for every critical task.
+. Employees are informed by text message, and then every four hours.
+. In a pandemic, no more than half of each team may be on site.
+  => material: In a pandemic, no more than one third of each team may be on site.
+. Visitors are not admitted while the plan is active.
+# Communication
+. Only the Head of Communications speaks to the press.
+  => material: Only the Head of Communications or the Chief Executive speaks to the press.
+. Customers are informed on the website within 2 hours.
+  => material: Customers are informed on the website and in the app within 1 hour.
+. The supervisory authority is informed without delay, and at the latest after 4 hours.
+  => harmless: The supervisory authority is informed without delay, and after 4 hours at the latest.
+. Employees must not comment on a disruption on social media.
+  => harmless: Employees must not comment on a disruption in social media.
+. #contacts The contact list is checked every quarter and kept on paper as well.
+  => moved
+# Suppliers
+. Critical suppliers must have a continuity plan of their own.
+  => harmless: Critical suppliers must have their own continuity plan.
+. The plans of critical suppliers are reviewed every year.
+  => material: The plans of critical suppliers are reviewed every two years.
+. There must be an alternative for every supplier of cash transport.
++ . A critical supplier must take part in one of our exercises each year.
+# Exercises and review
+. The plan is tested at least once a year with a realistic exercise.
+  => material: The plan is tested at least twice a year with a realistic exercise.
+. The results are reported to the Board within 30 days.
+  => harmless: The results are reported to the Board of Directors within 30 days.
+. Weak points found in an exercise are corrected within 3 months.
+  => material: Weak points found in an exercise are corrected within 3 months, or the Board accepts the risk.
++ . @contacts material: The contact list is checked every month and kept on paper as well.
+. The Head of Operations reviews this plan every year and after each activation.
+. Old versions are kept for 7 years.
+  => removed

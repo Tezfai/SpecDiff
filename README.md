@@ -30,7 +30,8 @@ Each method is compared with a simpler one:
 
 | Question | Simple method | SpecDiff | Target |
 |---|---|---|---|
-| Changes of meaning found, of 59 ([report](evals/reports/2026-12-31-rules-v3.md)) | 11, comparing numbers | 38 with rules, 59 with rules and AI, which also gave 5 false alarms | 95% |
+| Changes of meaning found, of 100 among 177 sentence pairs ([report](evals/reports/2027-01-01-new-documents.md)) | 17, comparing numbers | 61 with rules, 100 with rules and AI, which also gave 9 false alarms | 95% |
+| Real changes named in 10 Word documents, of 179 ([report](evals/reports/2027-01-01-new-documents.md)) | | 131 (73%) with rules, and the rest became questions. 175 (98%) with rules and AI, which called 1 harmless | none set |
 | Matching renumbered, moved, split or merged requirements, F1 ([report](evals/reports/2026-12-23-alignment.md)) | 0.256, same label | 0.949 | 0.90 |
 | Replaced document suggested, of 8 ([report](evals/reports/2026-12-24-recognition.md)) | 6, same title | 7, and 0 wrong in 22 | none set |
 | Affected code, tests and documents in the first 10 results, of 74 ([report](evals/reports/2026-12-24-new-projects.md)) | 47, counting shared words | 54 (73%), and 67 (91%) with [search by meaning](evals/reports/2026-12-25-search-by-meaning.md), which is off by default. It often suggests something when nothing is affected | 80% |
@@ -38,10 +39,9 @@ Each method is compared with a simpler one:
 | Tests that belong to a requirement in the first 10 files, of 51 links in the public dataset EBT ([report](evals/reports/2026-12-30-public-dataset.md)) | 47, PostgreSQL text search | 44 (86%), so **no better than simple search here** | 80% |
 | Suggested files pointed out that really need work ([report](evals/reports/2026-12-26-checking-suggestions.md)) | 20%, trusting the whole list | 97% (88 of 91) with AI, off by default; none of 88 missed | 40% |
 | Approved issues created exactly once, of 30 cases with failures ([report](evals/reports/2026-12-28-search-methods-and-issues.md)) | 12, trying again | 30, with a stand-in for GitHub | 100% |
-| Passages raised for a reader that really changed, in 4 Word documents with 59 real changes ([report](evals/reports/2026-12-28-company-documents.md)) | 63%, any difference | 84%, and none of the 59 hidden | none set |
-| Clauses, headings and rows read exactly from 24 PDF files, of 1,011 ([report](evals/reports/2026-12-30-pdf-files.md)) | 631, line by line | 1,011. The first try had 1,009, and 44 fragments too many | none set |
+| Passages raised for a reader that really changed, in the same 10 documents | 67%, any difference | 79% with rules, 98% with rules and AI | none set |
+| Clauses, headings and rows read exactly from 36 new PDF files, of 1,662 ([report](evals/reports/2027-01-01-new-documents.md)) | 1,195, line by line | 1,662 on the first try. Earlier files had 1,009 of 1,011 | none set |
 | Quotes found again at their exact place, of 171 | | 171 | 100% |
-
 
 **Except for EBT, these sets are synthetic, and an AI agent labeled them. All are small.** They show how the method works. They are not evidence about real documents.
 

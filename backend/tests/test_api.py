@@ -274,6 +274,33 @@ def test_a_document_can_be_renamed(client: TestClient, stranger: Workspace) -> N
     assert client.get(f"/api/sources/{source}").json()["name"] == name
 
 
+def test_a_document_can_be_put_into_a_folder(client: TestClient, stranger: Workspace) -> None:
+    source = create(client)
+    address = f"/api/sources/{source}"
+    name = client.get(address).json()["name"]
+
+    def move(folder: str, target: str = address) -> int:
+        return client.patch(target, json={"folder": folder}).status_code
+
+    def seen() -> list[object]:
+        [listed] = [x for x in client.get("/api/sources").json() if x["id"] == source]
+        details = client.get(address).json()
+        return [listed["folder"], details["folder"], details["name"]]
+
+    assert seen() == [None, None, name]
+    assert move("  People ") == 204
+    assert seen() == ["People", "People", name]
+    assert client.patch(address, json={"name": name + "!"}).status_code == 204
+    assert seen() == ["People", "People", name + "!"], "a new name keeps the folder"
+    for unusable in ("x" * 101, "a\nb"):
+        assert move(unusable) == 422
+    assert client.patch(address, json={}).status_code == 422
+    for unknown in (uuid.uuid4(), stranger.source_id, stranger.repository_id):
+        assert move("Mine", f"/api/sources/{unknown}") == 404
+    assert move(" ") == 204
+    assert seen() == [None, None, name + "!"]
+
+
 def test_document_warnings_are_reported(client: TestClient) -> None:
     source = create(client)
     version = upload(client, source, b"### SEC-1\n\nIt shall a.\n\n### SEC-1\n\nIt shall b.\n")
@@ -480,7 +507,12 @@ def test_a_model_answers_one_open_change_and_the_answer_stays(
         )
         old, new = (upload(client, source, text).json()["id"] for text in texts)
         before = compare(client, source, old, new)
-        assert before["model"] == {"provider": "simulated", "model": "none", "calls_left": 1}
+        assert before["model"] == {
+            "provider": "simulated",
+            "model": "none",
+            "calls_left": 1,
+            "highest_cost_usd": "0",
+        }
         assert [row["can_ask"] for row in before["rows"]] == [True, True, False]
         assert [row["judgement"] for row in before["rows"]] == [None, None, None]
 

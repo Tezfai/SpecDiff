@@ -12,7 +12,7 @@ marks are never in the Word files. Version 1 is the text itself, and these lines
     + . Text                        only in version 2
     + . @name [material: New text]  the clause from above, now here
 
-Usage: uv run --project backend python evals/company_documents.py FOLDER
+Usage: uv run --project backend python evals/company_documents.py FOLDER [dev|heldout|heldout-2]
 This writes the files as plain Word XML. `company/make.ps1` lets Word itself save them again.
 """
 
@@ -26,10 +26,7 @@ from xml.sax.saxutils import escape
 
 FOLDER = Path(__file__).resolve().parent / "company"
 COMPANY = "Larkmoor Medical Supply Ltd."
-NOTICE = (
-    "Synthetic document. Larkmoor Medical Supply and everyone named here are made up, and this "
-    "text was written only to test SpecDiff."
-)
+SPLITS = ("dev", "heldout", "heldout-2")
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 P = "http://schemas.openxmlformats.org/package/2006"
@@ -66,6 +63,18 @@ class Document:
     old: list[Item] = field(default_factory=list)
     new: list[Item] = field(default_factory=list)
     links: list[Link] = field(default_factory=list)
+
+    @property
+    def company(self) -> str:
+        return self.facts.get("company", COMPANY)
+
+    @property
+    def notice(self) -> str:
+        name = self.company.removesuffix(" Ltd.")
+        return (
+            f"Synthetic document. {name} and everyone named here are made up, and this "
+            "text was written only to test SpecDiff."
+        )
 
 
 _FACT = re.compile(r"(\w+): (.+)")
@@ -183,7 +192,8 @@ def _table(rows: list[tuple[bool, list[str]]]) -> str:
     )
 
 
-def _front(facts: dict[str, str], version: int) -> str:
+def _front(document: Document, version: int) -> str:
+    facts = document.facts
     history = [facts[f"v{number}"].split(" | ") for number in range(version, 0, -1)]
     number, date, _ = history[0]
     control = [
@@ -196,9 +206,9 @@ def _front(facts: dict[str, str], version: int) -> str:
     ]
     return "".join(
         [
-            _p(COMPANY, "Company"),
+            _p(document.company, "Company"),
             _p(facts["title"], "Title"),
-            _p(NOTICE, "Notice"),
+            _p(document.notice, "Notice"),
             _table([(False, row) for row in control]),
             _p("Revision history", "FrontHeading"),
             _table([(True, ["Version", "Date", "Changes"]), *((False, row) for row in history)]),
@@ -317,7 +327,8 @@ def word_parts(document: Document, version: int) -> dict[str, str]:
     number = facts[f"v{version}"].split(" | ")[0]
     head = f"{facts['code']}  {facts['title']}, version {number}\tSYNTHETIC, for testing"
     tabs = '<w:pPr><w:pStyle w:val="Header"/><w:tabs><w:tab w:val="right" w:pos="9360"/></w:tabs>'
-    footer = f"{_run(COMPANY + chr(9) + 'Page ')}{_field('PAGE')}{_run(' of ')}{_field('NUMPAGES')}"
+    owner = _run(f"{document.company}\tPage ")
+    footer = f"{owner}{_field('PAGE')}{_run(' of ')}{_field('NUMPAGES')}"
     parts = {"styles": _STYLES, "numbering": _NUMBERING}
     parts["header1"] = f'<w:hdr xmlns:w="{W}"><w:p>{tabs}</w:pPr>{_run(head)}</w:p></w:hdr>'
     parts["footer1"] = f'<w:ftr xmlns:w="{W}"><w:p>{tabs}</w:pPr>{footer}</w:p></w:ftr>'
@@ -336,7 +347,7 @@ def word_parts(document: Document, version: int) -> dict[str, str]:
         '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1273" w:bottom="1300"'
         ' w:left="1273" w:header="680" w:footer="600" w:gutter="0"/></w:sectPr>'
     )
-    body = _front(facts, version) + _body(items, facts["numbers"])
+    body = _front(document, version) + _body(items, facts["numbers"])
     parts["document"] = (
         f'<w:document xmlns:w="{W}" xmlns:r="{R}"><w:body>{body}{section}</w:body></w:document>'
     )
@@ -353,10 +364,11 @@ def word_parts(document: Document, version: int) -> dict[str, str]:
 
 
 def main() -> int:
-    if len(sys.argv) != 2 or not Path(sys.argv[1]).is_dir():
+    chosen = sys.argv[2:] or SPLITS
+    if len(sys.argv) < 2 or not Path(sys.argv[1]).is_dir() or not set(chosen) <= set(SPLITS):
         print(__doc__)
         return 2
-    for document in [*load_documents("dev"), *load_documents("heldout")]:
+    for document in [x for split in chosen for x in load_documents(split)]:
         for version in (1, 2):
             path = Path(sys.argv[1]) / file_name(document, version)
             with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:

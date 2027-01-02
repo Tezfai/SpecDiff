@@ -20,6 +20,7 @@ import type {
 import { AffectedCode, mayAffect } from "./affected/affected-code";
 import { AiAnswer } from "./ai";
 import { Evidence } from "./evidence";
+import { questionOf } from "./question";
 import { Formats, nameOf, Quoted } from "./quoted";
 
 // The second text says whether the row is a fact or a suggestion.
@@ -65,7 +66,7 @@ export function RowItem(props: {
   const { row, comparison } = props;
   const [open, setOpen] = useState(false);
   const id = useId();
-  const [first, second] = [row.old[0], row.new[0]];
+  const question = questionOf(comparison, row);
   const formats = useContext(Formats);
   const side = row.new.length ? "new" : "old";
   const name = row[side].map((passage) => nameOf(passage, formats[side])).join(" and ");
@@ -92,17 +93,12 @@ export function RowItem(props: {
       <Side side="Earlier" passages={row.old} parts={row.old_parts} moved={props.isMoved} />
       <Side side="Later" passages={row.new} parts={row.new_parts} moved={props.isMoved} />
       {row.assessment && !row.same_text && <Changes assessment={row.assessment} />}
-      {comparison.model && row.can_ask && first && second && (
+      {comparison.model && question && (
         <AiAnswer
           model={comparison.model}
           name={name}
           sourceId={props.sourceId}
-          question={{
-            old: comparison.old.id,
-            new: comparison.new.id,
-            old_place: first.place,
-            new_place: second.place,
-          }}
+          question={question}
           answer={props.answer}
           onAnswer={props.onAnswer}
           onLimit={props.onLimit}

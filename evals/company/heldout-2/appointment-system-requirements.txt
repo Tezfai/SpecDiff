@@ -1,0 +1,88 @@
+title: Patient Appointment System: Requirements
+company: Quillhaven Clinics
+code: REQ-PAS
+owner: Product Manager, Patient Services
+approver: Dr. Ilse Varga, Medical Director
+numbers: auto
+v1: 1.2 | 11 March 2025 | Waiting list added.
+v2: 1.3 | 20 October 2025 | Review with reception teams and the privacy officer.
+
+# Introduction
+. This document describes what the appointment system must do for patients, reception staff and clinicians.
+. "Slot" means a period in a clinician's calendar that can be booked.
+. Requirements with "shall" are mandatory. Requirements with "should" are goals.
+# Booking
+. Patients shall be able to book, move and cancel appointments online.
+. The system shall show free slots for the next 8 weeks.
+  => material: The system shall show free slots for the next 12 weeks.
+. The system shall hold a selected slot for 5 minutes while the patient enters their details.
+  => material: The system shall hold a selected slot for 10 minutes while the patient enters their details.
+. A patient shall not have more than 3 open appointments at the same clinic.
+  => material: A patient shall not have more than 3 open appointments.
+. Patients may cancel online up to 24 hours before the appointment.
+  => harmless: Patients may cancel online up to one day before the appointment.
+. Reception staff shall be able to book on behalf of a patient.
+  => material: Reception staff and clinicians shall be able to book on behalf of a patient.
+. If two people choose the same slot at the same time, the system shall give it to the first confirmed booking.
+  => harmless: The system shall give a slot to the first confirmed booking if two people choose it at the same time.
+. New patients must enter their insurance number before booking.
+  => material: New patients may enter their insurance number before booking.
+. Double bookings are permitted for emergencies.
+  => material: Double bookings are permitted for emergencies and must be marked as such in the calendar.
+# Waiting list
+. Patients shall be able to join a waiting list for a clinician.
+. When a slot becomes free, the system shall offer it to the first patient on the list.
+. The offer shall expire after 2 hours.
+  => material: The offer shall expire after 4 hours, or after 30 minutes if the slot is on the same day.
+. The system shall then offer the slot to the next patient.
+  => harmless: The slot shall then be offered to the next patient.
+# Reminders
+. The system shall send a reminder 48 hours before each appointment.
+  => harmless: The system shall send a reminder two days before each appointment.
+. Reminders are sent by text message or email, as the patient prefers.
+  => material: Reminders are sent by text message, email or app notification, as the patient prefers.
+. A reminder shall contain the date, the time and the address of the clinic.
+. A reminder shall not mention the medical specialty.
+  => material: A reminder shall not mention the medical specialty or the name of the clinician.
+. Patients can switch reminders off.
+  => removed
+# Opening hours and priorities
+|! Type of appointment | Length | Who can book it
+| First consultation | 40 minutes | Patient, reception
+  => material: | First consultation | 45 minutes | Patient, reception
+| Follow-up | 20 minutes | Patient, reception
+| Blood test | 10 minutes | Patient, reception
+| Minor surgery | 60 minutes | Clinician only
+  => material: | Minor surgery | 60 minutes | Clinician, reception
+| Video call | 15 minutes | Patient, reception
+  => harmless: | Video call | 15 min | Patient, reception
++ | Vaccination | 10 minutes | Patient, reception
+# Security and privacy
+. Patients shall sign in with a password and a one-time code.
+  => material: Patients shall sign in with a passkey, or with a password and a one-time code.
+. The system shall lock an account for 15 minutes after 5 failed attempts to sign in.
+  => harmless: After 5 failed attempts to sign in, the system shall lock the account for 15 minutes.
+. The system shall end a session after 20 minutes without activity.
+  => material: The system shall end a session after 10 minutes without activity.
+. Every access to a patient record shall be logged with user, time and reason.
+  => material: Every access to a patient record shall be logged with user and time.
+. Logs shall be kept for 3 years and shall not be changeable.
+  => harmless: Logs shall be unchangeable and shall be kept for 3 years.
+. Patient data shall be encrypted in transit and at rest.
+. Patient data shall not be used for advertising.
+# Performance and availability
+. Searching for free slots should take no longer than 2 seconds.
+  => material: Searching for free slots shall take no longer than 2 seconds.
+. The system shall support 400 users at the same time.
+  => material: The system shall support 1,000 users at the same time.
+. The system shall be available 99.5% of the time, measured each month.
+  => harmless: The system shall be available 99.5% of the time, measured monthly.
+. Maintenance shall take place between 01:00 and 04:00 and be announced 3 days in advance.
+  => material: Maintenance shall take place between 01:00 and 05:00 and be announced 7 days in advance.
++ . The system shall keep showing the day's appointments to reception staff if the internet connection fails.
+# Accessibility
+. All patient screens shall meet WCAG 2.1, level AA.
+  => material: All patient screens shall meet WCAG 2.2, level AA.
+. The system shall be available in English, German and Turkish.
+  => harmless: The system shall be available in English, Turkish and German.
+. Text shall be readable without horizontal scrolling on a screen 320 pixels wide.

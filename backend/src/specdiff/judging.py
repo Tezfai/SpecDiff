@@ -2,11 +2,12 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from uuid import UUID
 
 import sqlalchemy as sa
 
-from specdiff.asking import Task, ask_model
+from specdiff.asking import ATTEMPTS, Task, ask_model
 from specdiff.compare.changes import assess_change
 from specdiff.compare.documents import can_ask
 from specdiff.compare.judgement import (
@@ -74,6 +75,12 @@ class Judge:
             _checked(answers.get(key), old, new)
             for key, (old, new) in zip(hashes, pairs, strict=True)
         ]
+
+    def highest_cost(self, pairs: Sequence[tuple[Requirement, Requirement]]) -> Decimal:
+        """Asking about all of them never costs more, with every repeated call. Usually far less."""
+        requests = [build_request(old, new, assess_change(old, new)) for old, new in pairs]
+        once = sum((self.provider.highest_cost(x) for x in requests), Decimal(0))
+        return once * ATTEMPTS
 
 
 def _checked(output: str | None, old: Requirement, new: Requirement) -> Judgement | None:

@@ -220,6 +220,24 @@ test("a document can be renamed with the keyboard", async () => {
   await inspect("library");
 });
 
+test("documents are sorted into folders", async () => {
+  const link = (name: string) => page.getByRole("link", { name, exact: true });
+  assert.equal(await page.getByRole("group", { name: "Folders" }).count(), 0);
+  await link("Access rules").click();
+  await button("Put into a folder").click();
+  const field = page.getByLabel(/^Folder/);
+  await eventually(() => hasFocus(field), "the keyboard is in the folder");
+  await field.fill("Security");
+  await page.keyboard.press("Enter");
+  await shown(page.getByText("Folder: Security"));
+  await eventually(() => hasFocus(button("Change folder")), "the keyboard is back at the button");
+  await page.getByRole("link", { name: "Documents" }).first().click();
+  await button(/^Security 1$/).click();
+  await shown(link("Access rules"));
+  await inspect("folders");
+  await button(/^All/).click();
+});
+
 test("two files with the same text become one document", async () => {
   const text = "# Travel\n\nStaff shall book trips two weeks ahead.\n";
   await choose([textFile("travel.txt", text), textFile("travel copy.txt", text)]);
@@ -276,6 +294,44 @@ test("an agreement in Word shows its changes, not its new clause numbers", async
   await inspect("agreement in Word");
 });
 
+test("the AI is asked about every unclear change with one button", async () => {
+  const rules = (who: string, where: string, what: string, how: string) =>
+    `# House rules\n\n${who} shall wait ${where}.\n\nThe porter shall keep ${what}.\n\nParcels shall be stored ${how}.\n`;
+  await page.goto(SCREENS_URL);
+  await choose(textFile("house-v1.md", rules("Visitors", "near the door", "a diary", "with care")));
+  await page.getByLabel("Name of the new document").fill("House rules");
+  await button("Save document").click();
+  await shown(page.getByText("Saved as House rules."));
+  await choose(textFile("house-v2.md", rules("Callers", "near the gate", "a journal", "with caution")));
+  await page.getByRole("radio", { name: /^A new version of House rules/ }).check();
+  await button("Save and show changes").click();
+  await page.waitForURL(/\/compare\?/);
+  const askAll = button("Ask AI about all 3");
+  await shown(askAll);
+  await inspect("questions for the AI");
+
+  // At a limit it stops and says so. Nobody is asked to press again.
+  const judgements = "**/judgements";
+  await page.route(judgements, (route) =>
+    route.fulfill({ status: 429, json: { detail: "The monthly limit is reached." } }),
+  );
+  await askAll.click();
+  await shown(page.getByText("The monthly limit is reached.").first());
+  await shown(page.getByText(/A limit is reached, so a person must check the rest/));
+  await gone(askAll);
+  await page.unroute(judgements);
+  await page.reload();
+
+  await askAll.click();
+  // Each answer is stored, so nothing is left to ask after loading again.
+  const summary = page.getByText("AI has answered 3 of 3 changes");
+  await shown(summary);
+  await eventually(() => hasFocus(summary), "the keyboard continues from the result");
+  await page.reload();
+  await shown(summary);
+  assert.equal(await button(/^Ask AI/).count(), 0);
+});
+
 test("a PDF file replaces the Word file and shows its pages", async () => {
   await page.goto(SCREENS_URL);
   await choose(join(spec("../../company"), "information-security-policy-v3.2.docx"));
@@ -293,6 +349,27 @@ test("a PDF file replaces the Word file and shows its pages", async () => {
   await button(/^Show evidence/, changed).click();
   await shown(changed.getByText(/v4\.0\.pdf, page 2$/));
   await inspect("policy as PDF");
+});
+
+test("a document is removed only after its name was typed", async () => {
+  await page.getByRole("link", { name: "History" }).click();
+  await shown(heading("Remove this document"));
+  const name = (await page.getByRole("heading", { level: 1 }).innerText()).trim();
+  const address = page.url();
+  await button("Remove document").click();
+  const field = page.getByLabel(/to confirm$/);
+  await eventually(() => hasFocus(field), "the keyboard is in the field");
+  await field.fill("something else");
+  await button("Remove for good").click();
+  await shown(page.getByText("This is not the name of the document. Nothing was removed."));
+  await inspect("remove a document");
+  await field.fill(name);
+  await button("Remove for good").click();
+  await page.waitForURL(SCREENS_URL + "/");
+  await shown(heading("Documents"));
+  await gone(page.getByRole("link", { name, exact: true }));
+  await page.goto(address);
+  await shown(heading("No such document"));
 });
 
 test("a repository on GitHub is followed", async () => {

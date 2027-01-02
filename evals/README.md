@@ -10,11 +10,12 @@ changes/heldout/      labeled sentence pairs used only to report a result; read,
 changes/heldout-2/    new pairs for the model, chosen because rules alone should not decide them. Published
 changes/heldout-3/    pairs like those in company documents, written before the rules of 2026-12-30. Published. Do not read its misses
 changes/dev-2/        pairs for the rules of 2026-12-31
-changes/heldout-4/    written before those rules, and measured. Not tried with a model yet. Do not read its misses
+changes/heldout-4/    written before those rules. Published. Do not read its misses
 changes/hostile/      pairs with hidden instructions; the verdict is what the requirement itself says
 changes/hostile-2/    harder ones
 company/              synthetic company documents with the effect of every edit; `company_documents.py` explains the format, and `make.ps1` lets
-                      Word save them to `examples/company`. Do not read the misses of `heldout`
+                      Word save them to `examples/company`. Do not read the misses of `heldout` and `heldout-2`. Both are published, so write
+                      new documents before judging a next version
 company/pdf/          the same documents as PDF in three layouts: `word` saved by Word (`make.ps1` with `-Pdf`), `book` and `columns` printed by
                       Chrome (`company_pages.py`)
 library/dev.txt       stored documents and uploads, for choosing the limits of recognition
@@ -31,6 +32,7 @@ retrieval/short-heldout/  the same, published. Its misses have not been read, an
 model-results.json    recorded results of the real model, for the metrics screen
 search-results.json   the same for search by meaning
 impact-results.json   the same for the check of suggested files
+company-results.json  the same for whole company documents
 ebt-results.json      recorded totals on the public dataset EBT
 datasets/             texts of public datasets (git-ignored)
 run_alignment.py      matching of requirements across versions
@@ -38,7 +40,7 @@ run_changes.py        telling real changes from rewording, rules only
 run_company.py        comparing whole Word documents, from the file to the rows on the screen. `--model` also asks a real model about
                       the open questions; it costs money and needs the user's permission
 run_pdf.py            reading PDF files: every passage must come back exactly, and the comparison must equal that of the Word files.
-                      `heldout` was measured twice, so write new documents before judging a next version. Do not read its misses
+                      `heldout-2` is published. Both held-out sets were measured, so write new documents next time. Do not read their misses
 run_library.py        recognizing which stored document a file replaces
 run_retrieval.py      finding the code, tests and documents that a change affects; needs PostgreSQL. `--embedder` adds
                       search by meaning; with `openai` it costs money and needs the user's permission
@@ -48,7 +50,8 @@ run_ebt.py            the search on EBT, a public dataset with links made by peo
                       read which links are missed
 run_issues.py         whether an approved issue is created exactly once when attempts fail; needs PostgreSQL. GitHub is a stand-in
 publish.py            measures again and writes what the metrics screen shows; `--check` only compares
-run_model.py          the same as run_changes.py with a real model; costs money and needs the user's permission
+run_model.py          the same as run_changes.py with a real model; costs money and needs the user's permission. `--open` asks only
+                      what the rules leave open, as the product does
 reports/              summaries of results
 runs/                 raw results (git-ignored)
 ```
@@ -65,6 +68,7 @@ python -m uv run --project backend python evals/run_issues.py
 python -m uv run --project backend python evals/publish.py
 ```
 
+Runs of `run_company.py --model` on `heldout` and `heldout-2` go to `publish.py --company-runs`.
 After new runs of the real model, give their files to `publish.py --model-runs`. It keeps the worst of several runs of one set.
 After a change of only the rules, `run_model.py SPLIT MODEL --saved 1` (and 2) uses the saved answers again, for free.
 A run of `run_retrieval.py heldout-2 --embedder openai` goes to `publish.py --search-run`. Its vectors are kept in `runs/vectors.sqlite`,

@@ -6,11 +6,11 @@ from typing import Annotated
 from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, StringConstraints
 
-from specdiff.api.access import App, Project, Tenant
+from specdiff.api.access import App, Project, Tenant, Who
 from specdiff.compare.documents import Outcome
 from specdiff.ingest.formats import SourceFormat, check_size
 from specdiff.library import Recognized
@@ -21,13 +21,15 @@ from specdiff.storage.documents import (
     load_lines,
     store_document,
 )
+from specdiff.storage.removal import remove_document
 from specdiff.storage.sources import (
     SourceSummary,
     VersionSummary,
+    change_source,
     create_source,
     list_sources,
     list_versions,
-    rename_source,
+    name_and_folder,
     source_name,
 )
 
@@ -47,8 +49,18 @@ LineNumber = Annotated[int, Query(ge=1, le=2_147_483_647)]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
+Folder = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
+
+
 class NamedSource(BaseModel):
     name: Name
+
+
+class SourceChange(BaseModel):
+    """What is left out stays as it is. An empty folder takes the document out of its folder."""
+
+    name: Name | None = None
+    folder: Folder | None = None
 
 
 class Created(BaseModel):
@@ -58,6 +70,7 @@ class Created(BaseModel):
 class SourceDetails(BaseModel):
     id: UUID
     name: str
+    folder: str | None
     versions: list[VersionSummary]
 
 
@@ -84,16 +97,39 @@ def post_source(body: NamedSource, app: App, tenant_id: Tenant, project_id: Proj
 @router.get("/sources/{source_id}")
 def get_source(source_id: UUID, app: App, tenant_id: Tenant) -> SourceDetails:
     with app.engine.connect() as connection:
+        name, folder = name_and_folder(connection, tenant_id, source_id)
         return SourceDetails(
             id=source_id,
-            name=source_name(connection, tenant_id, source_id),
+            name=name,
+            folder=folder,
             versions=list_versions(connection, tenant_id, source_id),
         )
 
 
 @router.patch("/sources/{source_id}", status_code=204)
-def patch_source(source_id: UUID, body: NamedSource, app: App, tenant_id: Tenant) -> None:
-    rename_source(app.engine, tenant_id, source_id, _shown(body.name))
+def patch_source(source_id: UUID, body: SourceChange, app: App, tenant_id: Tenant) -> None:
+    changes: dict[str, str | None] = {}
+    if body.name is not None:
+        changes["name"] = _shown(body.name)
+    if body.folder is not None:
+        changes["folder"] = _shown(body.folder) or None
+    if not changes:
+        raise HTTPException(422, "Nothing was given to change.")
+    change_source(app.engine, tenant_id, source_id, changes)
+
+
+def _require_admin(who: Who) -> None:
+    if who.role != "admin":
+        raise HTTPException(403, "Only an admin can remove a document.")
+
+
+@router.post(
+    "/sources/{source_id}/removal", status_code=204, dependencies=[Depends(_require_admin)]
+)
+def post_removal(source_id: UUID, body: NamedSource, app: App, tenant_id: Tenant, who: Who) -> None:
+    """Remove a document for good. The name must be typed again, so that it is never an accident."""
+    remove_document(app.engine, tenant_id, source_id, body.name, who.person_id)
+    app.library.forget()
 
 
 @router.get("/sources/{source_id}/history")

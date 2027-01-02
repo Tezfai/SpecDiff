@@ -1,5 +1,5 @@
 {
- "model_measured_on": "2026-12-30",
+ "model_measured_on": "2027-01-02",
  "limits": "Except for one public dataset, which is named, these documents are synthetic. An AI agent wrote and labeled them, and no person has reviewed the labels. The numbers show how the method works, not how well it does on your documents.",
  "measurements": [
   {
@@ -7,35 +7,35 @@
    "title": "Finding changes that alter the meaning",
    "measure": "Share of real changes found",
    "target": 0.95,
-   "cases": "59 real changes among 105 sentence pairs",
+   "cases": "100 real changes among 177 sentence pairs",
    "results": [
     {
      "system": "Any difference in the text",
      "role": "baseline",
      "value": 1.0,
-     "counts": "59 of 59",
-     "mistakes": "0 called harmless, 46 false alarms"
+     "counts": "100 of 100",
+     "mistakes": "0 called harmless, 77 false alarms"
     },
     {
      "system": "Different numbers",
      "role": "baseline",
-     "value": 0.1864,
-     "counts": "11 of 59",
-     "mistakes": "48 called harmless, 4 false alarms"
+     "value": 0.17,
+     "counts": "17 of 100",
+     "mistakes": "83 called harmless, 4 false alarms"
     },
     {
      "system": "SpecDiff, rules only",
      "role": "rules",
-     "value": 0.6441,
-     "counts": "38 of 59",
+     "value": 0.61,
+     "counts": "61 of 100",
      "mistakes": "0 called harmless, 0 false alarms"
     },
     {
      "system": "SpecDiff, rules and gpt-6-luna",
      "role": "ai",
      "value": 1.0,
-     "counts": "59 of 59",
-     "mistakes": "0 called harmless, 5 false alarms"
+     "counts": "100 of 100",
+     "mistakes": "0 called harmless, 9 false alarms"
     }
    ],
    "note": "The rules leave what they cannot prove to the model or to a person. For the model, this is the worst of its runs."
@@ -45,34 +45,34 @@
    "title": "Recognizing text that was only reworded",
    "measure": "Share of harmless edits recognized",
    "target": null,
-   "cases": "35 harmless edits among the same pairs",
+   "cases": "58 harmless edits among the same pairs",
    "results": [
     {
      "system": "Any difference in the text",
      "role": "baseline",
      "value": 0.0,
-     "counts": "0 of 35",
+     "counts": "0 of 58",
      "mistakes": null
     },
     {
      "system": "Different numbers",
      "role": "baseline",
-     "value": 0.9429,
-     "counts": "33 of 35",
+     "value": 0.9655,
+     "counts": "56 of 58",
      "mistakes": null
     },
     {
      "system": "SpecDiff, rules only",
      "role": "rules",
-     "value": 0.3143,
-     "counts": "11 of 35",
+     "value": 0.2931,
+     "counts": "17 of 58",
      "mistakes": null
     },
     {
      "system": "SpecDiff, rules and gpt-6-luna",
      "role": "ai",
-     "value": 0.9143,
-     "counts": "32 of 35",
+     "value": 0.9138,
+     "counts": "53 of 58",
      "mistakes": null
     }
    ],
@@ -238,48 +238,55 @@
    "title": "Reading only what matters in whole company documents",
    "measure": "Share of the passages raised for a reader that really changed",
    "target": null,
-   "cases": "175 passages with 59 real changes, in 4 Word documents",
+   "cases": "460 passages with 179 real changes, in 10 Word documents",
    "results": [
     {
      "system": "Any difference in the text",
      "role": "baseline",
-     "value": 0.6344,
-     "counts": "59 of 93",
-     "mistakes": "0 real changes hidden, 0 shown as a question"
+     "value": 0.6679,
+     "counts": "179 of 268",
+     "mistakes": "179 of 179 real changes named, 0 left as a question, 0 called harmless"
     },
     {
      "system": "SpecDiff, rules only",
      "role": "rules",
-     "value": 0.8429,
-     "counts": "59 of 70",
-     "mistakes": "0 real changes hidden, 11 shown as a question"
+     "value": 0.792,
+     "counts": "179 of 226",
+     "mistakes": "131 of 179 real changes named, 48 left as a question, 0 called harmless"
+    },
+    {
+     "system": "SpecDiff, rules and gpt-6-luna",
+     "role": "ai",
+     "value": 0.9834,
+     "counts": "178 of 181",
+     "mistakes": "175 of 179 real changes named, 3 left as a question, 1 called harmless"
     }
    ],
-   "note": "The documents are a retention standard, a travel policy, a hosting agreement and an incident procedure of a company that does not exist. Without a model, SpecDiff asks a person about changes that its rules cannot prove. Its first try also raised 9 unchanged clauses, only because their numbers moved. That was found and fixed with two other documents."
+   "note": "Policies, contracts, a safety code, a continuity plan and software requirements of organizations that do not exist. What the rules cannot prove becomes a question, for a person or the AI. Six of the documents were measured once, with nothing changed afterwards. On the four others, the first try also raised 9 unchanged clauses, only because their numbers moved. That was fixed with two other documents."
   },
   {
    "id": "pdf",
    "title": "Reading PDF files",
    "measure": "Share of clauses, headings and rows read as one passage with exactly its words",
    "target": null,
-   "cases": "1011 passages in 24 PDF files, in 3 layouts",
+   "cases": "1662 passages in 36 PDF files, in 3 layouts",
    "results": [
     {
      "system": "Line by line, as a simple reader does",
      "role": "baseline",
-     "value": 0.6241,
-     "counts": "631 of 1011",
+     "value": 0.719,
+     "counts": "1195 of 1662",
      "mistakes": null
     },
     {
      "system": "SpecDiff",
      "role": "rules",
      "value": 1.0,
-     "counts": "1011 of 1011",
+     "counts": "1662 of 1662",
      "mistakes": "0 fragments too many"
     }
    ],
-   "note": "These are the documents of the test above, saved by Word and printed by a browser with justified text and with two columns. In 3 of 3 layouts, comparing the PDF files gives the same result as comparing the Word files. The first try read 1,009 of 1,011, with 44 fragments too many. That was fixed with two other documents, so these are no longer quite unseen. Files from other programs can be harder. Scans are refused."
+   "note": "Six of the documents of the test above, saved by Word and printed by a browser with justified text and with two columns. In 3 of 3 layouts, comparing the PDF files gives the same result as comparing the Word files. They were new to SpecDiff, and this is the first try. Before, four other documents gave 1,009 of 1,011 on the first try, with 44 fragments too many. Files from other programs can be harder. Scans are refused."
   },
   {
    "id": "recognition",
@@ -417,9 +424,9 @@
  },
  "model_speed": {
   "model": "gpt-6-luna",
-  "calls": 112,
-  "dollars_per_call": 0.000102,
-  "median_seconds": 1.27
+  "calls": 198,
+  "dollars_per_call": 0.000108,
+  "median_seconds": 1.28
  },
  "not_measured": [
   {

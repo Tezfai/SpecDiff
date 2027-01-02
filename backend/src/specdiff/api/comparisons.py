@@ -1,6 +1,7 @@
 """Two versions side by side, and questions to a model about single changes."""
 
 from collections.abc import Sequence
+from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
 
@@ -71,6 +72,7 @@ class ModelView(BaseModel):
     provider: str
     model: str
     calls_left: int  # For this comparison. A question that was answered before costs no call.
+    highest_cost_usd: Decimal  # Of asking about every change without an answer.
 
 
 class Comparison(BaseModel):
@@ -145,6 +147,9 @@ def _add_answers(
         provider=judge.provider.name,
         model=judge.provider.model,
         calls_left=max(0, judge.limits.calls_per_comparison - used),
+        highest_cost_usd=judge.highest_cost(
+            [pair for pair, answer in zip(pairs, answers, strict=True) if answer is None]
+        ),
     )
 
 

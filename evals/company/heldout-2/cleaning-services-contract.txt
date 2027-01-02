@@ -1,0 +1,83 @@
+title: Contract for Cleaning Services
+company: Harrowmere Borough Council
+code: HBC-C-2025-88
+owner: Facilities Manager
+approver: Desmond Achterberg, Director of Resources
+numbers: typed
+v1: 1.0 | 1 April 2025 | First signed version.
+v2: 2.0 | 1 April 2026 | First variation agreed by both parties.
+
+# Parties and term
+. This contract is between Harrowmere Borough Council ("the Council") and the contractor named on the signature page ("the Contractor").
+. It starts on 1 April 2025 and ends on 31 March 2027.
+  => material: It starts on 1 April 2025 and ends on 31 March 2028.
+. The Council may extend it once by up to 12 months.
+  => material: The Council may extend it twice by up to 12 months each time.
+. Extensions must be agreed in writing at least 3 months before the contract ends.
+  => harmless: Extensions must be agreed in writing at least three months before the contract ends.
+# The services
+. The Contractor shall clean the buildings listed in Schedule A to the standard described in Schedule B.
+. Offices shall be cleaned on every working day after 18:00.
+  => material: Offices shall be cleaned three times a week after 18:00.
+. Public toilets shall be cleaned at least twice a day.
+  => material: Public toilets shall be cleaned at least three times a day.
+. Windows shall be cleaned inside and outside every three months.
+  => harmless: Windows shall be cleaned inside and outside each quarter.
+. The Contractor shall supply all equipment and cleaning products at its own cost.
+  => harmless: At its own cost, the Contractor shall supply all equipment and cleaning products.
+. Products containing chlorine shall not be used in schools.
+  => material: Products containing chlorine shall not be used in any of the buildings.
+. The Council shall provide water, electricity and a lockable store in each building free of charge.
+  => material: The Council shall provide water and electricity in each building free of charge.
+. Waste shall be separated into paper, plastic, glass and residual waste.
+  => harmless: Waste shall be separated into glass, paper, plastic and residual waste.
+. #keys The Contractor shall sign for all keys and report a lost key within one hour.
+  => moved
+# Staff
+. The Contractor shall pay its staff no less than the local living wage.
+. Staff who work in schools shall have a valid background check.
+  => material: All staff shall have a valid background check before they start work.
+. Staff shall wear a uniform and an identity badge at all times.
+. The Contractor shall name a supervisor who can be reached during cleaning hours.
+  => material: The Contractor shall name a supervisor and a deputy who can be reached during cleaning hours.
+. The Council may ask for a member of staff to be replaced if there is good reason.
+  => harmless: If there is good reason, the Council may ask for a member of staff to be replaced.
++ . @keys
+# Quality and complaints
+. The parties shall inspect a sample of rooms together once a month.
+  => harmless: Once a month, the parties shall inspect a sample of rooms together.
+. A building passes if at least 90% of the inspected rooms meet the standard.
+  => material: A building passes if at least 85% of the inspected rooms meet the standard.
+. The Contractor shall put right any fault within 24 hours of being told about it.
+  => material: The Contractor shall put right any fault within 24 hours of being told about it, and within 2 hours if it is a risk to health.
+. If a building fails two inspections in a row, the Council may reduce the monthly fee for that building by 10%.
+  => material: If a building fails two inspections in a row, the Council may reduce the monthly fee for that building by 15%.
+# Fees and payment
+|! Building | Hours per week | Monthly fee
+| Town Hall | 60 | £5,400
+  => material: | Town Hall | 40 | £3,750
+| Central Library | 35 | £3,100
+| Mill Lane School | 50 | £4,450
+  => material: | Mill Lane School | 50 | £4,590
+| Sports Centre | 42 | £3,900
+  => removed
++ | Museum | 18 | £1,650
+. The Contractor shall send one invoice for each month by the 5th working day of the following month.
+  => harmless: The Contractor shall send one invoice per month by the 5th working day of the following month.
+. The Council shall pay correct invoices within 30 days of receipt.
+. Fees are fixed for the first 12 months and then follow the consumer price index, but by no more than 3% a year.
+  => material: Fees are fixed for the first 12 months and then follow the consumer price index, but by no more than 4% a year.
+. Extra work is paid only if the Facilities Manager has ordered it in writing.
+  => harmless: Extra work is paid for only if the Facilities Manager has ordered it in writing.
+# Insurance and liability
+. The Contractor shall hold public liability insurance of at least £5 million for each claim.
+  => material: The Contractor shall hold public liability insurance of at least £10 million for each claim.
+. The Contractor shall send proof of insurance every year without being asked.
+. Neither party is liable for delay caused by events outside its control.
+# Ending the contract
+. Either party may end the contract by giving 6 months' notice.
+  => material: The Council may end the contract by giving 6 months' notice, and the Contractor by giving 9 months' notice.
+. The Council may end the contract at once if the Contractor becomes insolvent or commits a serious breach.
+. On the last day, the Contractor shall return all keys, badges and documents.
+  => harmless: The Contractor shall return all keys, badges and documents on the last day.
++ . The Contractor shall help a new contractor to take over during the last four weeks.

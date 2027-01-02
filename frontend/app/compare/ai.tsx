@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 
 import { ApiError, askModel } from "@/lib/api";
-import { count } from "@/lib/text";
+import { count, money } from "@/lib/text";
 import type { ChangeType, Judgement, Model } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
 
 import { useMayEdit } from "../session";
 import { Quoted } from "./quoted";
+import { type Question, useAskAll } from "./use-ask-all";
 
 const VERDICTS: Record<Judgement["verdict"], string> = {
   material: "AI thinks the meaning changed",
@@ -32,19 +33,50 @@ const TYPES: Record<ChangeType, string> = {
 
 const isSimulated = (model: Model) => model.provider === "simulated";
 
-export function AiSummary(props: { model: Model; answered: number; total: number; stopped: boolean }) {
-  const { model, answered, total, stopped } = props;
+export function AiSummary(props: {
+  model: Model;
+  sourceId: string;
+  open: Question[]; // What has no answer yet.
+  total: number;
+  stopped: boolean;
+  onAnswer: (place: number, answer: Judgement) => void;
+  onLimit: () => void;
+}) {
+  const { model, open, total, stopped } = props;
+  const { asking, problem, start, stop } = useAskAll(props);
+  const mayEdit = useMayEdit();
+  const status = useRef<HTMLParagraphElement>(null);
+  const answered = total - open.length;
+
+  const ask = async () => {
+    await start(open);
+    status.current?.focus(); // The button may be gone now, so the keyboard continues from here.
+  };
+
   return (
     <div className="notice">
       <p>
         {isSimulated(model)
           ? "Test mode: “Ask AI” gives a made-up answer and sends nothing."
-          : `“Ask AI” sends both texts of that one change to OpenAI (${model.model}). This costs money.`}
+          : `“Ask AI” sends both texts of a change to OpenAI (${model.model}). This costs money${
+              open.length > 1 ? `: for all ${open.length}, at most ${money(model.highest_cost_usd)}, usually far less` : ""
+            }.`}
       </p>
-      <p role="status">
+      <p role="status" ref={status} tabIndex={-1}>
         AI has answered {answered} of {count(total, "change")} that the rules could not decide.
         {stopped && answered < total && " A limit is reached, so a person must check the rest."}
       </p>
+      {mayEdit && asking && (
+        <button type="button" onClick={stop}>
+          Stop asking
+        </button>
+      )}
+      {mayEdit && !asking && !stopped && open.length > 1 && (
+        <button type="button" onClick={ask}>
+          {answered === 0 ? `Ask AI about all ${total}` : `Ask AI about the other ${open.length}`}
+        </button>
+      )}
+      {problem && <p role="alert">{problem}</p>}
     </div>
   );
 }
@@ -53,7 +85,7 @@ export function AiAnswer(props: {
   model: Model;
   name: string;
   sourceId: string;
-  question: Parameters<typeof askModel>[1];
+  question: Question;
   answer: Judgement | null;
   onAnswer: (place: number, answer: Judgement) => void;
   onLimit: () => void;

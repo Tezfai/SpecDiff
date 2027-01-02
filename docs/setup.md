@@ -48,7 +48,7 @@ default. Put `SPECDIFF_CHECKER=simulated` in `.env` to try the button with made-
 40 lines of that file to OpenAI. In [a test with made-up projects](../evals/reports/2026-12-26-checking-suggestions.md)
 it was right about 88 of the 91 results that it pointed out, and missed none.
 
-**"Ask AI about all"** does the same for every result with one press, and shows before what it can cost at most. The questions are asked in the background by a second program,
+**"Ask AI about all" below a list of files** does the same for every result with one press, and shows before what it can cost at most. The questions are asked in the background by a second program,
 the worker, so you can leave the page, and they go on after a restart. `scripts/dev.py` starts the worker too. To start it alone, set the same variables as
 for the API and run this in the `backend` folder:
 
@@ -82,8 +82,9 @@ To try the "Ask AI" button without an account or cost, put `SPECDIFF_CLASSIFIER=
 are made up.
 
 `openai` instead of `simulated` uses the real service, which costs money and sends the requirement texts to OpenAI. It also needs
-`SPECDIFF_OPENAI_API_KEY` and `SPECDIFF_OPENAI_MONTHLY_LIMIT_USD`. One press of "Ask AI about all" costs at most $1, unless you change
-`SPECDIFF_RUN_LIMIT_USD`.
+`SPECDIFF_OPENAI_API_KEY` and `SPECDIFF_OPENAI_MONTHLY_LIMIT_USD`. One press of "Ask AI about all" below a list of files
+costs at most $1, unless you change `SPECDIFF_RUN_LIMIT_USD`. Above a comparison, "Ask AI about all" asks about the changes that the rules left open. It shows the highest cost
+before, and asks at most 20 questions for each comparison, unless you change `SPECDIFF_CLASSIFIER_CALLS_PER_COMPARISON`.
 
 ## Settings
 
@@ -115,8 +116,8 @@ This is optional on your own computer. It lets several people use one SpecDiff a
 | Role | May |
 |---|---|
 | Viewer | see everything, change nothing, and cause no cost |
-| Reviewer | also upload, add repositories, ask AI and decide |
-| Admin | also add and remove people, and change roles |
+| Reviewer | also upload, rename, sort into folders, add repositories, ask AI and decide |
+| Admin | also add and remove people, change roles, and remove documents for good |
 
 SpecDiff asks GitHub for no permissions. It learns only the public name and number of whoever signs in, and stores nothing about someone who was not invited. A sign-in lasts 7 days. On a server the address
 must begin with `https://`.

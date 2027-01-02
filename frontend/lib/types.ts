@@ -11,12 +11,13 @@ export type Version = {
 export type SourceSummary = {
   id: string;
   name: string;
+  folder: string | null;
   version_count: number;
   updated_at: string;
   current: Version | null;
 };
 
-export type Source = { id: string; name: string; versions: Version[] };
+export type Source = { id: string; name: string; folder: string | null; versions: Version[] };
 
 /** A stored document that a new file may replace, and the evidence. */
 export type Suggestion = {
@@ -170,7 +171,7 @@ export type ComparedVersion = {
   issues: Issue[];
 };
 
-export type Model = { provider: string; model: string; calls_left: number };
+export type Model = { provider: string; model: string; calls_left: number; highest_cost_usd: string };
 
 export type Comparison = {
   old: ComparedVersion;

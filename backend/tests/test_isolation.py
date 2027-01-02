@@ -51,6 +51,7 @@ from specdiff.storage.schema import (
     webhook_delivery,
 )
 from specdiff.storage.snapshots import store_snapshot
+from specdiff.storage.sources import create_source
 
 # These belong to no single tenant, or are needed before the tenant is known. Tested apart.
 APART = (person, session, webhook_delivery)
@@ -133,6 +134,11 @@ def fill(owner: Workspace, folder: Path) -> None:
         tenant_id,
         Approval(followed, (versions[0], versions[1]), "0" * 64, "0" * 64, "x", "x", member),
     )
+    unwanted = create_source(engine, tenant_id, owner.project_id, "Unwanted")
+    with engine.begin() as connection:
+        setting = sa.func.set_config("specdiff.tenant_id", str(tenant_id), True)
+        connection.execute(sa.select(setting))
+        assert connection.scalar(sa.select(sa.func.remove_document(unwanted, member)))
 
 
 @pytest.fixture
@@ -204,7 +210,9 @@ def test_rows_of_another_tenant_cannot_be_added_changed_or_deleted(
             copy["id"] = uuid.uuid4()
         if "embedding" in copy:
             copy["embedding"] = [1.0, 0.0]  # It is read as text, but written as numbers.
-        with pytest.raises(sa.exc.ProgrammingError, match="row-level security"), mine.begin() as c:
+        # Only a function of the database adds a note about a removal.
+        refusal = "permission denied" if table.name == "removal" else "row-level security"
+        with pytest.raises(sa.exc.ProgrammingError, match=refusal), mine.begin() as c:
             c.execute(sa.insert(table).values(copy))
         with pytest.raises(sa.exc.ProgrammingError, match="permission denied"), mine.begin() as c:
             c.execute(sa.delete(table))

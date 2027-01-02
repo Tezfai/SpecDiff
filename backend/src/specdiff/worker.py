@@ -26,6 +26,7 @@ from specdiff.following import update_repository
 from specdiff.github_issues import IssueWriter
 from specdiff.issuing import create_issue
 from specdiff.job_results import GiveUp, NotYet, TryLater
+from specdiff.removing import remove_files
 from specdiff.services import Services, create_issue_writer, create_services
 from specdiff.storage.database import for_system, for_tenant
 from specdiff.storage.issues import CREATE_ISSUE
@@ -37,6 +38,7 @@ from specdiff.storage.jobs import (
     return_job,
     take_job,
 )
+from specdiff.storage.removal import REMOVE_FILES
 from specdiff.storage.repositories import UPDATE_REPOSITORY
 
 logger = logging.getLogger("specdiff.worker")
@@ -183,6 +185,7 @@ def create_worker(services: Services, writer: IssueWriter | None = None) -> Work
     handlers = {
         CHECK_PIECE: run(run_check, keyless),
         UPDATE_REPOSITORY: run(update_repository, services),
+        REMOVE_FILES: run(remove_files, keyless),
     }
     if writer is not None:
         engine = services.engine

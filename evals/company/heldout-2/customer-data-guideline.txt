@@ -1,0 +1,88 @@
+title: Guideline for Handling Customer Data
+company: Bramwick Stores Group
+code: GDL-PRIV-02
+owner: Data Protection Officer
+approver: Lucette Farrow, General Counsel
+numbers: typed
+v1: 1.1 | 17 June 2024 | Loyalty card added.
+v2: 2.0 | 1 December 2025 | New retention periods, new rules for analytics and for requests by customers.
+
+# What this guideline is for
+. This guideline explains how employees of Bramwick Stores handle data about customers.
+. It covers the shops, the online store, the loyalty card and the call centre.
+  => material: It covers the shops, the online store, the loyalty card, the app and the call centre.
+. Ask the Data Protection Officer before you do something that is not described here.
+# Basic rules
+. Collect only the data that you need for the task.
+. Tell customers what their data is used for before you collect it.
+  => harmless: Before you collect data, tell customers what it is used for.
+. Use customer data only for the purpose for which it was collected.
+  => material: Use customer data only for the purpose for which it was collected, unless the customer has agreed to another use.
+. Do not write opinions about customers in the system.
+  => harmless: Do not record opinions about customers in the system.
+. Employees may look up customer data only if their work requires it.
+# Loyalty card
+. A customer needs to give only a name and an email address to receive a card.
+  => material: A customer needs to give only an email address to receive a card.
+. The date of birth is voluntary.
+  => harmless: Giving the date of birth is voluntary.
+. Purchases are linked to the card for 24 months.
+  => material: Purchases are linked to the card for 12 months.
+. Customers can leave the programme at any time, and their data is deleted within 30 days.
+  => harmless: Customers can leave the programme at any time. Their data is then deleted within 30 days.
+. Card data is not sold to third parties.
+  => material: Card data is not sold to third parties or used to set individual prices.
+# Marketing
+. Newsletters are sent only to customers who have actively agreed.
+. Every newsletter has a link for unsubscribing, which takes effect within 48 hours.
+  => material: Every newsletter has a link for unsubscribing, which takes effect immediately.
+. Customers must not be called for advertising without prior consent.
+. Birthday vouchers are sent by post.
+  => material: Birthday vouchers are sent by email.
+. Customers under 16 do not receive advertising.
+  => material: Customers under 18 do not receive advertising.
+# Online store and analytics
+. Visitors are asked for consent before any cookie is set that is not strictly necessary.
+  => harmless: Visitors are asked for consent before any cookie that is not strictly necessary is set.
+. Refusing must be as easy as accepting.
+. Analytics data is stored with the full IP address for 7 days.
+  => material: Analytics data is stored with a shortened IP address.
+. The results of analytics may be shared with suppliers.
+  => material: The results of analytics may be shared with suppliers only in aggregated form.
++ . Recordings of screens or mouse movements are not permitted.
+# Video cameras in shops
+. Cameras are allowed at entrances, tills and storage rooms.
+  => material: Cameras are allowed at entrances and tills.
+. Cameras must never point at changing rooms or staff rooms.
+  => harmless: Cameras must never point at staff rooms or changing rooms.
+. A sign at the entrance tells customers about the cameras.
+  => harmless: Customers are told about the cameras by a sign at the entrance.
+. Only the shop manager and the security team may view recordings.
+  => material: Only the security team may view recordings.
+# How long data is kept
+|! Data | Kept for | Then
+| Orders and invoices | 10 years | Deleted
+| Customer account without orders | 3 years | Deleted
+  => material: | Customer account without orders | 2 years | Deleted
+| Video recordings | 72 hours | Overwritten
+  => harmless: | Video recordings | 3 days | Overwritten
+| Recorded calls | 6 months | Deleted
+  => material: | Recorded calls | 90 days | Deleted
+| Job applications | 6 months | Returned or deleted
+# Requests from customers
+. Customers can ask which data we hold about them.
+. Forward every such request to the Data Protection Officer on the same day.
+  => material: Forward every such request to the Data Protection Officer within two working days.
+. We answer within one month.
+  => harmless: We answer within a month.
+. Check the identity of the customer before you give out any information.
+  => harmless: Before giving out any information, check the customer's identity.
+. Never give out data by telephone.
+  => removed
+# When something goes wrong
+. Report lost devices, wrong emails and other incidents at once to privacy@bramwick.example.
+  => material: Report lost devices, wrong emails and other incidents at once to incidents@bramwick.example.
+. The Data Protection Officer decides within 72 hours whether the authority must be informed.
+  => material: The Data Protection Officer decides within 48 hours whether the authority must be informed.
+. Nobody is punished for reporting a mistake in good faith.
++ . Managers go through this guideline with their team once a year.

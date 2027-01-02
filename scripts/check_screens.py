@@ -12,6 +12,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -49,6 +50,33 @@ def wait_for(url: str, server: subprocess.Popen[bytes]) -> None:
         else:
             return
     raise RuntimeError(f"{url} did not answer")
+
+
+def start_worker(command: list[str], settings: dict[str, str]) -> subprocess.Popen[bytes]:
+    """Return when it is ready. It has no address to ask, so this waits for its line in the log."""
+    worker = subprocess.Popen(  # noqa: S603
+        command,
+        cwd=BACKEND,
+        env=settings | {"SPECDIFF_LOG_LEVEL": "INFO"},
+        stderr=subprocess.PIPE,
+    )
+    ready = threading.Event()
+
+    def read() -> None:
+        for line in worker.stderr or ():  # Until it ends, or a full pipe would stop it.
+            if line.rstrip().endswith(b"ready"):
+                ready.set()
+            elif b" INFO " not in line:
+                sys.stderr.buffer.write(line)
+                sys.stderr.flush()
+
+    threading.Thread(target=read, daemon=True).start()
+    end = time.monotonic() + WAIT_SECONDS
+    while not ready.wait(0.2):
+        if worker.poll() is not None or time.monotonic() > end:
+            stop(worker)
+            raise RuntimeError("the worker did not start")
+    return worker
 
 
 def commit_example(folder: Path) -> Path:
@@ -160,7 +188,7 @@ def main() -> int:
                 wait_for(url, server)
             worker = [sys.executable, "-m", "specdiff.worker"]
             # One worker for both, with the rights of the one that people sign in to.
-            servers.append(subprocess.Popen(worker, cwd=BACKEND, env=with_sign_in))  # noqa: S603
+            servers.append(start_worker(worker, with_sign_in))
             steps = "tests/demo.test.ts" if options else "tests/screens.test.ts"
             tests = [node, "--test", "--test-reporter=spec", steps]
             result = subprocess.run(tests, cwd=FRONTEND, env=environment, check=False).returncode  # noqa: S603
