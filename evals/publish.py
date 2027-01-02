@@ -715,7 +715,8 @@ def only_once() -> Measurement:
         cases=f"{len(CASES)} cases in which one or two attempts fail, in every order of "
         f"{len(FAILURES)} failures",
         results=tuple(results),
-        note="Tested with a stand-in for GitHub on the same computer. A second issue is still "
+        note="Tested with a stand-in for GitHub on the same computer, because the real one does "
+        "not fail on request. There, one approval created one issue. A second issue is still "
         "possible if a computer sleeps for over a minute exactly while it sends one.",
     )
 
@@ -847,11 +848,6 @@ def build() -> Quality:
             median_seconds=seconds[len(seconds) // 2],
         ),
         not_measured=(
-            NotMeasured(
-                title="Creating an issue on the real GitHub",
-                target="Exactly one",
-                reason="Needs a repository made for testing",
-            ),
             NotMeasured(
                 title="Results on real documents, labeled by people",
                 target="The same targets as above",

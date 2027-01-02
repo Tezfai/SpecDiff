@@ -41,7 +41,7 @@ Beside each result, two decisions are yours, and both are kept:
 **"Write an issue"** appears once you decided that something needs work. SpecDiff writes a text with the earlier and the new requirement and the exact lines, without AI. You can edit
 it and copy it to where you plan your work. SpecDiff can also create the issue on GitHub, but only after someone who signed in presses "Approve and create on GitHub". This is off by
 default. To turn it on, set up [sign-in](#sign-in-with-github) and the key for private repositories (above), give the GitHub App the permission "Issues: Read and write", install it on the
-repository, and put `SPECDIFF_CREATE_ISSUES=true` into `.env`. This was tested only with a stand-in for GitHub.
+repository, and put `SPECDIFF_CREATE_ISSUES=true` into `.env`. This was tried once on the real GitHub. Failures were tested with a stand-in.
 
 **"Ask AI" beside a result** asks a model whether that part of the file really needs work, and shows the lines it points to. It is off by
 default. Put `SPECDIFF_CHECKER=simulated` in `.env` to try the button with made-up answers. `openai` costs money and sends the change and up to

@@ -358,7 +358,7 @@
      "mistakes": "0 issues too many, 0 missing"
     }
    ],
-   "note": "Tested with a stand-in for GitHub on the same computer. A second issue is still possible if a computer sleeps for over a minute exactly while it sends one."
+   "note": "Tested with a stand-in for GitHub on the same computer, because the real one does not fail on request. There, one approval created one issue. A second issue is still possible if a computer sleeps for over a minute exactly while it sends one."
   }
  ],
  "search_methods": {
@@ -429,11 +429,6 @@
   "median_seconds": 1.28
  },
  "not_measured": [
-  {
-   "title": "Creating an issue on the real GitHub",
-   "target": "Exactly one",
-   "reason": "Needs a repository made for testing"
-  },
   {
    "title": "Results on real documents, labeled by people",
    "target": "The same targets as above",

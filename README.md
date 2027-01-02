@@ -140,7 +140,7 @@ python -m uv run --project backend python evals/run_retrieval.py dev
 
 - Tried only with synthetic documents and small projects.
 - PDF files were tried only from Word and Chrome. Scanned pages are pictures, so SpecDiff says that it cannot read them.
-- Creating issues, reading private repositories and receiving messages from GitHub were tested with a stand-in, not with the real GitHub.
+- Creating an issue and reading a private repository worked on the real GitHub, tried once each. Failures were tested with a stand-in, and messages from GitHub only with a stand-in.
 - About three of four suggested places are not affected, so a person must check them.
 
 ## Documentation

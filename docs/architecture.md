@@ -109,7 +109,7 @@ A public repository is added by its name. The worker loads the newest commit, wi
 - **Each look gets its own token.** It can only read, only this one repository, and for an hour at most. It is not stored. The passwords that Git knows on the same computer are
   shut out.
 
-This was tested against a stand-in for GitHub. Reading public repositories was also tried with the real one. Reading private ones and receiving messages was not.
+This was tested against a stand-in for GitHub. Reading public repositories and a private one was also tried with the real GitHub. Receiving messages was not.
 
 ## Creating an issue
 
@@ -125,7 +125,7 @@ When a person decided that places need work, SpecDiff can write an issue about t
   stops and says so.
 - **If a repository became public or private since it was added,** nothing is sent until someone adds it again and looks at the text again.
 
-The tests lose GitHub's answer and stop the worker directly after GitHub was asked. All of this was tested against a stand-in, not with the real GitHub.
+The tests lose GitHub's answer and stop the worker directly after GitHub was asked. These failures were tested against a stand-in. On the real GitHub, one approval created one issue, and SpecDiff found it again by its mark.
 
 ## Data
 
