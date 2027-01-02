@@ -9,10 +9,16 @@ import { after, test as step } from "node:test";
 import type { AxeResults } from "axe-core";
 import { type Browser, chromium, type Locator, type Page } from "playwright-core";
 
+import { Recording } from "./recording.ts";
+
 // With SCREENSHOTS, a folder, screens are saved there as pictures. With WATCH, a person can follow.
-const { SPECS = "", SCREENSHOTS, WATCH } = process.env;
+// With RECORD, a file, the steps are as slow and become a video.
+const { SPECS = "", SCREENSHOTS, WATCH, RECORD } = process.env;
 const WIDTHS = [2560, 1440, 1024, 375];
-const TIMEOUT = WATCH ? 60_000 : 10_000;
+const SLOW = Boolean(WATCH || RECORD);
+const TIMEOUT = SLOW ? 60_000 : 10_000;
+const PAUSE = 1500; // After each step of a video, in milliseconds.
+const recording = RECORD ? new Recording() : undefined;
 const axe = await readFile(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 export const spec = (name: string) => join(SPECS, name);
 export const textFile = (name: string, text: string) => ({ name, mimeType: "text/plain", buffer: Buffer.from(text) });
@@ -40,9 +46,16 @@ export async function openPage(api: string): Promise<void> {
       problems.push(message.text());
     }
   });
+  await recording?.start(page);
 }
 
-after(() => browser?.close());
+after(async () => {
+  try {
+    if (browser && RECORD && !failed) await recording?.save(browser, RECORD);
+  } finally {
+    await browser?.close();
+  }
+});
 
 /** Every step needs the ones before it, so after a failure the others are skipped. */
 let failed = false;
@@ -50,7 +63,9 @@ export function test(name: string, run: () => Promise<void>): void {
   void step(name, async (context) => {
     if (failed) return context.skip("an earlier step failed");
     try {
+      recording?.scene(name);
       await run();
+      if (recording) await page.waitForTimeout(PAUSE);
     } catch (error) {
       failed = true;
       const text = await page.locator("main").innerText({ timeout: 1000 }).catch(() => "nothing");
@@ -65,7 +80,7 @@ async function launch(): Promise<Browser> {
   const failures: unknown[] = [];
   for (const channel of ["chrome", "msedge"]) {
     try {
-      return await chromium.launch({ channel, headless: !WATCH, slowMo: WATCH ? 900 : 0 });
+      return await chromium.launch({ channel, headless: !WATCH, slowMo: SLOW ? 900 : 0 });
     } catch (error) {
       failures.push(error);
     }

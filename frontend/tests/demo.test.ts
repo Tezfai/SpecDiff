@@ -1,6 +1,7 @@
 /**
  * The demo, in 17 steps: from two versions of a requirement to one issue, with the made-up product
- * LedgerLite. Run it with `scripts/check_screens.py --demo`, or `--watch` to see it happen.
+ * LedgerLite. Run it with `scripts/check_screens.py --demo`, with `--watch` to see it happen,
+ * or with `--record FILE` to get a video.
  */
 
 import assert from "node:assert/strict";

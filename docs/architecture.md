@@ -3,7 +3,7 @@
 SpecDiff compares two versions of a requirements document or policy, says what changed in meaning, and lists the code, tests and
 documents that may still follow the earlier version. It shows the exact text behind everything it says, and a person decides.
 
-This page describes what is built today. To try it, see the [README](../README.md), for all options [setting up](setup.md), for measurements see [evals](../evals/README.md).
+This page describes what is built today. To try it, see the [README](../README.md), for all options [setting up](setup.md), for measurements see [evals](../evals/README.md), and for the reasons [design decisions](decisions.md).
 
 ## Overview
 
@@ -19,6 +19,7 @@ flowchart LR
     G[GitHub repository] -- read only --> W
     G -. signed message after a push .-> A
     L[Local Git repository] -- script, read only --> P
+    W -. "approved issue, off by default" .-> I[GitHub issue]
 ```
 
 It is one application, not a set of services. The API and the worker are two programs made of the same code. PostgreSQL holds the versions, links,
@@ -35,7 +36,8 @@ system to run.
 | `github_sign_in.py` | asks GitHub who someone is | keep GitHub's token, or decide what someone may do |
 | `judging.py`, `checking.py`, `meaning.py`, `tracing.py`, `library.py`, `following.py` | combine the parts above | |
 | `api/` | HTTP routes, one module for each subject | |
-| `worker.py`, `check_jobs.py` | do background jobs | answer a person directly |
+| `issuing.py`, `github_issues.py` | create an issue that a person approved | read documents, or use a model |
+| `worker.py`, `check_jobs.py`, `removing.py` | do background jobs | answer a person directly |
 
 ## From two files to a list of changes
 
@@ -174,8 +176,8 @@ Each method is measured against a simpler one on labeled examples, with separate
 repository check measures the published results again and fails if they no longer match the code. Results of paid models are recorded with
 their date instead.
 
-All examples so far are synthetic, and an AI agent wrote and labeled them. They show how the method works. They do not prove
-quality on real documents.
+Almost all examples are synthetic, and an AI agent wrote and labeled them. They show how the method works. They do not prove
+quality on real documents. On EBT, a public dataset with links made by people, the search was no better than a simple one.
 
 ## Not built yet
 

@@ -2,9 +2,10 @@
 
 Needs PostgreSQL, `npm run check --prefix frontend` first, and Chrome or Edge. Models and GitHub are
 simulated, so nothing is sent anywhere. The steps are in `frontend/tests/screens.test.ts`, and
-those of the demo in `demo.test.ts`. `--watch` shows the demo slowly in a visible window.
+those of the demo in `demo.test.ts`. `--watch` shows the demo slowly in a visible window, and
+`--record` saves it as a video, such as `demo.mp4`.
 
-Usage: uv run --project backend python scripts/check_screens.py [--demo | --watch]
+Usage: uv run --project backend python scripts/check_screens.py [--demo | --watch | --record FILE]
 """
 
 import os
@@ -92,7 +93,8 @@ def commit_example(folder: Path) -> Path:
 
 def main() -> int:
     options = sys.argv[1:]
-    if options not in ([], ["--demo"], ["--watch"]):
+    record = options[:1] == ["--record"] and len(options) == 2
+    if options not in ([], ["--demo"], ["--watch"]) and not record:
         print(__doc__)
         return 2
     node = shutil.which("node")
@@ -163,6 +165,8 @@ def main() -> int:
         }
         if options == ["--watch"]:
             environment["WATCH"] = "1"
+        if record:
+            environment["RECORD"] = str(Path(options[1]).resolve())
         add = [str(ROOT / "scripts" / "add_repository.py"), str(commit_example(Path(folder)))]
         api = ["-m", "uvicorn", "--factory", "specdiff.main:create_app", "--log-level", "warning"]
         screen = [str(next_command), "start", "--hostname", "127.0.0.1", "--port", str(screen_port)]

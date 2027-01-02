@@ -1,11 +1,13 @@
 # SpecDiff
 
-**Evidence-backed change intelligence for software requirements.** SpecDiff shows what changed in meaning between two versions of a document, and which code, tests and
-documents may still follow the old one. Every finding points to exact lines, and a person decides.
+[![CI](https://github.com/Tezfai/SpecDiff/actions/workflows/ci.yml/badge.svg)](https://github.com/Tezfai/SpecDiff/actions/workflows/ci.yml)
 
-![Two versions of a requirement side by side. SEC-017 became SEC-031: 60 minutes became 15 minutes, "should" became "shall", and a rule was added.](docs/images/change.png)
+**Evidence-backed change intelligence for policies, contracts and software requirements.** SpecDiff shows what changed in meaning between two versions of a document, and which
+code, tests and documents may still follow the old one. Every finding points to exact lines, and a person decides.
 
-*The requirement moved, got a new number and changed in three ways. SpecDiff still knows that it is the same one.*
+![The demo: a requirement changes from 60 to 15 minutes, SpecDiff finds the code, test and document that still say 60, a person decides, and one issue is created.](docs/images/demo.gif)
+
+*The demo with a made-up product. GitHub and the model are simulated in it.*
 
 ## The problem
 
@@ -20,13 +22,29 @@ and document that still says 60. Text diffs show changed words, not changed obli
 4. **Decide.** Nothing counts as affected until a person says so. SpecDiff asks again when the requirement or the file changes.
 5. **Approve an issue.** SpecDiff writes the text from your decisions, and creates it on GitHub only after you approve it, once.
 
+![Two versions of a requirement side by side. SEC-017 became SEC-031: 60 minutes became 15 minutes, "should" became "shall", and a rule was added.](docs/images/change.png)
+
+*The requirement moved, got a new number and changed in three ways. SpecDiff still knows that it is the same one.*
+
 ![The places that a change may affect: session.py still sets 3600 seconds, and the documentation still says 60 minutes.](docs/images/places.png)
 
 ![One issue was created after Ada approved its text.](docs/images/issue.png)
 
 ## Measured results
 
-Each method is compared with a simpler one:
+| Question | Simple method | SpecDiff |
+|---|---|---|
+| Real changes named in 10 Word documents, of 179 | | 73% with rules, 98% with rules and AI |
+| Renumbered, moved, split or merged requirements matched, F1 | 0.256 | 0.949 |
+| Affected code, tests and documents in the first 10 results, of 74 | 64% | 73%, and 91% with search by meaning |
+| Suggested files pointed out that really need work | 20% | 97% with AI (88 of 91) |
+| Approved issues created exactly once, of 30 cases with failures | 12 | 30, with a stand-in for GitHub |
+| Tests that belong to a requirement in the first 10 files, on the public dataset EBT, of 51 | 92% | 86%, so **no better than simple search here** |
+
+**Except for EBT, these sets are synthetic, and an AI agent labeled them. All are small.** They show how the method works. They are not evidence about real documents.
+
+<details>
+<summary><b>All results, with targets and reports</b></summary>
 
 | Question | Simple method | SpecDiff | Target |
 |---|---|---|---|
@@ -43,8 +61,6 @@ Each method is compared with a simpler one:
 | Clauses, headings and rows read exactly from 36 new PDF files, of 1,662 ([report](evals/reports/2027-01-01-new-documents.md)) | 1,195, line by line | 1,662 on the first try. Earlier files had 1,009 of 1,011 | none set |
 | Quotes found again at their exact place, of 171 | | 171 | 100% |
 
-**Except for EBT, these sets are synthetic, and an AI agent labeled them. All are small.** They show how the method works. They are not evidence about real documents.
-
 Five ways to search for affected places, on 74 places of 29 changes, hidden among the code of 6 real libraries:
 
 | Method | In the first 5 | In the first 10 | In the first 20 | Time for one change |
@@ -58,6 +74,8 @@ Five ways to search for affected places, on 74 places of 29 changes, hidden amon
 Search by meaning alone found one place more than both together, which is too little to choose by. SpecDiff combines them, because text search shows the exact words and
 works without a model. The page "Metrics" shows all of this in the app, and [evals](evals/README.md) says how to repeat it.
 
+</details>
+
 ## How it is built
 
 - **Code handles what can be computed:** hashes, units, numbers, obligations, permissions. **Models handle meaning,** are off by default, and their answers are checked.
@@ -66,7 +84,7 @@ works without a model. The page "Metrics" shows all of this in the app, and [eva
 - **Tenants are kept apart twice,** by the queries and by PostgreSQL. What reads documents can never write to GitHub.
 - **Python and FastAPI, PostgreSQL with pgvector, Next.js.** One application, no other services.
 
-Read [how it works](docs/architecture.md) and the [threat model](docs/threat-model.md), which names a test for each defense.
+Read [how it works](docs/architecture.md), the [design decisions](docs/decisions.md) with what each one costs, and the [threat model](docs/threat-model.md), which names a test for each defense.
 
 SpecDiff does not edit code or certify compliance.
 
@@ -114,6 +132,8 @@ npm run check --prefix frontend
 python -m uv run --project backend python scripts/check_screens.py --watch
 ```
 
+`--record demo.mp4` instead of `--watch` saves it as a video. That takes about 3 minutes.
+
 ## Run the checks
 
 PostgreSQL must be running, and Chrome or Edge installed. The tests create and remove their own databases. This also runs the demo, and compares the published results with
@@ -145,4 +165,4 @@ python -m uv run --project backend python evals/run_retrieval.py dev
 
 ## Documentation
 
-[How it works](docs/architecture.md) · [Setting up](docs/setup.md) · [Threat model](docs/threat-model.md) · [Measurements](evals/README.md) · [Example data](examples/ledgerlite/README.md)
+[How it works](docs/architecture.md) · [Design decisions](docs/decisions.md) · [Setting up](docs/setup.md) · [Threat model](docs/threat-model.md) · [Measurements](evals/README.md) · [Example data](examples/ledgerlite/README.md)
